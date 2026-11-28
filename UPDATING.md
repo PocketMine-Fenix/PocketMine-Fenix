@@ -58,16 +58,23 @@ automatically (`auto-updater.enabled` in `pocketmine.yml`, on by default).
 publishes for it and whose built-in version equals the release number. It downloads to a temporary
 file, keeps a copy of your current version as `PocketMine-Fenix.phar.old`, and then puts the new file in
 place of `PocketMine-Fenix.phar`; the new version runs after the next restart. Running `updatepm`
-again before restarting does nothing ("already installed"), so the backup is not lost. With
+again before restarting does nothing ("already installed"). With
 `auto-updater.auto-download: true` the new version is downloaded in the background beforehand as
 `PocketMine-Fenix.phar.new`.
 
-On Windows a running server's phar cannot be overwritten, so it is moved aside as
-`PocketMine-Fenix.phar.replaced-…` and deleted at the next start.
+`PocketMine-Fenix.phar.old` is always the last version that actually ran. If a newer release comes
+out before you restarted and you run `updatepm` again, the new one is installed but the backup stays
+the version you were running. `updatepm` never installs a release that is older than (or the same
+as) the installed file.
 
-The backup is never deleted automatically; the next update replaces it. To roll back: stop the
-server, delete `PocketMine-Fenix.phar`, rename `PocketMine-Fenix.phar.old` to `PocketMine-Fenix.phar`,
-and start again.
+On Windows a running server's phar cannot be overwritten, so it is moved aside as
+`PocketMine-Fenix.phar.replaced-…` and deleted at the next start. If the server stops at exactly that
+moment and `PocketMine-Fenix.phar` is missing, `start.cmd`, `start.ps1` and `start.sh` put it back
+by themselves (the verified new version if it is there, otherwise the old one) and say so.
+
+The backup is never deleted automatically; the next update after a restart replaces it. To roll
+back: stop the server, delete `PocketMine-Fenix.phar`, rename `PocketMine-Fenix.phar.old` to
+`PocketMine-Fenix.phar`, and start again.
 
 `updatepm` and the background download only trust GitHub: the file must come over verified HTTPS from
 GitHub's release hosts and match the SHA-256 digest that GitHub publishes for the release asset. That

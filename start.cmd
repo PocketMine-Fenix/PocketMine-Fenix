@@ -5,6 +5,19 @@ cd /d %~dp0
 set "INSTALL_HELP=https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/INSTALL.md"
 rem the caret is stored as-is and escapes the pipe when the variable is echoed
 set "INSTALL_CMD=irm https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/HEAD/install.ps1 ^| iex"
+rem PocketMine-Fenix: an update moves the running phar aside and then moves the new one in; if the server stopped
+rem in between, put a phar back in place (the verified new one, or else the one that was moved aside)
+if exist PocketMine-Fenix.phar goto phar_in_place
+set REPLACED_PHAR=
+for /f "delims=" %%F in ('dir /b /a:-d /o:-d "PocketMine-Fenix.phar.replaced-*" 2^>nul') do if not defined REPLACED_PHAR set "REPLACED_PHAR=%%F"
+if not defined REPLACED_PHAR goto phar_in_place
+if exist PocketMine-Fenix.phar.new (
+	move /y PocketMine-Fenix.phar.new PocketMine-Fenix.phar >nul && echo [NOTICE] Finished an interrupted update: PocketMine-Fenix.phar.new is now PocketMine-Fenix.phar.
+) else (
+	move /y "%REPLACED_PHAR%" PocketMine-Fenix.phar >nul && echo [NOTICE] Restored PocketMine-Fenix.phar from %REPLACED_PHAR% after an interrupted update.
+)
+:phar_in_place
+
 set PHP_BINARY=
 set PHP_FROM_PATH=
 

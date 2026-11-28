@@ -24,4 +24,11 @@ namespace pocketmine\fenix\updater;
  */
 final class UpdateException extends \RuntimeException{
 
+	/**
+	 * Turns a PHP warning from a file operation (an ErrorException under PocketMine's error handler) into a message
+	 * that says what to check.
+	 */
+	public static function fromIoError(\ErrorException $e) : self{
+		return new self("A file operation failed (" . $e->getMessage() . "). Check that the server folder is writable and the disk has free space, then try again.", 0, $e);
+	}
 }

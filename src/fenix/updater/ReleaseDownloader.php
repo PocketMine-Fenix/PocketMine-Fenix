@@ -25,6 +25,7 @@ use function clearstatcache;
 use function dirname;
 use function fclose;
 use function fflush;
+use function file_get_contents;
 use function filesize;
 use function fopen;
 use function fread;
@@ -36,8 +37,10 @@ use function is_file;
 use function is_string;
 use function random_bytes;
 use function rename;
+use function str_starts_with;
 use function strlen;
 use function strpos;
+use function substr;
 use function unlink;
 use function unpack;
 use function unserialize;
@@ -55,6 +58,12 @@ use const SEEK_CUR;
 final class ReleaseDownloader{
 	public const MIN_PHAR_SIZE = 1_000_000;
 	public const MAX_PHAR_SIZE = 256 * 1024 * 1024;
+
+	/** Manifest API version 1.1.x, as ext-phar writes it (major and minor in the first byte, release in the second). */
+	private const PHAR_API_1_1 = 0x1100;
+	/** PHAR_HDR_COMPRESSION_MASK: a whole-archive compression flag, which release phars never set. */
+	private const PHAR_ARCHIVE_COMPRESSION_MASK = 0x0000f000;
+	private const MAX_MANIFEST_SIZE = 16 * 1024 * 1024;
 
 	public function __construct(
 		private ReleaseHttp $http,
@@ -144,7 +153,7 @@ final class ReleaseDownloader{
 		}
 		try{
 			$head = fread($handle, 1024 * 1024); //the stub
-			if($head === false || ($token = strpos($head, "__HALT_COMPILER();")) === false){
+			if($head === false || self::isArchiveContainer($head) || ($token = strpos($head, "__HALT_COMPILER();")) === false){
 				return null;
 			}
 			//same rules as ext-phar: the manifest follows the token, optionally after a closing tag and a newline
@@ -163,18 +172,28 @@ final class ReleaseDownloader{
 			if(fseek($handle, $offset) !== 0){
 				return null;
 			}
-			//manifest length, file count, API version, flags, alias length
+			//manifest length (counted after these 4 bytes), file count, API version, global flags, alias length
 			$fixed = fread($handle, 18);
 			if($fixed === false || strlen($fixed) !== 18){
 				return null;
 			}
-			$aliasLength = unpack("V", $fixed, 14);
-			if($aliasLength === false || $aliasLength[1] > 65535 || ($aliasLength[1] > 0 && fseek($handle, $aliasLength[1], SEEK_CUR) !== 0)){
+			$header = unpack("VmanifestLength/VfileCount/napi/Vflags/ValiasLength", $fixed);
+			if(
+				$header === false ||
+				($header["api"] & 0xff00) !== self::PHAR_API_1_1 ||
+				($header["flags"] & self::PHAR_ARCHIVE_COMPRESSION_MASK) !== 0 ||
+				$header["aliasLength"] > 65535 ||
+				$header["manifestLength"] > self::MAX_MANIFEST_SIZE
+			){
+				return null;
+			}
+			if($header["aliasLength"] > 0 && fseek($handle, $header["aliasLength"], SEEK_CUR) !== 0){
 				return null;
 			}
 			$lengthBytes = fread($handle, 4);
 			$metadataLength = $lengthBytes !== false && strlen($lengthBytes) === 4 ? unpack("V", $lengthBytes) : false;
-			if($metadataLength === false || $metadataLength[1] > 1024 * 1024){
+			//the metadata must lie inside the manifest: 14 bytes of the fixed header, the alias, its own length field
+			if($metadataLength === false || 14 + $header["aliasLength"] + 4 + $metadataLength[1] > $header["manifestLength"]){
 				return null;
 			}
 			if($metadataLength[1] === 0){
@@ -192,12 +211,27 @@ final class ReleaseDownloader{
 	}
 
 	/**
+	 * Whether the file starts like a gzip, bzip2, zip or tar archive. ext-phar also opens such archives (and a
+	 * compressed phar), which release phars never are; the manifest reader only understands plain phars.
+	 */
+	private static function isArchiveContainer(string $head) : bool{
+		return str_starts_with($head, "\x1f\x8b") ||
+			str_starts_with($head, "BZh") ||
+			str_starts_with($head, "PK\x03\x04") ||
+			substr($head, 257, 5) === "ustar";
+	}
+
+	/**
 	 * Checks a freshly downloaded file. $path must be a path this process has never opened as a phar before (the
 	 * unique temporary download name), see readMetadata().
 	 *
 	 * @throws UpdateException
 	 */
 	public static function verifyPhar(string $path, string $expectedRelease) : void{
+		$head = @file_get_contents($path, false, null, 0, 512);
+		if($head === false || self::isArchiveContainer($head)){
+			throw new UpdateException("Downloaded file is not a valid phar: it is a compressed or zip/tar archive");
+		}
 		try{
 			//opening checks the manifest and the phar's SHA-1 checksum (integrity, not authenticity)
 			new \Phar($path);

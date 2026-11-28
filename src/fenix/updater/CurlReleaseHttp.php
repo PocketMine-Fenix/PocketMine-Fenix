@@ -176,14 +176,15 @@ final class CurlReleaseHttp implements ReleaseHttp{
 			CURLOPT_USERAGENT => $this->userAgent,
 			CURLOPT_HTTPHEADER => $headers,
 			CURLOPT_WRITEFUNCTION => static function($ch, string $data) use (&$received, &$tooLarge, &$sinkError, $maxBytes, $sink) : int{
-				//the status line has been parsed before any body arrives: only the final 200 response is kept
-				if((int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE) !== 200){
-					return strlen($data);
-				}
+				//every body counts against the cap, also the ones that are thrown away (redirects, errors)
 				$received += strlen($data);
 				if($received > $maxBytes){
 					$tooLarge = true;
 					return 0; //aborts the transfer
+				}
+				//the status line has been parsed before any body arrives: only the final 200 response is kept
+				if((int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE) !== 200){
+					return strlen($data);
 				}
 				try{
 					$sink($data);

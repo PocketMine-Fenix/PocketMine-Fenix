@@ -37,25 +37,29 @@ final class AutoUpdateDownloadTask extends AsyncTask{
 		private string $tag,
 		private string $pharUrl,
 		private string $pharSha256,
-		private string $installedPhar
+		private string $installedPhar,
+		private ?ReleaseSource $source = null
 	){
 		$this->storeLocal(self::TLS_KEY_CHECKER, $checker);
 	}
 
-	public static function forRelease(GitHubUpdateChecker $checker, GitHubRelease $release, string $installedPhar) : ?self{
+	public static function forRelease(GitHubUpdateChecker $checker, GitHubRelease $release, string $installedPhar, ?ReleaseSource $source = null) : ?self{
 		if($release->pharUrl === null || $release->pharSha256 === null){
 			return null;
 		}
-		return new self($checker, $release->tag, $release->pharUrl, $release->pharSha256, $installedPhar);
+		return new self($checker, $release->tag, $release->pharUrl, $release->pharSha256, $installedPhar, $source);
 	}
 
 	public function onRun() : void{
 		try{
 			$release = new GitHubRelease($this->tag, false, "", 0, "", $this->pharUrl, $this->pharSha256);
-			$http = new CurlReleaseHttp(GitHubReleaseCheckTask::userAgent());
-			(new PendingUpdate($this->installedPhar))->predownload(new ReleaseDownloader($http), $release);
+			$source = $this->source ?? new ReleaseSource();
+			(new PendingUpdate($this->installedPhar))->predownload($source->createDownloader($source->createHttp(GitHubReleaseCheckTask::userAgent())), $release);
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
+		}catch(\ErrorException $e){
+			//PocketMine turns PHP warnings from file operations into ErrorException
+			$this->error = UpdateException::fromIoError($e)->getMessage();
 		}
 	}
 

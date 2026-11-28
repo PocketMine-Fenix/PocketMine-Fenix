@@ -38,7 +38,8 @@ final class GitHubReleaseCheckTask extends AsyncTask{
 		GitHubUpdateChecker $updater,
 		private bool $includePrereleases,
 		private string $installedPhar = "",
-		private string $githubUrl = VersionInfo::GITHUB_URL
+		private string $githubUrl = VersionInfo::GITHUB_URL,
+		private ?ReleaseSource $source = null
 	){
 		$this->storeLocal(self::TLS_KEY_UPDATER, $updater);
 	}
@@ -49,11 +50,15 @@ final class GitHubReleaseCheckTask extends AsyncTask{
 
 	public function onRun() : void{
 		try{
-			$release = GitHubRelease::fetchLatest(new CurlReleaseHttp(self::userAgent()), $this->githubUrl, self::userAgent(), $this->includePrereleases);
+			$http = ($this->source ?? new ReleaseSource())->createHttp(self::userAgent());
+			$release = GitHubRelease::fetchLatest($http, $this->githubUrl, self::userAgent(), $this->includePrereleases);
 			$installed = $this->installedPhar !== "" ? (new PendingUpdate($this->installedPhar))->installedRelease() : null;
 			$this->setResult(["release" => $release, "installed" => $installed]);
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
+		}catch(\ErrorException $e){
+			//PocketMine turns PHP warnings from file operations into ErrorException
+			$this->error = UpdateException::fromIoError($e)->getMessage();
 		}
 	}
 

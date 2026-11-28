@@ -35,6 +35,19 @@ fail_with_help() {
 	exit 1
 }
 
+#PocketMine-Fenix: an update on Windows moves the running phar aside and then moves the new one in; if the server
+#stopped in between, put a phar back in place (the verified new one, or else the one that was moved aside)
+if [ "$POCKETMINE_FILE" == "" ] && [ ! -e ./PocketMine-Fenix.phar ]; then
+	REPLACED_PHAR=$(ls -t ./PocketMine-Fenix.phar.replaced-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] 2> /dev/null | head -n 1)
+	if [ -n "$REPLACED_PHAR" ]; then
+		if [ -f ./PocketMine-Fenix.phar.new ]; then
+			mv -f ./PocketMine-Fenix.phar.new ./PocketMine-Fenix.phar && echo "[NOTICE] Finished an interrupted update: PocketMine-Fenix.phar.new is now PocketMine-Fenix.phar."
+		else
+			mv -f "$REPLACED_PHAR" ./PocketMine-Fenix.phar && echo "[NOTICE] Restored PocketMine-Fenix.phar from ${REPLACED_PHAR#./} after an interrupted update."
+		fi
+	fi
+fi
+
 PHP_FROM_PATH="no"
 if [ "$PHP_BINARY" == "" ]; then
 	if [ -f ./bin/php7/bin/php ]; then
