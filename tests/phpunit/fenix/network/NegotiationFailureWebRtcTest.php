@@ -139,7 +139,7 @@ final class NegotiationFailureWebRtcTest extends TestCase{
 		self::assertTrue($negotiation->isFailed());
 		self::assertSame("Peer did not open both data channels", $negotiation->getFailureReason());
 		self::assertCount(1, $this->logger->warnings);
-		self::assertStringContainsString("could not connect: no ICE candidate pair worked, or the DTLS handshake did not finish", $this->logger->warnings[0]);
+		self::assertStringContainsString("did not complete: no ICE candidate pair worked, or the DTLS handshake did not finish", $this->logger->warnings[0]);
 		//NetherNet adds the signaling peer's address as a candidate, so it is among the client's addresses
 		self::assertStringContainsString("127.0.0.1", $this->logger->warnings[0]);
 		self::assertStringContainsString("transport.nethernet.advertise-addresses", $this->logger->warnings[0]);

@@ -119,10 +119,12 @@ class GitHubUpdateChecker extends UpdateChecker{
 	/**
 	 * @internal Called by AutoUpdateDownloadTask.
 	 */
-	public function onPredownloadFinished(string $tag, ?string $error) : void{
+	public function onPredownloadFinished(string $tag, ?string $error, ?string $installedRelease = null) : void{
 		if($error !== null){
 			$this->predownloadedTag = null; //try again at the next check
 			$this->fenixLogger->warning("Background download of release $tag failed: $error");
+		}elseif($installedRelease !== null){
+			$this->fenixLogger->info("Release $tag was not downloaded: the installed PocketMine-Fenix.phar already has release $installedRelease.");
 		}else{
 			$this->fenixLogger->info("Release $tag was downloaded and verified; run /updatepm to install it.");
 		}

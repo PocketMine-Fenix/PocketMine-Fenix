@@ -95,7 +95,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
 | `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `main.yml` runs with a read-only token |
 | `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks |
-| `.github/workflows/support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix links |
+| `.github/ISSUE_TEMPLATE/*` | Fenix links |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
 Fenix-authored files carry a "This file is part of PocketMine-Fenix" header; files that come from
@@ -230,8 +230,9 @@ Troubleshooting a client that cannot join:
   the client an address it cannot reach. Set `transport.nethernet.advertise-addresses` in
   pocketmine.yml to the address the clients should use (LAN or public IP).
 - A client that reached the signaling endpoint but could not finish the WebRTC connection is
-  logged at WARNING (`NetherNet: A client at … could not connect: …`), with the addresses both
-  sides offered and how far the connection got. Each client is warned about once per 10 minutes
+  logged at WARNING (`NetherNet: a join (offered candidates: …) did not complete: …`), with the
+  candidate addresses both sides offered and how far the connection got. The client's addresses are
+  what its offer says, so they may be private or not its own. Each client is warned about once per 10 minutes
   and at most 5 such warnings are logged per 10 minutes; the rest go to DEBUG. Set
   `debug.level: 2` to see every join attempt.
 - NetherNet gives a client 5 seconds after the answer to open both data channels
@@ -256,7 +257,6 @@ Status checked on 2026-11-28. Fenix keeps everything that sends data off by defa
 | Poggit (`poggit.pmmp.io`) | startup splash, docs, `docker/start.sh` | redirects to an archive repository | removed from splash and docs; `docker/start.sh` rejects non-phar downloads (Fenix) |
 | php-leveldb / installation links in `src/PocketMine.php` | `pmmp/php-leveldb`, `pmmp.rtfd.io` | archived / gone | point to `axolotl-pm/php-leveldb` and BUILDING.md (Fenix) |
 | CI actions | `axolotl-pm/setup-php-action` | up | already upstream |
-| `.github/workflows/copilot-setup-steps.yml` | `pmmp/phpstorm-stubs` | archived, still readable | unchanged |
 | `.github/CODEOWNERS` | `@pmmp/server-developers` | not this organisation | deleted (Fenix) |
 
 ## Releasing PocketMine-Fenix

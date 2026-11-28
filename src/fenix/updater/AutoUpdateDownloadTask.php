@@ -31,6 +31,8 @@ final class AutoUpdateDownloadTask extends AsyncTask{
 	private const TLS_KEY_CHECKER = "checker";
 
 	private string $error = "";
+	/** Set when nothing was downloaded because the installed file already has this release or a newer one. */
+	private string $installedRelease = "";
 
 	public function __construct(
 		GitHubUpdateChecker $checker,
@@ -54,7 +56,7 @@ final class AutoUpdateDownloadTask extends AsyncTask{
 		try{
 			$release = new GitHubRelease($this->tag, false, "", 0, "", $this->pharUrl, $this->pharSha256);
 			$source = $this->source ?? new ReleaseSource();
-			(new PendingUpdate($this->installedPhar))->predownload($source->createDownloader($source->createHttp(GitHubReleaseCheckTask::userAgent())), $release);
+			$this->installedRelease = (new PendingUpdate($this->installedPhar))->predownload($source->createDownloader($source->createHttp(GitHubReleaseCheckTask::userAgent())), $release) ?? "";
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
 		}catch(\ErrorException $e){
@@ -66,7 +68,7 @@ final class AutoUpdateDownloadTask extends AsyncTask{
 	public function onCompletion() : void{
 		/** @var GitHubUpdateChecker $checker */
 		$checker = $this->fetchLocal(self::TLS_KEY_CHECKER);
-		$checker->onPredownloadFinished($this->tag, $this->error !== "" ? $this->error : null);
+		$checker->onPredownloadFinished($this->tag, $this->error !== "" ? $this->error : null, $this->installedRelease !== "" ? $this->installedRelease : null);
 	}
 
 	public function onError() : void{

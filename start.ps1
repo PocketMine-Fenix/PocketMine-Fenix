@@ -32,21 +32,40 @@ function Stop-WithHelp([string[]]$lines, [switch]$NoInstallHint){
 
 try{
 	# PocketMine-Fenix: an update moves the running phar aside and then moves the new one in; if the server stopped in
-	# between, put a phar back in place (the verified new one, or else the one that was moved aside)
-	if($file -eq "" -and -not (Test-Path -LiteralPath "PocketMine-Fenix.phar")){
+	# between, put a phar back in place (the verified new one, or else the one that was moved aside). Runs before every
+	# start, so that -Loop recovers too.
+	function Repair-InterruptedUpdate([string]$name){
+		if(Test-Path -LiteralPath $name){
+			return
+		}
+		$pattern = '^' + [regex]::Escape($name) + '\.replaced-[0-9a-f]{8}$'
 		$replaced = Get-ChildItem -LiteralPath . -File -ErrorAction SilentlyContinue |
-			Where-Object { $_.Name -cmatch '^PocketMine-Fenix\.phar\.replaced-[0-9a-f]{8}$' } |
+			Where-Object { $_.Name -cmatch $pattern } |
 			Sort-Object LastWriteTime -Descending | Select-Object -First 1
-		if($null -ne $replaced){
-			if(Test-Path -LiteralPath "PocketMine-Fenix.phar.new"){
-				Move-Item -LiteralPath "PocketMine-Fenix.phar.new" -Destination "PocketMine-Fenix.phar"
-				Write-Host "[NOTICE] Finished an interrupted update: PocketMine-Fenix.phar.new is now PocketMine-Fenix.phar." -ForegroundColor Yellow
+		if($null -eq $replaced){
+			return
+		}
+		try{
+			if(Test-Path -LiteralPath "$name.new"){
+				Move-Item -LiteralPath "$name.new" -Destination $name -ErrorAction Stop
+				Write-Host "[NOTICE] Finished an interrupted update: $name.new is now $name." -ForegroundColor Yellow
 			}else{
-				Move-Item -LiteralPath $replaced.Name -Destination "PocketMine-Fenix.phar"
-				Write-Host "[NOTICE] Restored PocketMine-Fenix.phar from $($replaced.Name) after an interrupted update." -ForegroundColor Yellow
+				Move-Item -LiteralPath $replaced.Name -Destination $name -ErrorAction Stop
+				Write-Host "[NOTICE] Restored $name from $($replaced.Name) after an interrupted update." -ForegroundColor Yellow
 			}
+		}catch{
+			Write-Host "[WARNING] Could not restore $name after an interrupted update: $($_.Exception.Message)" -ForegroundColor Yellow
 		}
 	}
+
+	$customFile = $file -ne ""
+	function Repair-InterruptedUpdates{
+		if(-not $customFile){
+			Repair-InterruptedUpdate "PocketMine-Fenix.phar"
+			Repair-InterruptedUpdate "PocketMine-MP.phar"
+		}
+	}
+	Repair-InterruptedUpdates
 
 	$fromPath = $false
 	if($php -ne ""){
@@ -119,6 +138,7 @@ try{
 	}
 
 	function StartServer{
+		Repair-InterruptedUpdates
 		$command = "powershell -NoProfile " + $binary + " " + $file + " " + $extraPocketMineArgs
 		iex $command
 	}

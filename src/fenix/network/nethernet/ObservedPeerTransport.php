@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace pocketmine\fenix\network\nethernet;
 
 use pocketmine\nethernet\protocol\Reliability;
+use pocketmine\nethernet\transport\MessageChannel;
 use pocketmine\nethernet\transport\PeerTransport;
 use pocketmine\nethernet\transport\TransportState;
 use pocketmine\nethernet\utils\InternetAddress;
@@ -35,8 +36,9 @@ use const FILTER_VALIDATE_IP;
  * client could not finish can be reported by {@link NegotiationFailureReporter} with something to act on. NetherNet
  * itself only logs "Peer did not open both data channels" at debug level.
  *
- * A connection counts as failed when it closes after the client's offer was accepted but before the client opened
- * both data channels. A session that was established and ends later is not a failure.
+ * A connection counts as failed when it closes after the client's offer was accepted but before NetherNet took it
+ * over with both data channels open (it asks for the remote address at that moment). A session that was established
+ * and ends later is not a failure.
  */
 final class ObservedPeerTransport implements PeerTransport{
 
@@ -46,13 +48,18 @@ final class ObservedPeerTransport implements PeerTransport{
 	private ?float $offeredAt = null;
 	private bool $answered = false;
 	private bool $everConnected = false;
+	/** Both data channels were open when NetherNet took the connection over (it then asks for the remote address). */
+	private bool $established = false;
 	private bool $closed = false;
 
 	/** @phpstan-var array<string, true> */
 	private array $clientAddresses = [];
 	/** @phpstan-var array<string, true> */
 	private array $serverAddresses = [];
-	/** @phpstan-var array<string, true> */
+	/**
+	 * Data channels the client announced, by label.
+	 * @phpstan-var array<string, MessageChannel>
+	 */
 	private array $channels = [];
 
 	public function __construct(
@@ -96,8 +103,13 @@ final class ObservedPeerTransport implements PeerTransport{
 	public function pollChannels() : array{
 		$channels = $this->transport->pollChannels();
 		foreach($channels as $channel){
-			if($channel->getReliability() !== null){
-				$this->channels[$channel->getLabel()] = true;
+			//bookkeeping must never lose channels the connection already handed over
+			try{
+				if($channel->getReliability() !== null){
+					$this->channels[$channel->getLabel()] = $channel;
+				}
+			}catch(\Throwable){
+				//not recorded; NetherNet itself deals with the channel
 			}
 		}
 		return $channels;
@@ -116,7 +128,11 @@ final class ObservedPeerTransport implements PeerTransport{
 	}
 
 	public function getRemoteAddress() : ?InternetAddress{
-		return $this->transport->getRemoteAddress();
+		$address = $this->transport->getRemoteAddress();
+		if($address !== null && !$this->established && $this->bothChannelsOpen()){
+			$this->established = true;
+		}
+		return $address;
 	}
 
 	public function getRoundTripTime() : ?int{
@@ -132,30 +148,36 @@ final class ObservedPeerTransport implements PeerTransport{
 	}
 
 	public function close() : void{
-		if(!$this->closed){
-			$this->closed = true;
-			if($this->offeredAt !== null && !$this->hasBothChannels()){
-				$state = $this->getState();
-				try{
+		try{
+			if(!$this->closed){
+				$this->closed = true;
+				if($this->offeredAt !== null && !$this->established){
 					$this->reporter->report(new NegotiationFailure(
 						$this->reporter->now() - $this->offeredAt,
-						$state,
+						$this->getState(),
 						$this->everConnected,
 						$this->answered,
 						array_keys($this->clientAddresses),
 						array_keys($this->serverAddresses),
 						array_keys($this->channels)
 					));
-				}catch(\Throwable){
-					//close() must never throw; a report is not worth breaking the connection's cleanup for
 				}
 			}
+		}catch(\Throwable){
+			//close() must never throw; a report is not worth breaking the connection's cleanup for
+		}finally{
+			$this->transport->close();
 		}
-		$this->transport->close();
 	}
 
-	private function hasBothChannels() : bool{
-		return isset($this->channels[Reliability::RELIABLE->getChannelLabel()], $this->channels[Reliability::UNRELIABLE->getChannelLabel()]);
+	private function bothChannelsOpen() : bool{
+		$reliable = $this->channels[Reliability::RELIABLE->getChannelLabel()] ?? null;
+		$unreliable = $this->channels[Reliability::UNRELIABLE->getChannelLabel()] ?? null;
+		try{
+			return $reliable !== null && $unreliable !== null && $reliable->isOpen() && $unreliable->isOpen();
+		}catch(\Throwable){
+			return false;
+		}
 	}
 
 	/**

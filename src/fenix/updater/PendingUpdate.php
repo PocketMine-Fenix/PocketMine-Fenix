@@ -144,14 +144,18 @@ final class PendingUpdate{
 	 * Background download: makes the pending file the verified phar of $release, holding the update lock. Does nothing
 	 * if the installed file already is that release or a newer one.
 	 *
+	 * @return string|null null when the pending file is now $release, otherwise the installed release that made the
+	 *                     download unnecessary
 	 * @throws UpdateException
 	 */
-	public function predownload(ReleaseDownloader $downloader, GitHubRelease $release) : void{
-		UpdateLock::run($this->installedPhar, function() use ($downloader, $release) : void{
+	public function predownload(ReleaseDownloader $downloader, GitHubRelease $release) : ?string{
+		return UpdateLock::run($this->installedPhar, function() use ($downloader, $release) : ?string{
 			$installed = $this->installedRelease();
-			if($installed === null || self::isNewer($release->tag, $installed)){
-				$this->prepare($downloader, $release);
+			if($installed !== null && !self::isNewer($release->tag, $installed)){
+				return $installed;
 			}
+			$this->prepare($downloader, $release);
+			return null;
 		});
 	}
 
@@ -182,9 +186,9 @@ final class PendingUpdate{
 	 * Replaces the installed phar with the pending one. Call with the update lock held.
 	 *
 	 * 1. Backup: if the installed file is the running release, or there is no backup yet, it is copied (not moved) to a
-	 *    temporary file, flushed, checked for size and renamed to .old, replacing the previous backup in one step. An
-	 *    installed file that never ran (an earlier /updatepm without a restart) or that is not a release phar does not
-	 *    replace the backup.
+	 *    temporary file, flushed, checked for size and renamed to .old, replacing the previous backup in one step. Once a
+	 *    backup exists, an installed file that never ran (an earlier /updatepm without a restart) or that is not a
+	 *    release phar does not replace it.
 	 * 2. The pending phar, already flushed to disk when it was downloaded, is renamed over the installed one, which
 	 *    replaces it in one step (Linux, macOS).
 	 * 3. Windows refuses to replace a file that a running server has open, but allows moving it: the running phar is
@@ -202,7 +206,7 @@ final class PendingUpdate{
 		}
 
 		$installedRelease = $this->installedRelease();
-		if($installedRelease !== null && ($installedRelease === $this->runningRelease || !is_file($this->previousPath()))){
+		if(!is_file($this->previousPath()) || ($installedRelease !== null && $installedRelease === $this->runningRelease)){
 			$this->rotateBackup();
 		}
 

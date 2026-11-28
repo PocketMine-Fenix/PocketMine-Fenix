@@ -46,7 +46,8 @@ final class SelfUpdateTask extends AsyncTask{
 		private string $installedPhar,
 		private bool $includePrereleases = false,
 		private string $githubUrl = VersionInfo::GITHUB_URL,
-		private ?ReleaseSource $source = null
+		private ?ReleaseSource $source = null,
+		private string $runningRelease = ""
 	){
 		$this->storeLocal(self::TLS_KEY_SENDER, $sender);
 	}
@@ -56,12 +57,14 @@ final class SelfUpdateTask extends AsyncTask{
 			$source = $this->source ?? new ReleaseSource();
 			$http = $source->createHttp(GitHubReleaseCheckTask::userAgent());
 			$release = GitHubRelease::fetchLatest($http, $this->githubUrl, GitHubReleaseCheckTask::userAgent(), $this->includePrereleases);
-			if(!GitHubUpdateChecker::isNewerThanRunning($release->tag)){
+			//tests pass the running release; the server compares with FenixVersion (development builds included)
+			$newer = $this->runningRelease !== "" ? PendingUpdate::isNewer($release->tag, $this->runningRelease) : GitHubUpdateChecker::isNewerThanRunning($release->tag);
+			if(!$newer){
 				$this->outcome = self::OUTCOME_LATEST;
 				return;
 			}
 			$this->newVersion = $release->tag;
-			$pending = new PendingUpdate($this->installedPhar);
+			$pending = $this->runningRelease !== "" ? new PendingUpdate($this->installedPhar, $this->runningRelease) : new PendingUpdate($this->installedPhar);
 			$this->outcome = $pending->install($source->createDownloader($http), $release);
 			$this->backupRelease = $pending->previousRelease() ?? "";
 		}catch(UpdateException $e){

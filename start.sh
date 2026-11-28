@@ -36,24 +36,38 @@ fail_with_help() {
 }
 
 #PocketMine-Fenix: an update on Windows moves the running phar aside and then moves the new one in; if the server
-#stopped in between, put a phar back in place (the verified new one, or else the one that was moved aside)
-if [ "$POCKETMINE_FILE" == "" ] && [ ! -e ./PocketMine-Fenix.phar ]; then
+#stopped in between, put a phar back in place (the verified new one, or else the one that was moved aside). Runs
+#before every start, so that a restart loop recovers too.
+recover_interrupted_update() {
+	local name="$1" candidate replaced=""
+	[ -e "./$name" ] && return
 	#newest moved-aside phar; a glob keeps any character of the folder path intact (an unmatched pattern stays
 	#literal and fails the -f test)
-	REPLACED_PHAR=""
-	for CANDIDATE in ./PocketMine-Fenix.phar.replaced-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]; do
-		if [ -f "$CANDIDATE" ] && { [ -z "$REPLACED_PHAR" ] || [ "$CANDIDATE" -nt "$REPLACED_PHAR" ]; }; then
-			REPLACED_PHAR="$CANDIDATE"
+	for candidate in "./$name".replaced-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]; do
+		if [ -f "$candidate" ] && { [ -z "$replaced" ] || [ "$candidate" -nt "$replaced" ]; }; then
+			replaced="$candidate"
 		fi
 	done
-	if [ -n "$REPLACED_PHAR" ]; then
-		if [ -f ./PocketMine-Fenix.phar.new ]; then
-			mv -f ./PocketMine-Fenix.phar.new ./PocketMine-Fenix.phar && echo "[NOTICE] Finished an interrupted update: PocketMine-Fenix.phar.new is now PocketMine-Fenix.phar."
-		else
-			mv -f "$REPLACED_PHAR" ./PocketMine-Fenix.phar && echo "[NOTICE] Restored PocketMine-Fenix.phar from ${REPLACED_PHAR#./} after an interrupted update."
-		fi
+	[ -z "$replaced" ] && return
+	if [ -f "./$name.new" ]; then
+		mv -f "./$name.new" "./$name" && echo "[NOTICE] Finished an interrupted update: $name.new is now $name."
+	else
+		mv -f "$replaced" "./$name" && echo "[NOTICE] Restored $name from ${replaced#./} after an interrupted update."
 	fi
+}
+
+recover_interrupted_updates() {
+	if [ "$CUSTOM_POCKETMINE_FILE" != "yes" ]; then
+		recover_interrupted_update PocketMine-Fenix.phar
+		recover_interrupted_update PocketMine-MP.phar
+	fi
+}
+
+CUSTOM_POCKETMINE_FILE="no"
+if [ "$POCKETMINE_FILE" != "" ]; then
+	CUSTOM_POCKETMINE_FILE="yes"
 fi
+recover_interrupted_updates
 
 PHP_FROM_PATH="no"
 if [ "$PHP_BINARY" == "" ]; then
@@ -150,6 +164,7 @@ if [ "$DO_LOOP" == "yes" ]; then
 		if [ ${LOOPS} -gt 0 ]; then
 			echo "Restarted $LOOPS times"
 		fi
+		recover_interrupted_updates
 		"$PHP_BINARY" "$POCKETMINE_FILE" "$@"
 		handle_exit_code $?
 		echo "To escape the loop, press CTRL+C now. Otherwise, wait 5 seconds for the server to restart."

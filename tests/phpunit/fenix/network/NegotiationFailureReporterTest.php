@@ -22,10 +22,18 @@ namespace pocketmine\fenix\network;
 use PHPUnit\Framework\TestCase;
 use pocketmine\fenix\network\nethernet\NegotiationFailureReporter;
 use pocketmine\fenix\network\nethernet\ObservedPeerTransport;
+use pocketmine\fenix\network\nethernet\ObservedTransportFactory;
+use pocketmine\nethernet\identity\AssertionIdentityVerifier;
+use pocketmine\nethernet\identity\SelfSignedIdentityProvider;
+use pocketmine\nethernet\identity\ServerIdentity;
 use pocketmine\nethernet\protocol\Reliability;
+use pocketmine\nethernet\server\ServerConfiguration;
+use pocketmine\nethernet\transport\ConnectionBudgetConfiguration;
 use pocketmine\nethernet\transport\MessageChannel;
 use pocketmine\nethernet\transport\TransportException;
 use pocketmine\nethernet\transport\TransportState;
+use pocketmine\nethernet\utils\InternetAddress;
+use function count;
 
 final class NegotiationFailureReporterTest extends TestCase{
 
@@ -79,7 +87,7 @@ final class NegotiationFailureReporterTest extends TestCase{
 		self::assertSame([], $this->logger->debug);
 		self::assertCount(1, $this->logger->warnings);
 		$warning = $this->logger->warnings[0];
-		self::assertStringContainsString("A client at fd7a:115c:a1e0::e936:270c, 192.168.100.11, 100.81.39.11 could not connect", $warning);
+		self::assertStringContainsString("a join (offered candidates: fd7a:115c:a1e0::e936:270c, 192.168.100.11, 100.81.39.11) did not complete", $warning);
 		self::assertStringContainsString("no ICE candidate pair worked, or the DTLS handshake did not finish (after 5.0 s)", $warning);
 		self::assertStringContainsString("this server offered 192.168.100.11, 100.81.39.11", $warning);
 		self::assertStringContainsString("transport.nethernet.advertise-addresses", $warning);
@@ -117,7 +125,10 @@ final class NegotiationFailureReporterTest extends TestCase{
 		$transport->setRemoteOffer(self::OFFER);
 		$transport->getLocalDescription();
 		$inner->channels = [Reliability::RELIABLE->getChannelLabel(), Reliability::UNRELIABLE->getChannelLabel()];
+		$inner->channelsOpen = true;
+		$inner->remoteAddress = new InternetAddress("192.168.100.11", 50417, 4);
 		self::assertCount(2, $transport->pollChannels());
+		self::assertNotNull($transport->getRemoteAddress()); //NetherNet takes the connection over
 		$this->now += 600.0;
 		$transport->close();
 
@@ -184,7 +195,7 @@ final class NegotiationFailureReporterTest extends TestCase{
 		$this->failedConnection($this->reporter(), $offer);
 
 		self::assertCount(1, $this->logger->warnings);
-		self::assertStringContainsString("A client at 198.51.100.1, 198.51.100.2, 198.51.100.3, 198.51.100.4, 198.51.100.5, 198.51.100.6, 198.51.100.7, 198.51.100.8 could not connect", $this->logger->warnings[0]);
+		self::assertStringContainsString("(offered candidates: 198.51.100.1, 198.51.100.2, 198.51.100.3, 198.51.100.4, 198.51.100.5, 198.51.100.6, 198.51.100.7, 198.51.100.8) did not complete", $this->logger->warnings[0]);
 	}
 
 	public function testTrickledCandidatesAreCollected() : void{
@@ -196,13 +207,99 @@ final class NegotiationFailureReporterTest extends TestCase{
 		$transport->close();
 
 		self::assertCount(1, $this->logger->warnings);
-		self::assertStringContainsString("A client at 127.0.0.1, 192.168.100.11 could not connect", $this->logger->warnings[0]);
+		self::assertStringContainsString("(offered candidates: 127.0.0.1, 192.168.100.11) did not complete", $this->logger->warnings[0]);
+		self::assertStringContainsString("closed before the server had prepared its answer", $this->logger->warnings[0]);
+		self::assertStringNotContainsString("STUN", $this->logger->warnings[0], "a close right after the offer is not a gathering problem");
 	}
 
-	public function createChannel(string $label) : MessageChannel{
+	public function testBothChannelsAnnouncedButNotOpenIsAFailure() : void{
+		//NetherNet's "Peer did not open both data channels": the channels exist, but never open
+		$inner = new FakePeerTransport(TransportState::CONNECTED, $this);
+		$transport = new ObservedPeerTransport($inner, $this->reporter());
+		$transport->setRemoteOffer(self::OFFER);
+		$transport->getLocalDescription();
+		$transport->getState();
+		$inner->channels = [Reliability::RELIABLE->getChannelLabel(), Reliability::UNRELIABLE->getChannelLabel()];
+		self::assertCount(2, $transport->pollChannels());
+		$this->now += 5.0;
+		$transport->close();
+
+		self::assertCount(1, $this->logger->warnings);
+		self::assertStringContainsString("the client announced both data channels, but they did not open (after 5.0 s)", $this->logger->warnings[0]);
+	}
+
+	public function testAFailingExtensionCallDoesNotLoseChannelsOrSkipTheClose() : void{
+		$inner = new FakePeerTransport(TransportState::CONNECTED, $this);
+		$inner->throwFromGetReliability = true;
+		$transport = new ObservedPeerTransport($inner, $this->reporter());
+		$transport->setRemoteOffer(self::OFFER);
+		$inner->channels = [Reliability::RELIABLE->getChannelLabel(), Reliability::UNRELIABLE->getChannelLabel()];
+		self::assertCount(2, $transport->pollChannels(), "drained channels are still handed to NetherNet");
+
+		$inner->throwFromGetState = true;
+		$transport->close();
+		self::assertSame(1, $inner->closeCalls, "the real connection is closed even if reading its state fails");
+	}
+
+	public function testAQuickCloseWithoutAnAnswerDoesNotBlameStun() : void{
+		$inner = new FakePeerTransport(TransportState::CONNECTING, $this);
+		$transport = new ObservedPeerTransport($inner, $this->reporter());
+		$transport->setRemoteOffer(self::OFFER);
+		$this->now += 0.2;
+		$transport->close();
+		self::assertStringContainsString("closed before the server had prepared its answer (after 0.2 s)", $this->logger->warnings[0]);
+
+		$slow = new ObservedPeerTransport(new FakePeerTransport(TransportState::CONNECTING, $this), $this->reporter());
+		$slow->setRemoteOffer("a=candidate:1 1 UDP 1 10.0.0.9 50000 typ host\r\n");
+		$this->now += 15.0;
+		$slow->close();
+		self::assertStringContainsString("unreachable STUN/TURN servers delay the answer", $this->logger->warnings[1]);
+	}
+
+	public function testObserveCopiesEveryConfigurationSetting() : void{
+		$defaults = new ServerConfiguration(
+			identityProvider: new SelfSignedIdentityProvider(ServerIdentity::generate()),
+			logger: $this->logger
+		);
+		//a value different from the default for every setting this NetherNet version has
+		$configuration = new ServerConfiguration(
+			identityProvider: $defaults->identityProvider,
+			logger: $this->logger,
+			identityVerifier: new AssertionIdentityVerifier(allowAnonymous: true),
+			transportFactory: $defaults->transportFactory,
+			budget: new ConnectionBudgetConfiguration(),
+			gatheringTimeout: 7.5,
+			channelTimeout: 12.5,
+			maxRemoteCandidates: 7,
+			maxNegotiations: 9,
+			maxNegotiationsPerAddress: 3,
+			advertisedAddresses: ["203.0.113.10"]
+		);
+		$observed = NegotiationFailureReporter::observe($configuration, fn() : bool => false);
+
+		$parameters = (new \ReflectionMethod(ServerConfiguration::class, "__construct"))->getParameters();
+		self::assertGreaterThanOrEqual(11, count($parameters));
+		foreach($parameters as $parameter){
+			$name = $parameter->getName();
+			$property = new \ReflectionProperty(ServerConfiguration::class, $name);
+			self::assertTrue($property->isPublic(), "observe() reads every constructor parameter from the public property $name");
+			if($name === "transportFactory"){
+				self::assertInstanceOf(ObservedTransportFactory::class, $observed->transportFactory);
+			}else{
+				self::assertSame($property->getValue($configuration), $property->getValue($observed), "observe() keeps $name");
+			}
+		}
+	}
+
+	public function createChannel(string $label, bool $open = false, bool $throwFromGetReliability = false) : MessageChannel{
 		$channel = $this->createMock(MessageChannel::class);
 		$channel->method("getLabel")->willReturn($label);
-		$channel->method("getReliability")->willReturn(Reliability::fromChannelLabel($label));
+		if($throwFromGetReliability){
+			$channel->method("getReliability")->willThrowException(new \RuntimeException("extension failure"));
+		}else{
+			$channel->method("getReliability")->willReturn(Reliability::fromChannelLabel($label));
+		}
+		$channel->method("isOpen")->willReturn($open);
 		return $channel;
 	}
 }
