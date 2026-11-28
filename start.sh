@@ -19,16 +19,33 @@ while getopts "p:f:l" OPTION 2> /dev/null; do
 	esac
 done
 
+INSTALL_HELP="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/INSTALL.md"
+INSTALL_CMD="curl -fsSL https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/HEAD/install.sh | bash"
+
+fail_with_help() {
+	echo ""
+	for line in "$@"; do
+		echo "$line"
+	done
+	echo ""
+	echo "        To download everything automatically, run this inside this folder:"
+	echo "            $INSTALL_CMD"
+	echo "        Step-by-step instructions: $INSTALL_HELP"
+	echo ""
+	exit 1
+}
+
+PHP_FROM_PATH="no"
 if [ "$PHP_BINARY" == "" ]; then
 	if [ -f ./bin/php7/bin/php ]; then
 		export PHPRC=""
 		PHP_BINARY="./bin/php7/bin/php"
 	elif [[ -n $(type php 2> /dev/null) ]]; then
 		PHP_BINARY=$(type -p php)
+		PHP_FROM_PATH="yes"
 	else
-		echo "Couldn't find a PHP binary in system PATH or $PWD/bin/php7/bin"
-		echo "Please refer to the installation instructions at https://github.com/PocketMine-Fenix/PocketMine-Fenix#readme"
-		exit 1
+		fail_with_help "[ERROR] PHP was not found." \
+			"        PocketMine-Fenix needs its own PHP build in $PWD/bin/php7."
 	fi
 fi
 
@@ -36,13 +53,51 @@ if [ "$POCKETMINE_FILE" == "" ]; then
 	if [ -f ./PocketMine-Fenix.phar ]; then
 		POCKETMINE_FILE="./PocketMine-Fenix.phar"
 	elif [ -f ./PocketMine-MP.phar ]; then
-		#installations migrated from PocketMine-MP keep working until the file is renamed
 		POCKETMINE_FILE="./PocketMine-MP.phar"
+		echo "[NOTICE] Using PocketMine-MP.phar (old file name). New releases are called PocketMine-Fenix.phar; the installer downloads it."
 	else
-		echo "PocketMine-Fenix.phar not found"
-		echo "Downloads can be found at https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases"
-		exit 1
+		fail_with_help "[ERROR] PocketMine-Fenix.phar was not found in $PWD."
 	fi
+fi
+
+if ! "$PHP_BINARY" -r 'exit(0);' > /dev/null 2>&1; then
+	fail_with_help "[ERROR] The PHP program at $PHP_BINARY does not run on this system." \
+		"        It may be built for another operating system or CPU (for example x86_64 vs arm64)."
+fi
+
+CHECK_RESULT=0
+"$PHP_BINARY" -r 'exit(version_compare(PHP_VERSION, "8.1.0") >= 0 ? 0 : 3);' > /dev/null 2>&1 || CHECK_RESULT=$?
+if [ "$CHECK_RESULT" -eq 3 ]; then
+	fail_with_help "[ERROR] PocketMine-Fenix needs PHP 8.1 or newer, but $PHP_BINARY is PHP $("$PHP_BINARY" -r 'echo PHP_VERSION;')."
+fi
+
+"$PHP_BINARY" -r 'exit(extension_loaded("pmmpthread") && extension_loaded("chunkutils2") && extension_loaded("leveldb") ? 0 : 4);' > /dev/null 2>&1 || CHECK_RESULT=$?
+if [ "$CHECK_RESULT" -eq 4 ]; then
+	if [ "$PHP_FROM_PATH" == "yes" ]; then
+		WHERE="The PHP found in your PATH ($PHP_BINARY)"
+	else
+		WHERE="The PHP at $PHP_BINARY"
+	fi
+	# show what PHP itself says when it starts (for example "Unable to load dynamic library ... opcache.so")
+	PHP_STARTUP_MESSAGES="$("$PHP_BINARY" -r '' 2>&1 | head -n 5)"
+	if [ -n "$PHP_STARTUP_MESSAGES" ]; then
+		echo ""
+		echo "PHP says:"
+		echo "$PHP_STARTUP_MESSAGES"
+	fi
+	fail_with_help "[ERROR] $WHERE is missing extensions that PocketMine-Fenix needs (pmmpthread, chunkutils2, leveldb...)." \
+		"        If PHP says it cannot load extensions (for example opcache.so), the php.ini extension_dir is wrong; running the installer again fixes it."
+fi
+
+# webrtc is needed for NetherNet, the connection current Minecraft clients use; warn but keep starting
+if ! "$PHP_BINARY" -r 'exit(extension_loaded("webrtc") ? 0 : 5);' > /dev/null 2>&1; then
+	echo ""
+	echo "[WARNING] The PHP at $PHP_BINARY has no \"webrtc\" extension."
+	echo "          Players on current Minecraft versions will NOT be able to join: they connect through NetherNet,"
+	echo "          which needs this extension. Only older Minecraft versions can still join (over RakNet)."
+	echo "          To update PHP, run this inside this folder:"
+	echo "              $INSTALL_CMD"
+	echo ""
 fi
 
 LOOPS=0

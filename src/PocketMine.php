@@ -26,6 +26,7 @@ namespace pocketmine {
 	use Composer\InstalledVersions;
 	use pocketmine\errorhandler\ErrorToExceptionHandler;
 	use pocketmine\fenix\network\MultiversionInfo;
+	use pocketmine\fenix\wizard\FenixSetupWizard;
 	use pocketmine\network\mcpe\protocol\ProtocolInfo;
 	use pocketmine\thread\ThreadManager;
 	use pocketmine\thread\ThreadSafeClassLoader;
@@ -36,7 +37,6 @@ namespace pocketmine {
 	use pocketmine\utils\Terminal;
 	use pocketmine\utils\Timezone;
 	use pocketmine\utils\Utils;
-	use pocketmine\wizard\SetupWizard;
 	use Symfony\Component\Filesystem\Path;
 	use function defined;
 	use function extension_loaded;
@@ -347,13 +347,14 @@ JIT_WARNING
 		}
 
 		\GlobalLogger::set($logger);
+		\pocketmine\fenix\console\StartupBanner::logBanner($logger); //PocketMine-Fenix
 
 		emit_performance_warnings($logger);
 
 		$exitCode = 0;
 		do{
 			if(!file_exists(Path::join($dataPath, "server.properties")) && !isset($opts[BootstrapOptions::NO_WIZARD])){
-				$installer = new SetupWizard($dataPath);
+				$installer = new FenixSetupWizard($dataPath); //PocketMine-Fenix
 				if(!$installer->run()){
 					$exitCode = -1;
 					break;

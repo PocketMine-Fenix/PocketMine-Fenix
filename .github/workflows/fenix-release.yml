@@ -29,6 +29,7 @@ jobs:
       changelog: ${{ steps.prepare.outputs.changelog }}
       mcpe_version: ${{ steps.info.outputs.mcpe_version }}
       upstream_version: ${{ steps.info.outputs.upstream_version }}
+      php_binary_url: ${{ steps.php.outputs.url }}
     steps:
       - name: Validate tag
         id: tag
@@ -97,8 +98,20 @@ jobs:
           echo "mcpe_version=$(php build/dump-version-info.php mcpe_version)" >> "$GITHUB_OUTPUT"
           echo "upstream_version=$(php build/dump-version-info.php base_version)" >> "$GITHUB_OUTPUT"
 
+      - name: Read the PHP binary source pinned in the installers
+        id: php
+        run: |
+          #single source of truth: FENIX_DEFAULT_PHP_SOURCE (owner/repo@tag) in install.sh, next to the pinned SHA-256s
+          PHP_SOURCE=$(sed -n 's/^FENIX_DEFAULT_PHP_SOURCE="\(.*\)"$/\1/p' install.sh)
+          if [[ "$PHP_SOURCE" != *"@"* ]]; then
+            echo "::error::Could not read FENIX_DEFAULT_PHP_SOURCE from install.sh"
+            exit 1
+          fi
+          echo "url=https://github.com/${PHP_SOURCE%@*}/releases/tag/${PHP_SOURCE#*@}" >> "$GITHUB_OUTPUT"
+
       - name: Generate build info and permission docs
         env:
+          PHP_BINARY_URL: ${{ steps.php.outputs.url }}
           SHA: ${{ github.sha }}
           TAG: ${{ steps.tag.outputs.tag }}
           REPOSITORY: ${{ github.repository }}
@@ -106,7 +119,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           php build/generate-build-info-json.php "$SHA" "$TAG" "$REPOSITORY" "$((2300 + RUN_NUMBER))" "$RUN_ID" \
-            "https://github.com/axolotl-pm/PHP-Binaries/releases/tag/pm5-php-${PHP_VERSION}-latest" > build_info.json
+            "$PHP_BINARY_URL" > build_info.json
           php tools/generate-permission-doc.php rst
 
       - uses: actions/upload-artifact@v7
@@ -137,6 +150,7 @@ jobs:
           CHANGELOG: ${{ needs.build.outputs.changelog }}
           MCPE_VERSION: ${{ needs.build.outputs.mcpe_version }}
           UPSTREAM_VERSION: ${{ needs.build.outputs.upstream_version }}
+          PHP_BINARY_URL: ${{ needs.build.outputs.php_binary_url }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" --repo "$REPOSITORY" > /dev/null 2>&1; then
@@ -148,7 +162,9 @@ jobs:
             echo
             echo "See the [changelog](https://github.com/$REPOSITORY/blob/$TAG/$CHANGELOG)."
             echo
-            echo "Current Minecraft clients connect over NetherNet, which needs a PHP binary with ext-webrtc: [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases)."
+            echo ":rocket: **New server or update:** run the one-line installer from [INSTALL.md](https://github.com/$REPOSITORY/blob/HEAD/INSTALL.md). It installs the latest published release and a checksum-pinned PHP build."
+            echo
+            echo ":information_source: Installing by hand? Use the PHP build from [this release]($PHP_BINARY_URL) and check its SHA-256 against INSTALL.md. Current Minecraft clients connect over NetherNet, which needs its ext-webrtc. Windows also needs the [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)."
           } > notes.md
           gh release create "$TAG" --repo "$REPOSITORY" --draft --verify-tag --title "PocketMine-Fenix $TAG" --notes-file notes.md \
             PocketMine-Fenix.phar start.* build_info.json core-permissions.rst

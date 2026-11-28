@@ -21,6 +21,7 @@ namespace pocketmine\fenix\network;
 
 use pocketmine\command\CommandSender;
 use pocketmine\fenix\FenixVersion;
+use pocketmine\fenix\lang\FenixLanguage;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\Server;
 use pocketmine\utils\TextFormat;
@@ -29,6 +30,7 @@ use function count;
 use function implode;
 use function is_string;
 use function ksort;
+use function max;
 use function min;
 use function sprintf;
 use const SORT_NATURAL;
@@ -52,10 +54,11 @@ final class MultiversionInfo{
 		$lines = [
 			FenixVersion::describe(),
 			sprintf(
-				"Multi-version support: accepting client protocols from %d up to %d (%d versions supported)",
+				"Multi-version support: Minecraft %s (%d versions, protocols %d to %d)",
+				SupportedVersions::describeRange(ProtocolInfo::ACCEPTED_PROTOCOL),
+				count(ProtocolInfo::ACCEPTED_PROTOCOL),
 				min(ProtocolInfo::ACCEPTED_PROTOCOL),
-				ProtocolInfo::CURRENT_PROTOCOL,
-				count(ProtocolInfo::ACCEPTED_PROTOCOL)
+				max(ProtocolInfo::ACCEPTED_PROTOCOL)
 			),
 		];
 		if(AcceptedProtocols::isRestricted()){
@@ -66,6 +69,23 @@ final class MultiversionInfo{
 
 	public static function describe() : string{
 		return implode("\n", self::describeLines());
+	}
+
+	/**
+	 * Translated version of describe() for /version: the Fenix release line, then the accepted Minecraft versions
+	 * (honouring network.accepted-protocols) in the sender's language.
+	 */
+	public static function describeFor(CommandSender $sender) : string{
+		$accepted = AcceptedProtocols::get();
+		if(count($accepted) === 0){
+			return self::describe();
+		}
+		return FenixVersion::describe() . "\n" . (new FenixLanguage($sender->getLanguage()->getLang()))->get("pocketmine.fenix.command.version.minecraftVersions", [
+			"versions" => TextFormat::GREEN . SupportedVersions::describeRange($accepted) . TextFormat::RESET,
+			"count" => count($accepted),
+			"minProtocol" => min($accepted),
+			"maxProtocol" => max($accepted),
+		]);
 	}
 
 	/**
@@ -84,13 +104,21 @@ final class MultiversionInfo{
 	}
 
 	/**
-	 * Sends the client version breakdown of the online players and the supported protocol range (used by /status).
+	 * Sends the players online, their client versions and the accepted Minecraft versions (used by /status).
 	 */
 	public static function sendStatus(CommandSender $sender, Server $server) : void{
+		$lang = new FenixLanguage($sender->getLanguage()->getLang());
+
+		$onlinePlayers = $server->getOnlinePlayers();
+		$sender->sendMessage(TextFormat::GOLD . $lang->get("pocketmine.fenix.command.status.players", [
+			"online" => TextFormat::RED . count($onlinePlayers) . TextFormat::GOLD,
+			"max" => TextFormat::RED . $server->getMaxPlayers() . TextFormat::GOLD
+		]));
+
 		$clientVersions = [];
-		foreach($server->getOnlinePlayers() as $player){
+		foreach($onlinePlayers as $player){
 			$extraData = $player->getNetworkSession()->getPlayerInfo()?->getExtraData();
-			$gameVersion = isset($extraData["GameVersion"]) && is_string($extraData["GameVersion"]) ? $extraData["GameVersion"] : "unknown";
+			$gameVersion = isset($extraData["GameVersion"]) && is_string($extraData["GameVersion"]) ? $extraData["GameVersion"] : "?";
 			$clientVersions[$gameVersion] = ($clientVersions[$gameVersion] ?? 0) + 1;
 		}
 		if(count($clientVersions) > 0){
@@ -99,13 +127,13 @@ final class MultiversionInfo{
 			foreach(Utils::stringifyKeys($clientVersions) as $clientVersion => $playerCount){
 				$parts[] = TextFormat::AQUA . $clientVersion . TextFormat::RESET . " x" . $playerCount;
 			}
-			$sender->sendMessage(TextFormat::GOLD . "Client versions: " . TextFormat::RESET . implode(", ", $parts));
+			$sender->sendMessage(TextFormat::GOLD . $lang->get("pocketmine.fenix.command.status.clientVersions", ["versions" => TextFormat::RESET . implode(", ", $parts)]));
 		}
-		$sender->sendMessage(TextFormat::GOLD . "Supported protocols: " . TextFormat::RESET .
-			min(ProtocolInfo::ACCEPTED_PROTOCOL) . " - " . ProtocolInfo::CURRENT_PROTOCOL .
-			" (" . count(ProtocolInfo::ACCEPTED_PROTOCOL) . " versions)");
-		if(AcceptedProtocols::isRestricted()){
-			$sender->sendMessage(TextFormat::GOLD . "Accepted protocols: " . TextFormat::RESET . implode(", ", AcceptedProtocols::get()));
-		}
+
+		$accepted = AcceptedProtocols::get();
+		$sender->sendMessage(TextFormat::GOLD . $lang->get("pocketmine.fenix.command.status.minecraftVersions", [
+			"versions" => TextFormat::AQUA . SupportedVersions::describeRange($accepted) . TextFormat::GOLD,
+			"count" => count($accepted)
+		]));
 	}
 }
