@@ -237,13 +237,22 @@ anonymous-statistics:
   host: stats.pocketmine.net
 
 auto-updater:
+  #PocketMine-Fenix checks this project's GitHub Releases for newer versions and warns in the console.
+  #Set to false if you prefer to update manually.
   enabled: true
   on-update:
     warn-console: true
-  #Can be development, alpha, beta or stable.
+  #Can be development, alpha, beta or stable. Stable ignores prerelease notifications.
   preferred-channel: stable
+  #PocketMine-Fenix: tell players with the updatepm permission about available updates when they join
+  notify-ops-on-join: true
+  #PocketMine-Fenix: how often (minutes) to re-check GitHub for new releases while running. 0 = only at startup
+  check-interval-minutes: 60
+  #PocketMine-Fenix: download new releases in the background so /updatepm applies them instantly
+  auto-download: false
   #If using a development version, it will suggest changing the channel
   suggest-channels: true
+  #Not used by PocketMine-Fenix (updates come from GitHub Releases); kept for compatibility.
   host: update.axolotl-pm.org
 
 timings:
