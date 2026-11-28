@@ -24,6 +24,7 @@ use pocketmine\nbt\NbtException;
 use pocketmine\nbt\tag\CompoundTag;
 use pocketmine\nbt\tag\IntTag;
 use pocketmine\nbt\tag\LongTag;
+use pocketmine\nbt\tag\StringTag;
 use pocketmine\utils\Filesystem;
 use pocketmine\world\format\io\data\JavaWorldData;
 use pocketmine\world\format\io\exception\CorruptedWorldException;
@@ -69,8 +70,34 @@ final class ModernJavaWorldData extends JavaWorldData{
 		return $version instanceof IntTag ? $version->getValue() : 0;
 	}
 
+	/** Tags read later by the world data getters and the converter, with the type they must have. */
+	private const TAG_TYPES = [
+		"LevelName" => StringTag::class,
+		"RandomSeed" => LongTag::class,
+		"SpawnX" => IntTag::class,
+		"SpawnY" => IntTag::class,
+		"SpawnZ" => IntTag::class,
+		"Time" => LongTag::class,
+		"DayTime" => LongTag::class,
+		"generatorName" => StringTag::class,
+		"generatorOptions" => StringTag::class,
+		"WorldGenSettings" => CompoundTag::class,
+		"GameRules" => CompoundTag::class,
+	];
+
 	protected function load() : CompoundTag{
-		return self::readDataTag($this->dataPath);
+		$data = self::readDataTag($this->dataPath);
+		foreach(self::TAG_TYPES as $name => $class){
+			$tag = $data->getTag($name);
+			if($tag !== null && !$tag instanceof $class){
+				throw new CorruptedWorldException("level.dat: '$name' has the wrong type (" . $tag::class . ")");
+			}
+		}
+		$seed = $data->getCompoundTag("WorldGenSettings")?->getTag("seed");
+		if($seed !== null && !$seed instanceof LongTag){
+			throw new CorruptedWorldException("level.dat: 'WorldGenSettings.seed' has the wrong type (" . $seed::class . ")");
+		}
+		return $data;
 	}
 
 	public function getSeed() : int{

@@ -32,4 +32,14 @@ interface ReleaseHttp{
 	 * @throws UpdateException
 	 */
 	public function get(string $url, array $headers, int $timeoutSeconds, int $maxBytes) : string;
+
+	/**
+	 * Streams the body of a successful (200) response into $handle, following redirects, and returns the SHA-256
+	 * (lowercase hex) of the bytes written. Nothing is buffered in memory.
+	 *
+	 * @param resource $handle
+	 *
+	 * @throws UpdateException
+	 */
+	public function download(string $url, $handle, int $timeoutSeconds, int $maxBytes) : string;
 }

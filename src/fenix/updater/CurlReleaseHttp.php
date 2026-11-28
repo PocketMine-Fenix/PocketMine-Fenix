@@ -26,6 +26,10 @@ use function curl_getinfo;
 use function curl_init;
 use function curl_setopt_array;
 use function defined;
+use function fwrite;
+use function hash_final;
+use function hash_init;
+use function hash_update;
 use function in_array;
 use function ini_get;
 use function is_file;
@@ -99,9 +103,37 @@ final class CurlReleaseHttp implements ReleaseHttp{
 	}
 
 	public function get(string $url, array $headers, int $timeoutSeconds, int $maxBytes) : string{
+		$body = "";
+		$this->fetch($url, $headers, $timeoutSeconds, $maxBytes, static function(string $chunk) use (&$body) : void{
+			$body .= $chunk;
+		});
+		return $body;
+	}
+
+	public function download(string $url, $handle, int $timeoutSeconds, int $maxBytes) : string{
+		$hash = hash_init("sha256");
+		$this->fetch($url, [], $timeoutSeconds, $maxBytes, static function(string $chunk) use ($handle, $hash) : void{
+			if(fwrite($handle, $chunk) !== strlen($chunk)){
+				throw new UpdateException("Could not write the download to disk (disk full?)");
+			}
+			hash_update($hash, $chunk);
+		});
+		return hash_final($hash);
+	}
+
+	/**
+	 * Follows redirects by hand (every hop must pass checkUrl()) and passes the body of the final 200 response to
+	 * $sink in chunks.
+	 *
+	 * @param string[] $headers
+	 * @phpstan-param list<string> $headers
+	 * @phpstan-param \Closure(string) : void $sink
+	 * @throws UpdateException
+	 */
+	private function fetch(string $url, array $headers, int $timeoutSeconds, int $maxBytes, \Closure $sink) : void{
 		for($redirects = 0; $redirects <= self::MAX_REDIRECTS; ++$redirects){
 			self::checkUrl($url);
-			[$status, $body, $location] = $this->request($url, $headers, $timeoutSeconds, $maxBytes);
+			[$status, $location] = $this->request($url, $headers, $timeoutSeconds, $maxBytes, $sink);
 			if($status >= 300 && $status < 400){
 				if($location === null){
 					throw new UpdateException("Redirect without a location from $url");
@@ -112,7 +144,7 @@ final class CurlReleaseHttp implements ReleaseHttp{
 			if($status !== 200){
 				throw new UpdateException("HTTP $status from " . (parse_url($url, PHP_URL_HOST) ?? "?"));
 			}
-			return $body;
+			return;
 		}
 		throw new UpdateException("Too many redirects");
 	}
@@ -120,15 +152,18 @@ final class CurlReleaseHttp implements ReleaseHttp{
 	/**
 	 * @param string[] $headers
 	 * @phpstan-param list<string> $headers
-	 * @return array{int, string, string|null}
+	 * @phpstan-param \Closure(string) : void $sink
+	 * @return array{int, string|null}
+	 * @throws UpdateException
 	 */
-	private function request(string $url, array $headers, int $timeoutSeconds, int $maxBytes) : array{
+	private function request(string $url, array $headers, int $timeoutSeconds, int $maxBytes, \Closure $sink) : array{
 		$ch = curl_init();
 		if($ch === false){
 			throw new UpdateException("Unable to create a curl handle");
 		}
-		$body = "";
+		$received = 0;
 		$tooLarge = false;
+		$sinkError = null;
 		$options = [
 			CURLOPT_URL => $url,
 			CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
@@ -140,12 +175,22 @@ final class CurlReleaseHttp implements ReleaseHttp{
 			CURLOPT_TIMEOUT => $timeoutSeconds,
 			CURLOPT_USERAGENT => $this->userAgent,
 			CURLOPT_HTTPHEADER => $headers,
-			CURLOPT_WRITEFUNCTION => static function($ch, string $data) use (&$body, &$tooLarge, $maxBytes) : int{
-				if(strlen($body) + strlen($data) > $maxBytes){
+			CURLOPT_WRITEFUNCTION => static function($ch, string $data) use (&$received, &$tooLarge, &$sinkError, $maxBytes, $sink) : int{
+				//the status line has been parsed before any body arrives: only the final 200 response is kept
+				if((int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE) !== 200){
+					return strlen($data);
+				}
+				$received += strlen($data);
+				if($received > $maxBytes){
 					$tooLarge = true;
 					return 0; //aborts the transfer
 				}
-				$body .= $data;
+				try{
+					$sink($data);
+				}catch(UpdateException $e){
+					$sinkError = $e;
+					return 0;
+				}
 				return strlen($data);
 			},
 		];
@@ -166,6 +211,9 @@ final class CurlReleaseHttp implements ReleaseHttp{
 		}
 		curl_setopt_array($ch, $options);
 		if(curl_exec($ch) === false){
+			if($sinkError !== null){
+				throw $sinkError;
+			}
 			if($tooLarge){
 				throw new UpdateException("Download is larger than $maxBytes bytes");
 			}
@@ -174,6 +222,6 @@ final class CurlReleaseHttp implements ReleaseHttp{
 		}
 		$status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 		$location = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
-		return [$status, $body, is_string($location) && $location !== "" ? $location : null];
+		return [$status, is_string($location) && $location !== "" ? $location : null];
 	}
 }

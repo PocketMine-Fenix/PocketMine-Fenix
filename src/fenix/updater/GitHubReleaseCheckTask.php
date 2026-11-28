@@ -21,9 +21,13 @@ namespace pocketmine\fenix\updater;
 
 use pocketmine\scheduler\AsyncTask;
 use pocketmine\VersionInfo;
+use function is_array;
+use function is_string;
 
 /**
- * PocketMine-Fenix: fetches the latest published release of this project from the GitHub Releases API.
+ * PocketMine-Fenix: fetches the latest published release of this project from the GitHub Releases API, and reads
+ * which release the installed phar contains (it may differ from the running one after /updatepm). All file and
+ * network work happens in the worker.
  */
 final class GitHubReleaseCheckTask extends AsyncTask{
 	private const TLS_KEY_UPDATER = "updater";
@@ -32,7 +36,9 @@ final class GitHubReleaseCheckTask extends AsyncTask{
 
 	public function __construct(
 		GitHubUpdateChecker $updater,
-		private bool $includePrereleases
+		private bool $includePrereleases,
+		private string $installedPhar = "",
+		private string $githubUrl = VersionInfo::GITHUB_URL
 	){
 		$this->storeLocal(self::TLS_KEY_UPDATER, $updater);
 	}
@@ -43,7 +49,9 @@ final class GitHubReleaseCheckTask extends AsyncTask{
 
 	public function onRun() : void{
 		try{
-			$this->setResult(GitHubRelease::fetchLatest(new CurlReleaseHttp(self::userAgent()), VersionInfo::GITHUB_URL, self::userAgent(), $this->includePrereleases));
+			$release = GitHubRelease::fetchLatest(new CurlReleaseHttp(self::userAgent()), $this->githubUrl, self::userAgent(), $this->includePrereleases);
+			$installed = $this->installedPhar !== "" ? (new PendingUpdate($this->installedPhar))->installedRelease() : null;
+			$this->setResult(["release" => $release, "installed" => $installed]);
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
 		}
@@ -53,10 +61,17 @@ final class GitHubReleaseCheckTask extends AsyncTask{
 		/** @var GitHubUpdateChecker $updater */
 		$updater = $this->fetchLocal(self::TLS_KEY_UPDATER);
 		$result = $this->hasResult() ? $this->getResult() : null;
-		if($result instanceof GitHubRelease){
-			$updater->onReleaseFetched($result);
+		if(is_array($result) && ($result["release"] ?? null) instanceof GitHubRelease){
+			$installed = $result["installed"] ?? null;
+			$updater->onReleaseFetched($result["release"], is_string($installed) ? $installed : null);
 		}else{
 			$updater->checkUpdateError($this->error);
 		}
+	}
+
+	public function onError() : void{
+		/** @var GitHubUpdateChecker $updater */
+		$updater = $this->fetchLocal(self::TLS_KEY_UPDATER);
+		$updater->checkUpdateError("the update check task crashed");
 	}
 }

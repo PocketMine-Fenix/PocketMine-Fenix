@@ -46,16 +46,30 @@ class GitHubUpdateChecker extends UpdateChecker{
 	private \Logger $fenixLogger;
 	private ?GitHubRelease $latestKnown = null;
 	private int $nextCheckTime = PHP_INT_MAX;
-	private bool $ticked = false;
+	/** Release whose background download finished (or is running), so it is not started again every check. */
+	private ?string $predownloadedTag = null;
+	/** Release already installed in the phar file, waiting for a restart; reported once. */
+	private ?string $restartNoticeFor = null;
 
 	public function __construct(Server $server){
 		$this->fenixLogger = new \PrefixedLogger($server->getLogger(), "Update Checker");
+		$installed = RunningPhar::installedPath();
+		if($installed !== null && ($removed = (new PendingUpdate($installed))->removeLeftovers()) > 0){
+			$this->fenixLogger->debug("Removed $removed copies of the previous version left over by the last update");
+		}
 		parent::__construct($server, "api.github.com");
 	}
 
 	public function doCheck() : void{
 		$this->fenixLogger->debug("Checking for updates from GitHub Releases");
-		$this->server->getAsyncPool()->submitTask(new GitHubReleaseCheckTask($this, $this->getChannel() !== "stable"));
+		$this->server->getAsyncPool()->submitTask(new GitHubReleaseCheckTask($this, $this->getChannel() !== "stable", RunningPhar::installedPath() ?? ""));
+	}
+
+	/**
+	 * The GitHub Releases API URL that is queried (upstream's UpdateChecker reports its update API host here).
+	 */
+	public function getEndpoint() : string{
+		return GitHubRelease::latestApiUrl(VersionInfo::GITHUB_URL);
 	}
 
 	/**
@@ -63,10 +77,6 @@ class GitHubUpdateChecker extends UpdateChecker{
 	 * (0 disables them).
 	 */
 	public function tick() : void{
-		if(!$this->ticked){
-			$this->ticked = true;
-			$this->onFirstTick();
-		}
 		$config = $this->server->getConfigGroup();
 		if(!$config->getPropertyBool(YmlServerProperties::AUTO_UPDATER_ENABLED, true)){
 			return;
@@ -89,11 +99,32 @@ class GitHubUpdateChecker extends UpdateChecker{
 	/**
 	 * @internal Called by GitHubReleaseCheckTask.
 	 */
-	public function onReleaseFetched(GitHubRelease $release) : void{
+	public function onReleaseFetched(GitHubRelease $release, ?string $installedRelease = null) : void{
 		$this->latestKnown = $release;
+		if($installedRelease !== null && $installedRelease === $release->tag && self::isNewerThanRunning($release->tag)){
+			//an earlier /updatepm already put this release in place: nothing to download or announce
+			$this->updateInfo = null;
+			if($this->restartNoticeFor !== $release->tag){
+				$this->restartNoticeFor = $release->tag;
+				$this->fenixLogger->notice("Release " . $release->tag . " is installed; restart the server to apply it");
+			}
+			return;
+		}
 		$this->checkUpdateCallback($release->toUpdateInfo());
 		if($this->hasUpdate() && $this->server->getConfigGroup()->getPropertyBool(self::CONFIG_AUTO_DOWNLOAD, false)){
 			$this->preDownloadLatest($release);
+		}
+	}
+
+	/**
+	 * @internal Called by AutoUpdateDownloadTask.
+	 */
+	public function onPredownloadFinished(string $tag, ?string $error) : void{
+		if($error !== null){
+			$this->predownloadedTag = null; //try again at the next check
+			$this->fenixLogger->warning("Background download of release $tag failed: $error");
+		}else{
+			$this->fenixLogger->info("Release $tag was downloaded and verified; run /updatepm to install it.");
 		}
 	}
 
@@ -141,16 +172,6 @@ class GitHubUpdateChecker extends UpdateChecker{
 	}
 
 	/**
-	 * The server is ticking, so this version started successfully: the backup kept by /updatepm can go.
-	 */
-	private function onFirstTick() : void{
-		$currentPhar = RunningPhar::installedPath();
-		if($currentPhar !== null && (new PendingUpdate($currentPhar))->removePreviousAfterSuccessfulStart()){
-			$this->fenixLogger->info("Started successfully after an update; removed the previous version's backup");
-		}
-	}
-
-	/**
 	 * Whether a release tag is newer than the running PocketMine-Fenix release (FenixVersion, not upstream's
 	 * VersionInfo, so Fenix-only releases are offered too).
 	 */
@@ -165,14 +186,15 @@ class GitHubUpdateChecker extends UpdateChecker{
 
 	private function preDownloadLatest(GitHubRelease $release) : void{
 		$currentPhar = RunningPhar::installedPath();
-		if($currentPhar === null || $release->pharUrl === null){
-			return;
+		if($currentPhar === null || $this->predownloadedTag === $release->tag){
+			return; //running from source, or already downloaded/downloading (checked in the worker, not here)
 		}
-		$pending = new PendingUpdate($currentPhar);
-		if($pending->isPendingRelease($release)){
-			return;
+		$task = AutoUpdateDownloadTask::forRelease($this, $release, $currentPhar);
+		if($task === null){
+			return; //no phar asset or no digest: nothing that could be installed
 		}
+		$this->predownloadedTag = $release->tag;
 		$this->fenixLogger->info("Downloading release " . $release->tag . " in the background...");
-		$this->server->getAsyncPool()->submitTask(new AutoUpdateDownloadTask($this->fenixLogger, $release, $currentPhar));
+		$this->server->getAsyncPool()->submitTask($task);
 	}
 }

@@ -22,6 +22,7 @@ namespace pocketmine\fenix\world;
 use PHPUnit\Framework\TestCase;
 use pocketmine\block\Block;
 use pocketmine\block\VanillaBlocks;
+use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\nbt\BigEndianNbtSerializer;
 use pocketmine\nbt\tag\CompoundTag;
 use pocketmine\nbt\tag\IntArrayTag;
@@ -30,12 +31,54 @@ use pocketmine\nbt\tag\LongTag;
 use pocketmine\nbt\tag\StringTag;
 use pocketmine\nbt\TreeRoot;
 use pocketmine\world\format\io\exception\CorruptedChunkException;
+use pocketmine\world\format\io\exception\CorruptedWorldException;
 use function array_fill;
+use function bin2hex;
+use function file_put_contents;
 use function intdiv;
+use function mb_strlen;
+use function random_bytes;
+use function str_repeat;
+use function sys_get_temp_dir;
+use function unlink;
 use function zlib_encode;
+use const DIRECTORY_SEPARATOR;
 use const ZLIB_ENCODING_DEFLATE;
 
 final class ModernJavaImportTest extends TestCase{
+
+	/**
+	 * @phpstan-return \Generator<string, array{CompoundTag}, void, void>
+	 */
+	public static function badLevelDatProvider() : \Generator{
+		$base = fn() => CompoundTag::create()->setInt("DataVersion", 3953);
+		yield "SpawnX as a string" => [$base()->setString("SpawnX", "0")];
+		yield "RandomSeed as an int" => [$base()->setInt("RandomSeed", 1)];
+		yield "WorldGenSettings as a list" => [$base()->setTag("WorldGenSettings", new ListTag([]))];
+		yield "WorldGenSettings.seed as a string" => [$base()->setTag("WorldGenSettings", CompoundTag::create()->setString("seed", "1"))];
+	}
+
+	/**
+	 * @dataProvider badLevelDatProvider
+	 */
+	public function testLevelDatWithWrongTagTypesIsACorruptedWorld(CompoundTag $data) : void{
+		$file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . "fenix-level-" . bin2hex(random_bytes(4)) . ".dat";
+		file_put_contents($file, self::deflate((new BigEndianNbtSerializer())->write(new TreeRoot(CompoundTag::create()->setTag("Data", $data)))));
+		try{
+			$this->expectException(CorruptedWorldException::class);
+			new ModernJavaWorldData($file);
+		}finally{
+			@unlink($file);
+		}
+	}
+
+	public function testClientGameVersionsAreSanitised() : void{
+		self::assertSame("1.26.65", MultiversionInfo::clientGameVersion(["GameVersion" => "1.26.65"]));
+		self::assertSame("1.26.65", MultiversionInfo::clientGameVersion(["GameVersion" => "\u{00a7}c1.26.65\n"]));
+		self::assertSame("unknown", MultiversionInfo::clientGameVersion(["GameVersion" => 5]));
+		self::assertSame("unknown", MultiversionInfo::clientGameVersion(null));
+		self::assertSame(32, mb_strlen(MultiversionInfo::clientGameVersion(["GameVersion" => str_repeat("9", 500)])));
+	}
 
 	public function testWorldsAreClassifiedByDataVersion() : void{
 		self::assertSame("legacy", JavaWorldFormats::classify(0, false));

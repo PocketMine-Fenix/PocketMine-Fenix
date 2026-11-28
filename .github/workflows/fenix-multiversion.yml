@@ -9,6 +9,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   boot-smoke:
     name: Boot smoke test (PHP ${{ matrix.php }})
@@ -20,9 +23,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: axolotl-pm/setup-php-action@1.0.0
+        uses: axolotl-pm/setup-php-action@b8c3f9add4f2ad4a5e2624a1112aba899ee8db0e #1.0.0
         with:
           php-version: ${{ matrix.php }}
           install-path: "./bin"
@@ -51,9 +56,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: axolotl-pm/setup-php-action@1.0.0
+        uses: axolotl-pm/setup-php-action@b8c3f9add4f2ad4a5e2624a1112aba899ee8db0e #1.0.0
         with:
           php-version: "8.4"
           install-path: "./bin"

@@ -22,9 +22,12 @@ namespace pocketmine\fenix\updater;
 use PHPUnit\Framework\TestCase;
 use pocketmine\fenix\FenixVersion;
 use function bin2hex;
+use function count;
 use function file_get_contents;
 use function file_put_contents;
+use function fwrite;
 use function hash;
+use function is_array;
 use function is_dir;
 use function json_encode;
 use function mkdir;
@@ -247,18 +250,39 @@ final class ReleaseUpdaterTest extends TestCase{
 		self::assertSame($this->goodPhar, file_get_contents($pending->pendingPath()));
 	}
 
-	public function testInstallSwapsUnderTheLockAndKeepsTheBackupUntilASuccessfulStart() : void{
+	public function testInstallKeepsACopyOfThePreviousVersion() : void{
 		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
 		$pending = new PendingUpdate($this->installed);
-		$pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release);
+		self::assertSame(PendingUpdate::INSTALLED, $pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release));
 
 		self::assertSame($this->goodPhar, file_get_contents($this->installed));
 		self::assertSame("currently installed version", file_get_contents($pending->previousPath()));
 		self::assertFalse($pending->hasPendingFile());
+		self::assertSame("5.49.0", $pending->installedRelease());
+	}
 
-		self::assertTrue($pending->removePreviousAfterSuccessfulStart());
-		self::assertFileDoesNotExist($pending->previousPath());
-		self::assertFalse($pending->removePreviousAfterSuccessfulStart());
+	public function testASecondUpdateBeforeTheRestartKeepsTheKnownGoodBackup() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$pending = new PendingUpdate($this->installed);
+		$downloader = new ReleaseDownloader($this->http, minPharSize: 1);
+		$pending->install($downloader, $release);
+		$requestsAfterFirstInstall = count($this->http->requested);
+
+		self::assertSame(PendingUpdate::ALREADY_INSTALLED, $pending->install($downloader, $release));
+		self::assertSame("currently installed version", file_get_contents($pending->previousPath()), "the backup of the version before the update must survive");
+		self::assertSame($this->goodPhar, file_get_contents($this->installed));
+
+		$pending->predownload($downloader, $release);
+		self::assertFalse($pending->hasPendingFile(), "an installed release is not downloaded again");
+		self::assertCount($requestsAfterFirstInstall, $this->http->requested, "nothing is downloaded again");
+	}
+
+	public function testTheNextUpdateReplacesTheBackup() : void{
+		$pending = new PendingUpdate($this->installed);
+		file_put_contents($pending->previousPath(), "an old backup");
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release);
+		self::assertSame("currently installed version", file_get_contents($pending->previousPath()));
 	}
 
 	public function testPredownloadAndInstallShareOneLock() : void{
@@ -301,6 +325,25 @@ final class ReleaseUpdaterTest extends TestCase{
 		self::assertFileDoesNotExist($pending->previousPath());
 	}
 
+	public function testTheInstalledReleaseIsReadFromTheFileNotFromThePharCache() : void{
+		//the phar extension caches archives by path for the whole process: after /updatepm replaced the installed
+		//file, new \Phar() on that path still describes the old file
+		file_put_contents($this->installed, $this->goodPhar);
+		$cached = (new \Phar($this->installed))->getMetadata(["allowed_classes" => false]);
+		self::assertSame("5.49.0", is_array($cached) ? $cached["fenix_release"] : null);
+
+		file_put_contents($this->installed, self::fixture("release-5.49.1.phar"));
+		self::assertSame("5.49.1", (new PendingUpdate($this->installed))->installedRelease());
+	}
+
+	public function testOnlyTheFinalResponseIsWrittenAndDownloadsAreStreamed() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$destination = $this->dir . DIRECTORY_SEPARATOR . "downloaded.phar";
+		(new ReleaseDownloader($this->http, minPharSize: 1))->downloadVerified($release, $destination);
+		self::assertSame($this->goodPhar, file_get_contents($destination));
+		self::assertSame(1, $this->http->downloads, "the phar is fetched with download(), not get()");
+	}
+
 	public function testTheRealPharIsUpdatedNotThePharCache() : void{
 		$cache = "phar://C:/Temp/PocketMine-Fenix-phar-cache.0/PMM2158.tmp.tar";
 		self::assertSame("C:/servers/survival/PocketMine-Fenix.phar", RunningPhar::resolve("C:/servers/survival/PocketMine-Fenix.phar", "C:/Temp/PocketMine-Fenix-phar-cache.0/PMM2158.tmp.tar"));
@@ -336,6 +379,15 @@ final class ReleaseUpdaterTest extends TestCase{
 		self::assertSame("5.50.0", $beta->tag, "drafts are skipped, prereleases are offered on non-stable channels");
 		self::assertTrue($beta->prerelease);
 		self::assertSame("beta", $beta->toUpdateInfo()->channel);
+	}
+
+	public function testAReleaseWithAnUnexpectedTagIsSkippedOnPrereleaseChannels() : void{
+		$odd = ["tag_name" => "nightly-2026-11-28", "draft" => false, "prerelease" => true, "assets" => []];
+		$stable = ["tag_name" => "5.49.0", "draft" => false, "prerelease" => false, "assets" => []];
+		$http = new FakeReleaseHttp([
+			"https://api.github.com/repos/PocketMine-Fenix/PocketMine-Fenix/releases?per_page=20" => json_encode([$odd, $stable], JSON_THROW_ON_ERROR),
+		]);
+		self::assertSame("5.49.0", GitHubRelease::fetchLatest($http, "https://github.com/PocketMine-Fenix/PocketMine-Fenix", "test", includePrereleases: true)->tag);
 	}
 
 	public function testOnlyHttpsGitHubHostsAreAllowed() : void{
@@ -375,6 +427,8 @@ final class FakeReleaseHttp implements ReleaseHttp{
 		private array $responses
 	){}
 
+	public int $downloads = 0;
+
 	public function get(string $url, array $headers, int $timeoutSeconds, int $maxBytes) : string{
 		CurlReleaseHttp::checkUrl($url);
 		$this->requested[] = $url;
@@ -382,5 +436,14 @@ final class FakeReleaseHttp implements ReleaseHttp{
 			throw new UpdateException("HTTP 404 from fake server");
 		}
 		return $this->responses[$url];
+	}
+
+	public function download(string $url, $handle, int $timeoutSeconds, int $maxBytes) : string{
+		$this->downloads++;
+		$body = $this->get($url, [], $timeoutSeconds, $maxBytes);
+		if(fwrite($handle, $body) !== strlen($body)){
+			throw new UpdateException("fake write failed");
+		}
+		return hash("sha256", $body);
 	}
 }
