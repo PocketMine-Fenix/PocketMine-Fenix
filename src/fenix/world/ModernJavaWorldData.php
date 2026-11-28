@@ -21,6 +21,7 @@ namespace pocketmine\fenix\world;
 
 use pocketmine\math\Vector3;
 use pocketmine\nbt\NbtException;
+use pocketmine\nbt\tag\ByteTag;
 use pocketmine\nbt\tag\CompoundTag;
 use pocketmine\nbt\tag\IntTag;
 use pocketmine\nbt\tag\LongTag;
@@ -28,6 +29,7 @@ use pocketmine\nbt\tag\StringTag;
 use pocketmine\utils\Filesystem;
 use pocketmine\world\format\io\data\JavaWorldData;
 use pocketmine\world\format\io\exception\CorruptedWorldException;
+use function in_array;
 use function zlib_decode;
 
 /**
@@ -70,26 +72,32 @@ final class ModernJavaWorldData extends JavaWorldData{
 		return $version instanceof IntTag ? $version->getValue() : 0;
 	}
 
-	/** Tags read later by the world data getters and the converter, with the type they must have. */
+	/**
+	 * Tags read later by the world data getters and the converter, with the types they may have. The generator tags
+	 * are left out: upstream's fix() replaces them when their type is wrong.
+	 */
 	private const TAG_TYPES = [
-		"LevelName" => StringTag::class,
-		"RandomSeed" => LongTag::class,
-		"SpawnX" => IntTag::class,
-		"SpawnY" => IntTag::class,
-		"SpawnZ" => IntTag::class,
-		"Time" => LongTag::class,
-		"DayTime" => LongTag::class,
-		"generatorName" => StringTag::class,
-		"generatorOptions" => StringTag::class,
-		"WorldGenSettings" => CompoundTag::class,
-		"GameRules" => CompoundTag::class,
+		"LevelName" => [StringTag::class],
+		"RandomSeed" => [LongTag::class],
+		"SpawnX" => [IntTag::class],
+		"SpawnY" => [IntTag::class],
+		"SpawnZ" => [IntTag::class],
+		"Time" => [LongTag::class, IntTag::class], //BaseNbtWorldData::getTime() reads both
+		"DayTime" => [LongTag::class],
+		"Difficulty" => [ByteTag::class],
+		"rainTime" => [IntTag::class],
+		"thunderTime" => [IntTag::class],
+		"raining" => [ByteTag::class],
+		"thundering" => [ByteTag::class],
+		"WorldGenSettings" => [CompoundTag::class],
+		"GameRules" => [CompoundTag::class],
 	];
 
 	protected function load() : CompoundTag{
 		$data = self::readDataTag($this->dataPath);
-		foreach(self::TAG_TYPES as $name => $class){
+		foreach(self::TAG_TYPES as $name => $classes){
 			$tag = $data->getTag($name);
-			if($tag !== null && !$tag instanceof $class){
+			if($tag !== null && !in_array($tag::class, $classes, true)){
 				throw new CorruptedWorldException("level.dat: '$name' has the wrong type (" . $tag::class . ")");
 			}
 		}

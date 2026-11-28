@@ -36,11 +36,11 @@ use function array_fill;
 use function bin2hex;
 use function file_put_contents;
 use function intdiv;
-use function mb_strlen;
 use function random_bytes;
 use function str_repeat;
 use function sys_get_temp_dir;
 use function unlink;
+use function var_export;
 use function zlib_encode;
 use const DIRECTORY_SEPARATOR;
 use const ZLIB_ENCODING_DEFLATE;
@@ -56,6 +56,36 @@ final class ModernJavaImportTest extends TestCase{
 		yield "RandomSeed as an int" => [$base()->setInt("RandomSeed", 1)];
 		yield "WorldGenSettings as a list" => [$base()->setTag("WorldGenSettings", new ListTag([]))];
 		yield "WorldGenSettings.seed as a string" => [$base()->setTag("WorldGenSettings", CompoundTag::create()->setString("seed", "1"))];
+		yield "Time as a string" => [$base()->setString("Time", "0")];
+		yield "Difficulty as an int" => [$base()->setInt("Difficulty", 2)];
+		yield "rainTime as a long" => [$base()->setLong("rainTime", 1)];
+		yield "thunderTime as a string" => [$base()->setString("thunderTime", "1")];
+		yield "raining as an int" => [$base()->setInt("raining", 1)];
+		yield "thundering as a string" => [$base()->setString("thundering", "1")];
+	}
+
+	public function testTagsUpstreamCopesWithAreAccepted() : void{
+		$data = CompoundTag::create()
+			->setInt("DataVersion", 3953)
+			->setInt("Time", 1234) //older worlds; BaseNbtWorldData::getTime() reads it
+			->setInt("generatorName", 1) //upstream's fix() replaces wrong generator tags
+			->setInt("generatorOptions", 1)
+			->setByte("Difficulty", 3)
+			->setInt("rainTime", 10)
+			->setInt("thunderTime", 20)
+			->setByte("raining", 1)
+			->setByte("thundering", 0);
+		$file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . "fenix-level-" . bin2hex(random_bytes(4)) . ".dat";
+		file_put_contents($file, self::deflate((new BigEndianNbtSerializer())->write(new TreeRoot(CompoundTag::create()->setTag("Data", $data)))));
+		try{
+			$world = new ModernJavaWorldData($file);
+			self::assertSame(1234, $world->getTime());
+			self::assertSame(3, $world->getDifficulty());
+			self::assertSame("default", $world->getGenerator());
+			self::assertSame(10, $world->getRainTime());
+		}finally{
+			@unlink($file);
+		}
 	}
 
 	/**
@@ -74,10 +104,24 @@ final class ModernJavaImportTest extends TestCase{
 
 	public function testClientGameVersionsAreSanitised() : void{
 		self::assertSame("1.26.65", MultiversionInfo::clientGameVersion(["GameVersion" => "1.26.65"]));
-		self::assertSame("1.26.65", MultiversionInfo::clientGameVersion(["GameVersion" => "\u{00a7}c1.26.65\n"]));
-		self::assertSame("unknown", MultiversionInfo::clientGameVersion(["GameVersion" => 5]));
+		self::assertSame("1.21.130.4", MultiversionInfo::clientGameVersion(["GameVersion" => "1.21.130.4"]));
 		self::assertSame("unknown", MultiversionInfo::clientGameVersion(null));
-		self::assertSame(32, mb_strlen(MultiversionInfo::clientGameVersion(["GameVersion" => str_repeat("9", 500)])));
+		self::assertSame("unknown", MultiversionInfo::clientGameVersion([]));
+		foreach([
+			5,
+			"\u{00a7}c1.26.65",
+			"1.26.65\n",
+			"1.26.65 ",
+			"1",
+			"1.2.3.4.5",
+			"12345.1",
+			"1.123456",
+			"1.26.65-beta",
+			str_repeat("9", 500),
+			"",
+		] as $value){
+			self::assertSame("invalid", MultiversionInfo::clientGameVersion(["GameVersion" => $value]), var_export($value, true));
+		}
 	}
 
 	public function testWorldsAreClassifiedByDataVersion() : void{
