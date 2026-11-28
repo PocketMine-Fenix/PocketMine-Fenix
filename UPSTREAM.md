@@ -64,10 +64,12 @@ wherever possible, so upstream files only need one-line hooks.
 | `install.ps1`, `install.sh`, `INSTALL.md` | one-line installers (latest release + PHP pinned by SHA-256, staged and tested before anything is replaced) and installation guide |
 | `src/fenix/FenixCommands.php` | registers the Fenix permissions and commands |
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
+| `src/fenix/performance/**`, `resources/fenix/performance-profiles/*.yml` | performance profiles, `/perf check`, `/timings paste` host fallback (see `PERFORMANCE.md`) |
+| `tools/fenix-bench/*` | benchmark harness used to choose the profile values |
 | `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds |
 | `tests/phpunit/fenix/**` | tests of Fenix code (including the updater against a fake release) |
 | `.php-cs-fixer.fenix.php` | code style for Fenix files |
-| `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
+| `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `PERFORMANCE.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
 | `.github/workflows/upstream-sync.yml` | automated upstream sync pull requests |
 | `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet) and multiversion coverage summary; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
 | `.github/workflows/fenix-release.yml`, `build/fenix-release.php`, `src/fenix/FenixVersion.php` | Fenix release numbers and release builds |
@@ -81,6 +83,8 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 |------|--------|
 | `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
+| `src/ServerConfigGroup.php` | 4 one-line hooks: settings are read through `ProfileOverlay` (performance profiles) |
+| `src/command/defaults/TimingsCommand.php` | 1 line: `TimingsHost::resolve()` replaces the retired `timings.pmmp.io` |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |

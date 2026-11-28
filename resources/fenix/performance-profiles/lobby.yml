@@ -1,0 +1,24 @@
+# PocketMine-Fenix performance profile: lobby
+# Select it with "performance-profile=lobby" in server.properties or "/perf profile lobby".
+# A value you changed by hand in pocketmine.yml or server.properties always wins over this file.
+# Every number below was measured with tools/fenix-bench on the "next" code (see PERFORMANCE.md).
+
+description:
+  eng: "Hub or lobby: a small pre-built map where players wait, chat and pick a game. Nothing needs to grow."
+  spa: "Hub o lobby: un mapa pequeño ya construido donde los jugadores esperan, hablan y eligen juego. No hace falta que nada crezca."
+
+server.properties:
+  view-distance:
+    value: 6
+    eng: "6 chunks are enough to see a lobby: 55% fewer loaded chunks than 16 (2034 vs 4543 in the benchmark), so less memory and less data sent to each player."
+    spa: "6 chunks bastan para ver un lobby: un 55% menos de chunks cargados que con 16 (2034 frente a 4543 en el benchmark), así que menos memoria y menos datos enviados a cada jugador."
+
+pocketmine.yml:
+  chunk-ticking.tick-radius:
+    value: 0
+    eng: "Turns off random block ticking (crops, grass, leaves, ice): the biggest cost measured, -59% tick time (7.0 -> 2.9 ms)."
+    spa: "Apaga el tick aleatorio de bloques (cultivos, césped, hojas, hielo): el mayor coste medido, -59% de tiempo de tick (7,0 -> 2,9 ms)."
+  settings.async-workers:
+    value: 4
+    eng: "A lobby does not generate terrain, so 4 background workers are plenty; each worker uses about 85 MB (30 workers: 3.1 GB, 4 workers: 0.85 GB)."
+    spa: "Un lobby no genera terreno, así que 4 workers en segundo plano sobran; cada worker usa unos 85 MB (30 workers: 3,1 GB, 4 workers: 0,85 GB)."

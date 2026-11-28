@@ -1,0 +1,24 @@
+# PocketMine-Fenix performance profile: minigames
+# Select it with "performance-profile=minigames" in server.properties or "/perf profile minigames".
+# A value you changed by hand in pocketmine.yml or server.properties always wins over this file.
+# Every number below was measured with tools/fenix-bench on the "next" code (see PERFORMANCE.md).
+
+description:
+  eng: "Arenas and minigames (BedWars, SkyWars, duels, parkour): pre-built maps that are reset after each round."
+  spa: "Arenas y minijuegos (BedWars, SkyWars, duelos, parkour): mapas ya construidos que se reinician tras cada ronda."
+
+server.properties:
+  view-distance:
+    value: 8
+    eng: "8 chunks still show a whole arena; 44% fewer loaded chunks than 16 (2562 vs 4543), so less memory and less data per player."
+    spa: "8 chunks siguen mostrando una arena entera; un 44% menos de chunks cargados que con 16 (2562 frente a 4543), así que menos memoria y menos datos por jugador."
+
+pocketmine.yml:
+  chunk-ticking.tick-radius:
+    value: 0
+    eng: "Arenas do not need crops to grow or leaves to decay; turning random block ticking off cut tick time by 59% (7.0 -> 2.9 ms)."
+    spa: "Las arenas no necesitan que crezcan cultivos ni que caigan hojas; apagar el tick aleatorio de bloques bajó el tiempo de tick un 59% (7,0 -> 2,9 ms)."
+  settings.async-workers:
+    value: 4
+    eng: "Pre-built arenas need no terrain generation, so 4 background workers are plenty; each worker uses about 85 MB of memory."
+    spa: "Las arenas ya construidas no generan terreno, así que 4 workers en segundo plano sobran; cada worker usa unos 85 MB de memoria."

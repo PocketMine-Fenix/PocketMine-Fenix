@@ -1,0 +1,21 @@
+# PocketMine-Fenix performance profile: survival
+# Select it with "performance-profile=survival" in server.properties or "/perf profile survival".
+# A value you changed by hand in pocketmine.yml or server.properties always wins over this file.
+# Every number below was measured with tools/fenix-bench on the "next" code (see PERFORMANCE.md).
+# Random block ticking is deliberately left at the default (radius 3): farms must keep growing.
+
+description:
+  eng: "Open-world survival or creative: farms grow, players explore and new terrain keeps being generated."
+  spa: "Supervivencia o creativo de mundo abierto: las granjas crecen, los jugadores exploran y se sigue generando terreno nuevo."
+
+server.properties:
+  view-distance:
+    value: 10
+    eng: "10 chunks still give a wide view with about a third fewer loaded chunks than 16 (3079 vs 4543), so less memory and less data per player."
+    spa: "10 chunks siguen dando una vista amplia con un tercio menos de chunks cargados que con 16 (3079 frente a 4543), así que menos memoria y menos datos por jugador."
+
+pocketmine.yml:
+  settings.async-workers:
+    value: 8
+    eng: "8 background workers instead of one per CPU thread: generating new terrain at 10 blocks/s ran just as fast as with 30 (6042 vs 6044 chunks), using 1.7 GB of memory instead of 3.3 GB."
+    spa: "8 workers en segundo plano en vez de uno por hilo de CPU: generar terreno nuevo a 10 bloques/s fue igual de rápido que con 30 (6042 frente a 6044 chunks), usando 1,7 GB de memoria en vez de 3,3 GB."

@@ -129,7 +129,7 @@ class TimingsCommand extends VanillaCommand{
 			"private" => "true"
 		];
 
-		$host = $sender->getServer()->getConfigGroup()->getPropertyString(YmlServerProperties::TIMINGS_HOST, "timings.axolotl-pm.org");
+		$host = \pocketmine\fenix\performance\TimingsHost::resolve($sender->getServer()->getConfigGroup()->getPropertyString(YmlServerProperties::TIMINGS_HOST, "timings.axolotl-pm.org"), $sender); //PocketMine-Fenix: replace the retired timings.pmmp.io
 
 		$sender->getServer()->getAsyncPool()->submitTask(new BulkCurlTask(
 			[new BulkCurlTaskOperation(

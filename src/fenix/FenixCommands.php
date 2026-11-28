@@ -21,6 +21,7 @@ namespace pocketmine\fenix;
 
 use pocketmine\fenix\command\UpdatePmCommand;
 use pocketmine\fenix\command\WhatsNewCommand;
+use pocketmine\fenix\performance\PerformanceCommand;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\permission\DefaultPermissions;
 use pocketmine\permission\Permission;
@@ -46,10 +47,12 @@ final class FenixCommands{
 		}
 		DefaultPermissions::registerPermission(new Permission(GitHubUpdateChecker::PERMISSION_UPDATEPM, "Allows the user to update the server to the latest version"), [$operatorRoot]);
 		DefaultPermissions::registerPermission(new Permission(GitHubUpdateChecker::PERMISSION_WHATSNEW, "Allows the user to view the latest release notes"), [$userRoot]);
+		DefaultPermissions::registerPermission(new Permission(PerformanceCommand::PERMISSION, "Allows the user to use /performance (profiles and performance check)"), [$operatorRoot]);
 
 		$server->getCommandMap()->registerAll("pocketmine", [
 			new UpdatePmCommand(),
 			new WhatsNewCommand(),
+			new PerformanceCommand(),
 		]);
 	}
 }
