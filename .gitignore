@@ -62,3 +62,5 @@ Documentation/*
 
 # install-local-protocol.sh
 /composer-local-protocol.*
+
+/test_data/

@@ -1,84 +1,127 @@
 <p align="center">
-	<a href="https://nethergames.org">
-		<!--[if IE]>
-			<img src="https://github.com/NetherGamesMC/PocketMine-MP/blob/stable/.github/readme/legacy-pocketmine.png" alt="The PocketMine-MP logo" title="PocketMine" loading="eager" />
-		<![endif]-->
-		<picture>
-			<source srcset="https://raw.githubusercontent.com/NetherGamesMC/PocketMine-MP/stable/.github/readme/pocketmine-dark-rgb.gif" media="(prefers-color-scheme: dark)">
-			<img src="https://raw.githubusercontent.com/NetherGamesMC/PocketMine-MP/stable/.github/readme/pocketmine-rgb.gif" loading="eager" />
-		</picture>
-	</a><br>
-	<b>A highly customisable, open source server software for Minecraft: Bedrock Edition written in PHP</b>
+	<b>PocketMine-Fenix</b><br>
+	Minecraft Bedrock server software with <b>native multiversion support</b> -- players on different game versions can play together on the same server.<br>
+	Free, open-source community continuation of <b>PocketMine-MP</b>.
 </p>
 
 <p align="center">
-	<a href="https://github.com/NetherGamesMC/PocketMine-MP/actions/workflows/main.yml"><img src="https://github.com/NetherGamesMC/PocketMine-MP/actions/workflows/main.yml/badge.svg" alt="CI" /></a>
-	<a href="https://github.com/axolotl-pm/PocketMine-MP/releases/latest"><img alt="GitHub release (latest SemVer)" src="https://img.shields.io/github/v/release/axolotl-pm/PocketMine-MP?label=release&sort=semver"></a>
-	<a href="https://nethergames.org/discord"><img src="https://img.shields.io/discord/276992368358457344?label=discord&color=7289DA&logo=discord" alt="Discord" /></a>
-	<br>
-	<a href="https://github.com/axolotl-pm/PocketMine-MP/releases"><img alt="GitHub all releases" src="https://img.shields.io/github/downloads/axolotl-pm/PocketMine-MP/total?label=downloads%40total"></a>
-	<a href="https://github.com/axolotl-pm/PocketMine-MP/releases/latest"><img alt="GitHub release (latest by SemVer)" src="https://img.shields.io/github/downloads/axolotl-pm/PocketMine-MP/latest/total?sort=semver"></a>
+	<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml"><img src="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml/badge.svg" alt="CI status" /></a>
+	<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/PocketMine-Fenix/PocketMine-Fenix?label=release&sort=semver"></a>
+	<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest"><img alt="Downloads" src="https://img.shields.io/github/downloads/PocketMine-Fenix/PocketMine-Fenix/total?label=downloads"></a>
+	<img alt="Supported client versions" src="https://img.shields.io/badge/client%20versions-1.20.0%20to%20latest-blue">
 </p>
 
-## What is this?
-PocketMine-MP is a highly customisable server software for Minecraft: Bedrock Edition, built from scratch in PHP, with over 10 years of history.
+English | [Espanol](README.es.md)
 
-If you're looking to create a Minecraft: Bedrock server with **custom functionality**, look no further.
+## What is PocketMine-Fenix?
 
-- 🧩 **Powerful plugin API** - extend and customise gameplay as you see fit
-- 🗺️ **Rich ecosystem** and **large developer community** - find plugins easily and learn to develop your own
-- 🌐 **Multi-world support** - offer a more varied game experience to players without transferring them to other server nodes
-- 🏎️ **Performance** - get 100+ players onto one server (depending on hardware and plugins)
-- ⤴️ **Continuously updated** - new Minecraft versions are usually supported within days
+**PocketMine-Fenix** is a server software for *Minecraft: Bedrock Edition* written in PHP.
+It continues the legacy of the original [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) after its discontinuation,
+and its defining feature is **built-in multiversion support**: clients running **any Minecraft Bedrock version from 1.20.0 up to the latest release** can join the same server at the same time -- no forced updates, no external proxies, no translation plugins.
 
-## :x: PocketMine-MP is NOT a vanilla Minecraft server software.
-**It is poorly suited to hosting vanilla survival servers.**
-It doesn't have many features from the vanilla game, such as vanilla world generation, redstone, mob AI, and various other things.
+If you host a Bedrock server and your players are spread across old and new game versions, PocketMine-Fenix lets them all play together while you keep using the huge ecosystem of **PocketMine-MP plugins** (Poggit works out of the box).
 
-If you just want to play **vanilla survival multiplayer**, consider using the [official Minecraft: Bedrock server software](https://minecraft.net/download/server/bedrock) instead of PocketMine-MP.
+### Key features
 
-If that's not an option for you, you may be able to add some of PocketMine-MP's missing features using plugins from [Poggit](https://poggit.pmmp.io/plugins), or write plugins to implement them yourself.
+| Feature | Description |
+|---------|-------------|
+| 🌉 **Multiversion clients** | Supports ~30 client protocol versions simultaneously |
+| 🔌 **Plugin API (5.x)** | Full API compatibility with PocketMine-MP plugins from Poggit and elsewhere |
+| 🗺️ **Multi-world support** | Multiple worlds per server, LevelDB and Anvil formats |
+| ⚡ **Performance** | PHP 8.1-8.5, async compression, multi-threaded generation |
+| 🛠️ **Easy updates** | Documented process to add every new Minecraft version + `/updatepm` command |
+| 🌍 **Java world import** | Reads and converts Java Edition worlds (see details below) |
+
+## Supported Minecraft versions
+
+Players can join from these versions (older clients are gracefully rejected with an update message):
+
+| Minecraft version | Protocol | Status |
+|-------------------|----------|--------|
+| 1.26.44 / 1.26.40 | 2169 / 2168 | ✅ Latest (reference implementation) |
+| 1.26.30 | 1001 | ✅ Supported |
+| 1.26.20 | 975 | ✅ Supported |
+| 1.26.10 | 944 | ✅ Supported |
+| 1.26.0 | 924 | ✅ Supported |
+| 1.21.x series | 685 - 898 | ✅ Supported |
+| 1.20.x series | 589 - 671 | ✅ Oldest supported |
+
+You can restrict which versions may join via `network.accepted-protocols` in `pocketmine.yml`.
+
+Note: ℹ️ Players joining from older versions may see some newer blocks/items as fallbacks (e.g. update blocks), since their client simply doesn't know those features yet.
+
+## Frequently asked questions (FAQ)
+
+<details>
+<summary><b>Is this compatible with PocketMine-MP plugins?</b></summary>
+
+Yes. PocketMine-Fenix keeps the PocketMine-MP 5.x plugin API. Plugins built for PMMP 5 work as-is; install them in the `plugins/` folder or get them from [Poggit](https://poggit.pmmp.io/plugins).
+</details>
+
+<details>
+<summary><b>Can players on older Minecraft versions join?</b></summary>
+
+Yes -- that is the core feature. Clients from 1.20.0 through the latest release connect to the same world at the same time. Packet translation, block palettes and item tables are handled automatically per version.
+</details>
+
+<details>
+<summary><b>Can I import Java Edition worlds?</b></summary>
+
+Partially. Worlds from Java 1.12.2 or older are read and automatically converted to the Bedrock format on first load (the original files are backed up). Modern Java worlds (1.18+) use our native paletted chunk reader: standard vanilla blocks convert correctly; blocks that PM hasn't implemented yet appear as air. The server detects all cases and never crashes.
+</details>
+
+<details>
+<summary><b>Can the server update itself?</b></summary>
+
+Yes. Type `updatepm` in the console or as an OP in-game: it downloads the newest release and swaps it into place, then you just restart. The server also warns ops on join when an update is available (toggleable in `pocketmine.yml`).
+</details>
+
+<details>
+<summary><b>Is it free? Is it open source?</b></summary>
+
+100% free software under LGPL-3.0, like the original PocketMine-MP. No ads, no paywalls.
+</details>
+
+<details>
+<summary><b>Windows or Linux?</b></summary>
+
+Both. Download `PocketMine-Fenix.phar` from Releases, grab a matching PHP binary, and use `start.ps1`/`start.cmd` (Windows) or `start.sh` (Linux/macOS).
+</details>
+
+## It is NOT a vanilla Minecraft server software.
+Like PocketMine-MP, it lacks many vanilla features (vanilla world generation, redstone, mob AI...).
+If you want plain vanilla survival, use the [official Bedrock server software](https://www.minecraft.net/download/server/bedrock) instead. Missing features can be added with plugins from [Poggit](https://poggit.pmmp.io/plugins).
 
 ## Getting Started
-- [Documentation](http://pmmp.readthedocs.org/)
-- [Installation instructions](https://pmmp.readthedocs.io/en/rtfd/installation.html)
-- [Docker image](https://github.com/pmmp/PocketMine-MP/pkgs/container/pocketmine-mp)
-- [Plugin repository](https://poggit.pmmp.io/plugins)
+1. Download the latest release from [Releases](https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases)
+2. Run the appropriate start script (`start.cmd` / `start.ps1` on Windows, `start.sh` on Linux/macOS)
+3. Connect from any supported Minecraft Bedrock client version
 
-## Community & Support
-Join our [Discord](https://nethergames.org/discord) server to chat with other users and developers.
+### Quick commands for server admins
 
-You can also post questions on [StackOverflow](https://stackoverflow.com/tags/pocketmine) under the tag `pocketmine`.
+| Command | Where | What it does |
+|---------|-------|--------------|
+| `updatepm` | Console or OP in-game | Downloads and installs the latest version |
+| `whatsnew` | Console or in-game | Shows release notes from GitHub |
+| `status` | Console or in-game | Shows TPS, memory, client versions, worlds |
+| `version` | Console or in-game | Shows software version and supported protocols |
 
-## Developing Plugins
-If you want to write your own plugins, the following resources may be useful.
-Don't forget you can always ask our community if you need help.
+Plugin development: plugins using the PocketMine-MP 5.x API work as-is -- find them on [Poggit](https://poggit.pmmp.io/plugins).
 
- * [Developer documentation](https://devdoc.pmmp.io) - General documentation for PocketMine-MP plugin developers
- * [Latest release API documentation](https://apidoc.pmmp.io) - Doxygen API documentation generated for each release
- * [Latest bleeding-edge API documentation](https://apidoc-dev.pmmp.io) - Doxygen API documentation generated weekly from `major-next` branch
- * [DevTools](https://github.com/pmmp/DevTools/) - Development tools plugin for creating plugins
- * [ExamplePlugin](https://github.com/pmmp/ExamplePlugin/) - Example plugin demonstrating some basic API features
+## Documentation
 
-## Contributing to PocketMine-MP
-PocketMine-MP accepts community contributions! The following resources will be useful if you want to contribute to PocketMine-MP.
- * [Building and running PocketMine-MP from source](BUILDING.md)
- * [Contributing Guidelines](CONTRIBUTING.md)
+| Document | Purpose |
+|----------|---------|
+| [UPDATING.md](/UPDATING.md) | How to update (owners), how new game versions are added (developers/AI) |
+| [TESTING.md](/TESTING.md) | Manual test checklist after updating |
+| [BUILDING.md](/BUILDING.md) | Compile from source |
+| [CONTRIBUTING.md](/CONTRIBUTING.md) | Code style, branches and PR guidelines |
 
-New here? Check out [issues with the "Easy task" label](https://github.com/pmmp/PocketMine-MP/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22Easy%20task%22) for things you could work to familiarise yourself with the codebase.
+## Building from source
+See [BUILDING.md](/BUILDING.md).
 
-## Donate
-PocketMine-MP is free, but it requires a lot of time and effort from unpaid volunteers to develop. Donations enable us to keep delivering support for new versions and adding features your players love.
+## Credits
+PocketMine-Fenix is built on the work of the original PocketMine-MP team and community contributors.
+Licensed under **LGPL-3.0** (see [LICENSE](/LICENSE)).
 
-You can support development using the following methods:
-
-- [Patreon](https://www.patreon.com/pocketminemp)
-- Bitcoin (BTC): `bc1q2v5ngyf8ugyd55kqa9ep35g2rv342ueqm6ks33`
-- Stellar Lumens (XLM): `GAAC5WZ33HCTE3BFJFZJXONMEIBNHFLBXM2HJVAZHXXPYA3HP5XPPS7T`
-
-Thanks for your support!
-
-## Licensing information
-This project is licensed under LGPL-3.0. Please see the [LICENSE](/LICENSE) file for details.
-
-pmmp/PocketMine are not affiliated with Mojang. All brands and trademarks belong to their respective owners. PocketMine-MP is not a Mojang-approved software, nor is it associated with Mojang.
+We are not affiliated with Mojang or Microsoft. "Minecraft" is a trademark of Mojang Synergies AB. This software is not approved by or associated with Mojang.
