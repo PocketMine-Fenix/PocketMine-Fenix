@@ -215,10 +215,6 @@ class NetworkSession{
 	private string $noisyPacketBuffer = "";
 	private int $noisyPacketsDropped = 0;
 
-	/** Reused encoding buffers to avoid per-packet allocations on the hot send path. */
-	private ?ByteBufferWriter $sendPacketWriter = null;
-	private ?ByteBufferWriter $batchWriter = null;
-
 	public function __construct(
 		private Server $server,
 		private NetworkSessionManager $manager,
@@ -258,10 +254,6 @@ class NetworkSession{
 
 	public function getLogger() : \Logger{
 		return $this->logger;
-	}
-
-	public function getServer() : Server{
-		return $this->server;
 	}
 
 	private function onSessionStartSuccess() : void{
@@ -655,7 +647,7 @@ class NetworkSession{
 			if($ackReceiptResolver !== null){
 				$this->sendBufferAckPromises[] = $ackReceiptResolver;
 			}
-			$writer = $this->sendPacketWriter ??= new ByteBufferWriter();
+			$writer = new ByteBufferWriter();
 			foreach($packets as $evPacket){
 				$writer->clear(); //memory reuse let's gooooo
 				$this->addToSendBuffer(self::encodePacketTimed($writer, $this->getProtocolId(), $evPacket));
@@ -718,8 +710,7 @@ class NetworkSession{
 					$syncMode = false;
 				}
 
-				$stream = $this->batchWriter ??= new ByteBufferWriter();
-				$stream->clear();
+				$stream = new ByteBufferWriter();
 				PacketBatch::encodeRaw($stream, $this->sendBuffer);
 
 				if($this->enableCompression){

@@ -35,6 +35,9 @@ fi
 if [ "$POCKETMINE_FILE" == "" ]; then
 	if [ -f ./PocketMine-Fenix.phar ]; then
 		POCKETMINE_FILE="./PocketMine-Fenix.phar"
+	elif [ -f ./PocketMine-MP.phar ]; then
+		#installations migrated from PocketMine-MP keep working until the file is renamed
+		POCKETMINE_FILE="./PocketMine-MP.phar"
 	else
 		echo "PocketMine-Fenix.phar not found"
 		echo "Downloads can be found at https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases"

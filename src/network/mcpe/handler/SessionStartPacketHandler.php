@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace pocketmine\network\mcpe\handler;
 
+use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\NetworkSettingsPacket;
 use pocketmine\network\mcpe\protocol\RequestNetworkSettingsPacket;
-use function in_array;
 
 final class SessionStartPacketHandler extends PacketHandler{
 
@@ -61,6 +61,6 @@ final class SessionStartPacketHandler extends PacketHandler{
 	}
 
 	protected function isCompatibleProtocol(int $protocolVersion) : bool{
-		return in_array($protocolVersion, $this->session->getServer()->getAcceptedProtocols(), true);
+		return AcceptedProtocols::isAccepted($protocolVersion); //PocketMine-Fenix: network.accepted-protocols
 	}
 }

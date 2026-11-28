@@ -64,3 +64,4 @@ Documentation/*
 /composer-local-protocol.*
 
 /test_data/
+/.php-cs-fixer.fenix.cache

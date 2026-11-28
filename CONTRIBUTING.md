@@ -26,6 +26,11 @@ upstream releases keep merging cleanly. [UPSTREAM.md](UPSTREAM.md) explains the 
 
 ## Coding standards
 
+- **All code must be licensed under the [LGPLv3 license](LICENSE) or a compatible license.** By opening a pull request
+  you agree that your contribution is licensed under the LGPL-3.0, like the rest of the project.
+- Files written for PocketMine-Fenix (`src/fenix`, `tests/phpunit/fenix`) use the PocketMine-Fenix header; check
+  them with `php-cs-fixer fix --dry-run --diff --config=.php-cs-fixer.fenix.php`. Files that come from upstream
+  keep their original header.
 - **Code must follow the project's PHP-CS-Fixer configuration** (`.php-cs-fixer.php`). CI runs `php-cs-fixer fix --dry-run --diff`.
 - **PHPStan level 9 must pass** with no errors: `vendor/bin/phpstan analyze`.
 - **PHPUnit tests must pass**: `vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit`.

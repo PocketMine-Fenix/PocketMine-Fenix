@@ -55,11 +55,12 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/network/NetherNetCheck.php` | startup error when NetherNet is not running |
 | `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task |
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
+| `src/fenix/FenixHooks.php` | every call `src/Server.php` makes into Fenix code |
 | `src/fenix/FenixCommands.php` | registers the Fenix permissions and commands |
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
 | `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds |
-| `resources/php-recommended.ini` | recommended PHP settings |
-| `tests/phpunit/fenix/**` | tests of Fenix code |
+| `tests/phpunit/fenix/**` | tests of Fenix code (including the updater against a fake release) |
+| `.php-cs-fixer.fenix.php` | code style for Fenix files |
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
 | `.github/workflows/upstream-sync.yml` | automated upstream sync pull requests |
 | `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet) and multiversion coverage summary; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
@@ -67,24 +68,31 @@ wherever possible, so upstream files only need one-line hooks.
 
 ### Upstream files Fenix modifies
 
+Every Fenix change inside an upstream PHP file is a one-line call into `src/fenix/` marked
+`//PocketMine-Fenix`, apart from the few literal edits listed here.
+
 | File | Change |
 |------|--------|
-| `src/Server.php` | `getAcceptedProtocols()`, startup log line, `FenixCommands::register()`, `GitHubUpdateChecker`, updater tick, `NetherNetCheck`, crash report and statistics code defaults off, fewer links in the startup splash |
+| `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
-| `src/network/mcpe/NetworkSession.php` | `getServer()`; reused encoding buffers |
-| `src/network/mcpe/StandardPacketBroadcaster.php` | reused encoding buffers |
-| `src/network/mcpe/handler/SessionStartPacketHandler.php` | checks `Server::getAcceptedProtocols()` |
-| `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag |
-| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | multi-version info lines; `PocketMine.php` also points to live php-leveldb/install links |
-| `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
-| `src/GarbageCollectorManager.php` | only slow GC runs are logged |
+| `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
+| `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
+| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines; `PocketMine.php` also points to live php-leveldb/install links |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
-| `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:` in comments) |
+| `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:`) |
+| `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
-| `build/server-phar*.php`, `build/generate-build-info-json.php`, `start.*`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
 | `.github/workflows/pr-remove-waiting-label.yml` | explicit `issues`/`pull-requests: write` permissions (this repository's default workflow token is read-only) |
+| `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()` |
+| `build/server-phar-stub.php`, `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
+| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs |
+| `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
+| `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header) |
 | `.github/workflows/support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix links |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
+
+Fenix-authored files carry a "This file is part of PocketMine-Fenix" header; files that come from
+upstream keep theirs.
 
 ### Upstream files Fenix deletes
 

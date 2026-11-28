@@ -24,6 +24,9 @@ if "%PHP_BINARY%"=="" (
 
 if exist PocketMine-Fenix.phar (
 	set POCKETMINE_FILE=PocketMine-Fenix.phar
+) else if exist PocketMine-MP.phar (
+	REM installations migrated from PocketMine-MP keep working until the file is renamed
+	set POCKETMINE_FILE=PocketMine-MP.phar
 ) else (
 	echo PocketMine-Fenix.phar not found
 	echo Downloads can be found at https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases

@@ -23,6 +23,9 @@ if($php -ne ""){
 if($file -eq ""){
 	if(Test-Path "PocketMine-Fenix.phar"){
 	    $file = "PocketMine-Fenix.phar"
+	}elseif(Test-Path "PocketMine-MP.phar"){
+	    #installations migrated from PocketMine-MP keep working until the file is renamed
+	    $file = "PocketMine-MP.phar"
 	}else{
 	    echo "PocketMine-Fenix.phar not found"
 	    echo "Downloads can be found at https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases"

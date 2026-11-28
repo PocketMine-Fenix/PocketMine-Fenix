@@ -2,19 +2,15 @@
 
 /*
  *
- *  ____            _        _   __  __ _                  __  __ ____
- * |  _ \ ___   ___| | _____| |_|  \/  (_)_ __   ___      |  \/  |  _ \
- * | |_) / _ \ / __| |/ / _ \ __| |\/| | | '_ \ / _ \_____| |\/| | |_) |
- * |  __/ (_) | (__|   <  __/ |_| |  | | | | | |  __/_____| |  | |  __/
- * |_|   \___/ \___|_|\_\___|\__|_|  |_|_|_| |_|\___|     |_|  |_|_|
+ * This file is part of PocketMine-Fenix.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * @author PocketMine Team
- * @link http://www.pocketmine.net/
+ * @author PocketMine-Fenix contributors
+ * @link https://github.com/PocketMine-Fenix/PocketMine-Fenix
  *
  *
  */
@@ -48,20 +44,40 @@ final class MultiversionInfo{
 		//NOOP
 	}
 
+	/**
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	public static function describeLines() : array{
+		$lines = [
+			FenixVersion::describe(),
+			sprintf(
+				"Multi-version support: accepting client protocols from %d up to %d (%d versions supported)",
+				min(ProtocolInfo::ACCEPTED_PROTOCOL),
+				ProtocolInfo::CURRENT_PROTOCOL,
+				count(ProtocolInfo::ACCEPTED_PROTOCOL)
+			),
+		];
+		if(AcceptedProtocols::isRestricted()){
+			$lines[] = "Restricted by " . AcceptedProtocols::CONFIG_KEY . " to: " . implode(", ", AcceptedProtocols::get());
+		}
+		return $lines;
+	}
+
 	public static function describe() : string{
-		return FenixVersion::describe() . "\n" . sprintf(
-			"Multi-version support: accepting client protocols from %d up to %d (%d versions supported)",
-			min(ProtocolInfo::ACCEPTED_PROTOCOL),
-			ProtocolInfo::CURRENT_PROTOCOL,
-			count(ProtocolInfo::ACCEPTED_PROTOCOL)
-		);
+		return implode("\n", self::describeLines());
 	}
 
 	/**
-	 * Appends a " [MV]" tag to the server name shown in the server list, unless disabled in pocketmine.yml.
+	 * Appends a " [MV]" tag to the server's own MOTD in the server list, unless disabled in pocketmine.yml. Names set
+	 * by plugins (anything other than the configured MOTD) are left alone.
 	 */
 	public static function applyServerListTag(Server $server, string $name) : string{
-		if(count(ProtocolInfo::ACCEPTED_PROTOCOL) > 1 && $server->getConfigGroup()->getPropertyBool(self::CONFIG_QUERY_TAG, true)){
+		if(
+			$name === $server->getMotd() &&
+			count(AcceptedProtocols::get()) > 1 &&
+			$server->getConfigGroup()->getPropertyBool(self::CONFIG_QUERY_TAG, true)
+		){
 			return $name . " [MV]";
 		}
 		return $name;
@@ -88,5 +104,8 @@ final class MultiversionInfo{
 		$sender->sendMessage(TextFormat::GOLD . "Supported protocols: " . TextFormat::RESET .
 			min(ProtocolInfo::ACCEPTED_PROTOCOL) . " - " . ProtocolInfo::CURRENT_PROTOCOL .
 			" (" . count(ProtocolInfo::ACCEPTED_PROTOCOL) . " versions)");
+		if(AcceptedProtocols::isRestricted()){
+			$sender->sendMessage(TextFormat::GOLD . "Accepted protocols: " . TextFormat::RESET . implode(", ", AcceptedProtocols::get()));
+		}
 	}
 }
