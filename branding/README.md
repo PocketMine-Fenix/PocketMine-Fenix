@@ -12,7 +12,7 @@
 ## The idea
 
 A phoenix rises out of a cradle of flame while the old ash falls away below it.
-That is the project's story: PocketMine-MP was archived, and Fenix carries it on.
+That is the project's story: PocketMine-MP was archived, its community carried it on, and Fenix makes it easy for anyone to run.
 The bird is drawn as pixel art because Bedrock servers live in a blocky world, but
 every pixel here is original: no game textures, fonts, characters or logos, and
 nothing taken from the PocketMine-MP logo.
@@ -108,7 +108,7 @@ is not affiliated with Mojang or Microsoft.
 ## En español
 
 **La idea:** un fénix se eleva desde una cuna de fuego mientras la ceniza vieja cae
-debajo. Es la historia del proyecto: PocketMine-MP se archivó y Fenix lo continúa.
+debajo. Es la historia del proyecto: PocketMine-MP se archivó, su comunidad lo continuó y Fenix hace que cualquiera pueda usarlo fácilmente.
 El ave es pixel art porque los servidores de Bedrock viven en un mundo de bloques,
 pero cada píxel es original: nada de texturas, fuentes, personajes ni logos del
 juego, ni nada tomado del logo de PocketMine-MP. La cabeza mira hacia adelante (los

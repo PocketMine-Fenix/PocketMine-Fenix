@@ -10,8 +10,8 @@
 <h3 align="center">Old clients. New clients. One server.</h3>
 
 <p align="center">
-  A free, open-source server for <b>Minecraft: Bedrock Edition</b> with <b>native multiversion</b>,<br>
-  the community continuation of PocketMine-MP.
+  The easy, always-up-to-date <b>multiversion PocketMine</b> for <b>Minecraft: Bedrock Edition</b>.<br>
+  Free and open source, built on the multi-protocol PocketMine-MP by NetherGames.
 </p>
 
 <p align="center">
@@ -33,27 +33,39 @@
 
 ---
 
-**PocketMine-Fenix** is server software for *Minecraft: Bedrock Edition*, written in PHP.
-Players on <!--v:count-->30<!--/v--> different client versions, from <!--v:oldest-->1.20.0<!--/v--> up to <!--v:latest-->26.44<!--/v-->,
-can join the **same server at the same time**: no forced updates, no proxy in front, no translation plugins.
-It keeps the PocketMine-MP 5.x plugin API, so the plugins you already use keep working.
+**PocketMine-Fenix** is a ready-to-run PocketMine server for *Minecraft: Bedrock Edition* where
+players on <!--v:count-->30<!--/v--> client versions, from <!--v:oldest-->1.20.0<!--/v--> up to <!--v:latest-->26.44<!--/v-->, join the **same server at the same time**:
+no forced updates, no proxy in front. The multiversion engine is
+[NetherGames' multi-protocol PocketMine-MP](https://github.com/NetherGamesMC/PocketMine-MP), which follows
+[Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), the active continuation of PocketMine-MP.
+Fenix packages it with a one-command installer, a self-updater, Java world import and docs in English and Spanish,
+and keeps up with upstream so you don't have to. PocketMine-MP 5.x plugins keep working.
 
 > [!NOTE]
 > **The story.** Fenix started as a kid's dream of running a Minecraft server, back when the choice was
 > PocketMine (rock-solid, but only for the newest game version) or Lifeboat's Steadfast2 (multiversion, but limited).
-> When PocketMine-MP was archived in July 2026, Fenix took it up to be both at once:
-> a phoenix rising from PocketMine's ashes, with old and new clients welcome.
+> Today the pieces exist: Axolotl-PM carries PocketMine-MP on after its July 2026 archive, and NetherGames maintains a
+> multi-protocol fork on top of it. Fenix puts them together in one easy package that stays up to date.
 
 ## Highlights
 
 | | |
 |---|---|
-| 🌉 **Native multiversion** | <!--v:count-->30<!--/v--> client protocols in one server. Packets, block palettes and item tables are translated per player, automatically. |
+| 🌉 **Native multiversion** | <!--v:count-->30<!--/v--> client protocols in one server, powered by NetherGames' multi-protocol engine. Packets, block palettes and item tables are translated per player. |
 | 🔌 **PocketMine-MP 5.x plugins** | Same plugin API. Drop plugins from [Poggit](https://poggit.pmmp.io/plugins) into `plugins/` and they run as-is. |
-| 🔄 **Updates itself** | `updatepm` downloads the newest release and swaps it in; ops are told on join when one is out. |
+| 🔄 **Updates itself** | `updatepm` downloads the newest release and swaps it in, `whatsnew` shows what changed, and ops are told on join when an update is out. |
 | 🎛️ **You choose who joins** | Limit accepted versions with `network.accepted-protocols`; an optional `[MV]` tag in the server list shows multiversion is on. |
 | 🗺️ **Your worlds** | Multiple worlds per server (LevelDB and Anvil), plus import of Java Edition worlds. |
 | ⚡ **Modern PHP** | Tested on PHP 8.1 to 8.5, with asynchronous compression and multi-threaded world generation. |
+
+## Where Fenix comes from
+
+| Project | Role |
+|---------|------|
+| [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) | The original server software and plugin API, by the PocketMine team. Archived in July 2026. |
+| [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP) | The active continuation of PocketMine-MP. |
+| [NetherGames](https://github.com/NetherGamesMC/PocketMine-MP) | Multi-protocol fork that lets many client versions share one server: the multiversion engine. |
+| **PocketMine-Fenix** | The easy distribution: installer, self-updater (`updatepm`, `whatsnew`, update checks), Java world import, friendlier console and bilingual docs, kept in step with upstream. |
 
 ## Quick start
 
@@ -92,6 +104,8 @@ Players on any of these versions can join. Older clients get a clear "outdated c
 
 | Game version | Protocol | Status |
 |---|---|---|
+| *26.60 – 26.66* | *2225* | ⏳ *Coming to Fenix* |
+| *26.50 – 26.52* | *2193* | ⏳ *Coming to Fenix* |
 | **26.40 – 26.44** | 2168 – 2169 | 🔥 Latest |
 | 26.30 | 1001 | ✅ Supported |
 | 26.20 | 975 | ✅ Supported |
@@ -181,6 +195,14 @@ put them in `plugins/` or get them from [Poggit](https://poggit.pmmp.io/plugins)
 </details>
 
 <details>
+<summary><b>How is Fenix different from NetherGames' PocketMine-MP?</b></summary>
+
+Same multiversion engine: Fenix follows [NetherGames' fork](https://github.com/NetherGamesMC/PocketMine-MP) closely.
+Fenix adds the parts that make it easy to run: ready-made releases, a one-command installer, the `updatepm` self-updater
+and update checks, Java world import, a friendlier console and docs in English and Spanish.
+</details>
+
+<details>
 <summary><b>Can players on older Minecraft versions join?</b></summary>
 
 Yes, that's the main feature. Clients from <!--v:oldest-->1.20.0<!--/v--> to <!--v:latest-->26.44<!--/v--> play in the same world at the same time.
@@ -223,11 +245,15 @@ check the [issues](https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues),
 
 ## Credits
 
-PocketMine-Fenix stands on more than a decade of work by the **[PocketMine-MP](https://github.com/pmmp/PocketMine-MP) team
-and its contributors**. Thank you. Fenix is a community continuation, not an official PocketMine-MP project.
+Fenix exists thanks to the people who did the hard parts. Thank you to:
 
-Licensed under the **LGPL-3.0**: see [LICENSE](LICENSE). The logo and brand files in [`branding/`](branding/) are
-original work released under the same license.
+- **The [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) team and contributors**, for more than a decade of server software and the plugin API.
+- **[Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP)**, for keeping PocketMine-MP alive and current.
+- **[NetherGames](https://github.com/NetherGamesMC/PocketMine-MP)**, for the multi-protocol engine that makes multiversion possible.
+
+PocketMine-Fenix is a community distribution and is not an official project of any of them.
+Licensed under the **LGPL-3.0**, like the projects it builds on: see [LICENSE](LICENSE). The logo and brand files in
+[`branding/`](branding/) are original work released under the same license.
 
 PocketMine-Fenix is not affiliated with Mojang or Microsoft. "Minecraft" is a trademark of Mojang Synergies AB.
 This software is not approved by or associated with Mojang.

@@ -18,6 +18,17 @@
 
 declare(strict_types=1);
 
+/*
+ * Versions announced but not on stable yet. They are listed at the top of the
+ * tables marked "coming" and never counted as supported. A row disappears on
+ * its own once its protocol number shows up in ACCEPTED_PROTOCOL, so this list
+ * only needs editing to announce something new.
+ */
+const UPCOMING = [
+	['name' => '26.60 – 26.66', 'protocol' => 2225],
+	['name' => '26.50 – 26.52', 'protocol' => 2193],
+];
+
 $root = dirname(__DIR__);
 $protocolFile = $root . '/libs/bedrock-protocol/src/ProtocolInfo.php';
 $check = in_array('--check', $argv, true);
@@ -84,20 +95,23 @@ foreach($versions as $v){
 }
 $groups = array_values($groups);
 
+$accepted = array_column($versions, 'protocol');
+$upcoming = array_values(array_filter(UPCOMING, static fn(array $u) : bool => !in_array($u['protocol'], $accepted, true)));
+
 /* ------------------------------------------------------------------ */
-/* 2. Render                                                           */
+/* 2. Render                                                          */
 /* ------------------------------------------------------------------ */
 
 const TEXT = [
 	'en' => [
 		'version' => 'Game version', 'protocol' => 'Protocol', 'status' => 'Status',
-		'latest' => 'Latest', 'supported' => 'Supported', 'oldest' => 'Oldest supported',
+		'latest' => 'Latest', 'supported' => 'Supported', 'oldest' => 'Oldest supported', 'coming' => 'Coming to Fenix',
 		'versions' => '%d versions', 'all' => 'All %d versions and protocol numbers',
 		'generated' => 'Generated from ProtocolInfo.php by website/sync-versions.php. Do not edit by hand.',
 	],
 	'es' => [
 		'version' => 'Versión del juego', 'protocol' => 'Protocolo', 'status' => 'Estado',
-		'latest' => 'Más reciente', 'supported' => 'Compatible', 'oldest' => 'Compatible (la más antigua)',
+		'latest' => 'Más reciente', 'supported' => 'Compatible', 'oldest' => 'Compatible (la más antigua)', 'coming' => 'Próximamente en Fenix',
 		'versions' => '%d versiones', 'all' => 'Las %d versiones y sus números de protocolo',
 		'generated' => 'Generado desde ProtocolInfo.php con website/sync-versions.php. No editar a mano.',
 	],
@@ -120,11 +134,14 @@ function status(int $i, int $count, string $lang) : array{
 	return ['supported', TEXT[$lang]['supported']];
 }
 
-function markdown(array $groups, array $versions, string $lang) : string{
+function markdown(array $groups, array $versions, array $upcoming, string $lang) : string{
 	$t = TEXT[$lang];
 	$icons = ['latest' => '🔥', 'supported' => '✅', 'oldest' => '✅'];
 	$out = "<!-- {$t['generated']} -->\n\n";
 	$out .= "| {$t['version']} | {$t['protocol']} | {$t['status']} |\n|---|---|---|\n";
+	foreach($upcoming as $u){
+		$out .= "| *{$u['name']}* | *{$u['protocol']}* | ⏳ *{$t['coming']}* |\n";
+	}
 	foreach($groups as $i => $g){
 		[$key, $label] = status($i, count($groups), $lang);
 		$name = range_of($g, 'name');
@@ -141,13 +158,16 @@ function markdown(array $groups, array $versions, string $lang) : string{
 	return $out . "\n</details>\n";
 }
 
-function html(array $groups, array $versions, string $lang, string $indent) : string{
+function html(array $groups, array $versions, array $upcoming, string $lang, string $indent) : string{
 	$t = TEXT[$lang];
 	$e = static fn(string $s) : string => htmlspecialchars($s, ENT_QUOTES | ENT_HTML5);
 	$lines = ["<!-- {$t['generated']} -->"];
 	$lines[] = '<table class="versions">';
 	$lines[] = "\t<thead><tr><th scope=\"col\">{$e($t['version'])}</th><th scope=\"col\">{$e($t['protocol'])}</th><th scope=\"col\">{$e($t['status'])}</th></tr></thead>";
 	$lines[] = "\t<tbody>";
+	foreach($upcoming as $u){
+		$lines[] = "\t\t<tr class=\"is-coming\"><th scope=\"row\">" . $e($u['name']) . "</th><td>{$u['protocol']}</td><td><span class=\"pill pill-coming\">" . $e($t['coming']) . '</span></td></tr>';
+	}
 	foreach($groups as $i => $g){
 		[$key, $label] = status($i, count($groups), $lang);
 		$count = count($g) > 2 ? ' <span class="muted">(' . $e(sprintf($t['versions'], count($g))) . ')</span>' : '';
@@ -191,7 +211,7 @@ $inline = [
 ];
 
 if($dryRun){
-	echo markdown($groups, $versions, 'en');
+	echo markdown($groups, $versions, $upcoming, 'en');
 	exit(0);
 }
 
@@ -209,15 +229,18 @@ foreach($targets as $file => [$kind, $lang]){
 		echo "skip $file (missing)\n";
 		continue;
 	}
-	$old = (string) file_get_contents($path);
+	$raw = (string) file_get_contents($path);
+	// Work on LF and write back with the file's own line endings (Windows checkouts may use CRLF).
+	$crlf = str_contains($raw, "\r\n");
+	$old = str_replace("\r\n", "\n", $raw);
 	$new = preg_replace_callback(
 		'/(<!-- BEGIN GENERATED: versions -->)(.*?)(\n[ \t]*<!-- END GENERATED: versions -->)/s',
-		static function(array $mm) use ($kind, $lang, $groups, $versions) : string{
+		static function(array $mm) use ($kind, $lang, $groups, $versions, $upcoming) : string{
 			if($kind === 'md'){
-				return $mm[1] . "\n" . markdown($groups, $versions, $lang) . $mm[3];
+				return $mm[1] . "\n" . markdown($groups, $versions, $upcoming, $lang) . $mm[3];
 			}
 			preg_match('/\n([ \t]*)<!-- END/', $mm[3], $im);
-			return $mm[1] . "\n" . html($groups, $versions, $lang, $im[1] ?? '') . $mm[3];
+			return $mm[1] . "\n" . html($groups, $versions, $upcoming, $lang, $im[1] ?? '') . $mm[3];
 		},
 		$old
 	);
@@ -233,7 +256,10 @@ foreach($targets as $file => [$kind, $lang]){
 		static fn(array $mm) : string => isset($inline[$mm[1]]) ? "<!--v:{$mm[1]}-->{$inline[$mm[1]]}<!--/v-->" : $mm[0],
 		(string) $new
 	);
-	if($new !== $old){
+	if($crlf){
+		$new = str_replace("\n", "\r\n", (string) $new);
+	}
+	if($new !== $raw){
 		$stale[] = $file;
 		if(!$check){
 			file_put_contents($path, $new);

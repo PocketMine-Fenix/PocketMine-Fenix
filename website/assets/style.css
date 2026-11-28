@@ -363,3 +363,17 @@ details.all-versions code { background: none; color: var(--muted); }
 .site-footer li { margin-bottom: 6px; }
 .site-footer .legal { border-top: 1px solid var(--border); padding-top: 20px; font-size: 0.85rem; }
 .site-footer img { height: 28px; width: auto; margin-bottom: 10px; }
+
+/* Versions announced but not on stable yet */
+.is-coming th, .is-coming td { color: var(--muted); font-style: italic; font-weight: 400; }
+.pill-coming::before { background: transparent; box-shadow: inset 0 0 0 2px var(--ash); }
+
+/* Where Fenix comes from */
+.lineage { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: step; }
+@media (max-width: 900px) { .lineage { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .lineage { grid-template-columns: 1fr; } }
+.lineage li { position: relative; }
+.lineage .card { height: 100%; }
+.lineage .card h3 { margin-bottom: 4px; }
+.lineage .role { font: 600 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); display: block; margin-bottom: 8px; }
+.lineage .is-fenix .card { border: 2px solid var(--flame); }
