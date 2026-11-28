@@ -238,6 +238,7 @@ auto-report:
 
 anonymous-statistics:
   #Sends anonymous statistics for data aggregation, plugin usage tracking
+  #PocketMine-Fenix: the default host no longer answers, so keep this disabled.
   enabled: false #TODO: re-enable this when we have a new stats host
   host: stats.pocketmine.net
 

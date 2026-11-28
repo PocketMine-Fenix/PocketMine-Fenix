@@ -24,8 +24,12 @@ if [ ! -z "$POCKETMINE_PLUGINS" ]; then
 		PLUGIN_VERSION=$(echo "$PLUGIN::" | cut -d: -f2) # The trailing :: ensures that `cut` won't take the first field as the second field
 
 		if [ ! -f "/plugins/$PLUGIN_NAME.phar" ]; then
-			echo "Installing $PLUGIN_NAME:$VERSION from Poggit"
-			wget -O "/plugins/$PLUGIN_NAME.phar" "https://poggit.pmmp.io/get/$PLUGIN_NAME/$PLUGIN_VERSION"
+			echo "Installing $PLUGIN_NAME:$PLUGIN_VERSION from Poggit"
+			#Poggit is archived and may redirect to an HTML page; only keep the file if it is a phar
+			if ! wget -O "/plugins/$PLUGIN_NAME.phar" "https://poggit.pmmp.io/get/$PLUGIN_NAME/$PLUGIN_VERSION" || [ "$(head -c 5 "/plugins/$PLUGIN_NAME.phar")" != "<?php" ]; then
+				rm -f "/plugins/$PLUGIN_NAME.phar"
+				echo "Could not download $PLUGIN_NAME from Poggit; put the plugin phar in /plugins yourself" >&2
+			fi
 		fi
 	done
 fi

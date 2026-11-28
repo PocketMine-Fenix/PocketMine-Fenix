@@ -12,7 +12,7 @@ Arranca el servidor desde la carpeta `test-server` con `start.ps1`.
 | 1.1 | Iniciar el servidor | Banner muestra: `PocketMine-Fenix version <versión>` (en la rama `next` es la versión base de upstream, p. ej. 5.51.2) |
 | 1.2 | Observar línea tras "Starting Minecraft..." | `Multi-version support: accepting client protocols from 589 up to 2225 (32 versions supported)` |
 | 1.3 | Consola durante el arranque | **Ya no aparece** el spam de `Cyclic Garbage Collector Run #1...` de cada worker |
-| 1.4 | Mensaje final de arranque | Solo enlaces propios: *Source code* (GitHub Fenix), *Free plugins* (Poggit), *Bug reporting* — sin Discord/docs de pmmp |
+| 1.4 | Mensaje final de arranque | Solo enlaces propios: *Source code* (GitHub Fenix) y *Bug reporting* — sin Discord/docs/Poggit |
 
 ## 2. Comandos nuevos
 

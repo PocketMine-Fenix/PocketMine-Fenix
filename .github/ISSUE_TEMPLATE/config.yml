@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Documentation & plugin development
-    url: https://poggit.pmmp.io/plugins
-    about: Browse plugins compatible with the PocketMine-MP 5.x plugin API.
+  - name: Questions and help
+    url: https://github.com/PocketMine-Fenix/PocketMine-Fenix/discussions
+    about: Ask questions in GitHub Discussions instead of opening an issue.
