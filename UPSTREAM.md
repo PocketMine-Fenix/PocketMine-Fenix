@@ -85,6 +85,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
 | `build/server-phar*.php`, `build/generate-build-info-json.php`, `start.*`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
 | `.github/workflows/draft-release*.yml`, `support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix releases and links |
+| `.github/workflows/pr-remove-waiting-label.yml` | explicit `issues`/`pull-requests: write` permissions (this repository's default workflow token is read-only) |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
 ### Upstream files Fenix deletes

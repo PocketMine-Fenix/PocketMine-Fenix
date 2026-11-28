@@ -8,6 +8,10 @@ jobs:
   delabel:
     name: Remove label
     runs-on: ubuntu-latest
+    #PocketMine-Fenix: this repository's default GITHUB_TOKEN is read-only, so removing a label needs explicit write access
+    permissions:
+      issues: write
+      pull-requests: write
 
     steps:
       - name: Remove label
