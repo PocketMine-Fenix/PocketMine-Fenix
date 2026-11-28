@@ -48,6 +48,7 @@ use pocketmine\event\server\QueryRegenerateEvent;
 use pocketmine\fenix\FenixCommands;
 use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\fenix\network\MultiversionInfo;
+use pocketmine\fenix\network\NetherNetCheck;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\lang\KnownTranslationFactory;
 use pocketmine\lang\Language;
@@ -1363,6 +1364,7 @@ class Server{
 			$this->logger->emergency($this->language->translate(KnownTranslationFactory::pocketmine_server_transport_noneConfigured()));
 			return false;
 		}
+		NetherNetCheck::warnIfUnavailable($this); //PocketMine-Fenix
 
 		if($this->configGroup->getConfigBool(ServerProperties::ENABLE_QUERY, true)){
 			$this->startupPrepareQueryInterface($this->getIp(), $this->getPort(), false);
