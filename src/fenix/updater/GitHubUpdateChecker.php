@@ -23,6 +23,7 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\updater;
 
+use pocketmine\fenix\FenixVersion;
 use pocketmine\Server;
 use pocketmine\updater\UpdateChecker;
 use pocketmine\updater\UpdateInfo;
@@ -154,12 +155,13 @@ class GitHubUpdateChecker extends UpdateChecker{
 	}
 
 	/**
-	 * Whether a release tag is newer than the running server.
+	 * Whether a release tag is newer than the running PocketMine-Fenix release (FenixVersion, not upstream's
+	 * VersionInfo, so Fenix-only releases are offered too).
 	 */
 	public static function isNewerThanRunning(string $tag) : bool{
 		try{
 			//compare() returns > 0 when the argument is newer
-			return VersionInfo::VERSION()->compare(new VersionString($tag)) > 0;
+			return FenixVersion::version()->compare(new VersionString($tag)) > 0;
 		}catch(\InvalidArgumentException){
 			return false;
 		}

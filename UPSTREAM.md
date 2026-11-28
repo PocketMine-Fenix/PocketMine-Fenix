@@ -65,6 +65,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
 | `.github/workflows/upstream-sync.yml` | automated upstream sync pull requests |
 | `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet) and multiversion coverage summary; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
+| `.github/workflows/fenix-release.yml`, `build/fenix-release.php`, `src/fenix/FenixVersion.php` | Fenix release numbers and release builds |
 
 ### Upstream files Fenix modifies
 
@@ -84,13 +85,14 @@ wherever possible, so upstream files only need one-line hooks.
 | `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:` in comments) |
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
 | `build/server-phar*.php`, `build/generate-build-info-json.php`, `start.*`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
-| `.github/workflows/draft-release*.yml`, `support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix releases and links |
 | `.github/workflows/pr-remove-waiting-label.yml` | explicit `issues`/`pull-requests: write` permissions (this repository's default workflow token is read-only) |
+| `.github/workflows/support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix links |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
 ### Upstream files Fenix deletes
 
-`.github/FUNDING.yml`, `.github/dependabot.yml`, `.github/CODEOWNERS` and the workflows that need upstream
+`.github/FUNDING.yml`, `.github/dependabot.yml`, `.github/CODEOWNERS`, upstream's release workflows
+(`draft-release.yml`, `draft-release-pr-check.yml`, replaced by `fenix-release.yml`) and the workflows that need upstream
 infrastructure secrets: `branch-sync-cron-trigger.yml`, `crowdin-download-cron-trigger.yml`,
 `discord-release-embed.php`, `discord-release-notify.yml`, `docker-image-publish.yml`,
 `team-pr-auto-approve.yml`, `update-updater-api.yml`.
@@ -230,6 +232,24 @@ Status checked on 2026-11-28. Fenix keeps everything that sends data off by defa
 | CI actions | `axolotl-pm/setup-php-action` | up | already upstream |
 | `.github/workflows/copilot-setup-steps.yml` | `pmmp/phpstorm-stubs` | archived, still readable | unchanged |
 | `.github/CODEOWNERS` | `@pmmp/server-developers` | not this organisation | deleted (Fenix) |
+
+## Releasing PocketMine-Fenix
+
+Fenix has its own release number, `FenixVersion::RELEASE` in `src/fenix/FenixVersion.php`
+(continuing Fenix's 5.45–5.48 line; `next` starts at 5.49.0). It is independent of upstream's
+`VersionInfo::BASE_VERSION`, which plugins see and which keeps following upstream, so a Fenix-only fix
+can be released and the updater offers it. Tags are plain `X.Y.Z`.
+
+1. On a branch, set `RELEASE` to the new number and add `changelogs/fenix/X.Y.md` with a `# X.Y.Z`
+   heading (a patch release adds a `## X.Y.Z` section to the existing file). Merge it into `next`.
+2. Push the tag `X.Y.Z` on that commit of `next`.
+3. The *Fenix release* workflow checks the tag against `FenixVersion::RELEASE`, the changelog and the
+   branch, builds the phar as a **release** build (`build/fenix-release.php prepare` sets
+   `IS_DEVELOPMENT_BUILD` to false in `FenixVersion` and `VersionInfo` for that build only, so the
+   server starts without `settings.enable-dev-builds`), checks the phar metadata and creates a
+   **draft** release with `PocketMine-Fenix.phar`.
+4. Review and publish the draft. The updater installs it only because GitHub publishes the asset's
+   SHA-256 digest; do not re-upload or replace assets of a published release.
 
 ## Automated sync
 

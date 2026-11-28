@@ -1,0 +1,154 @@
+#PocketMine-Fenix: builds PocketMine-Fenix.phar for a pushed release tag and creates a DRAFT GitHub release.
+#A maintainer reviews and publishes the draft by hand. Replaces upstream's draft-release workflows, which are keyed on
+#upstream's VersionInfo and use pull_request_target.
+#
+#Release procedure (UPSTREAM.md, "Releasing PocketMine-Fenix"): bump src/fenix/FenixVersion.php RELEASE, add
+#changelogs/fenix/X.Y.md with a "# X.Y.Z" heading, merge to next, then push the tag X.Y.Z on that commit.
+name: Fenix release
+
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: read
+
+env:
+  PHP_VERSION: "8.4"
+  RELEASE_BRANCH: next
+
+jobs:
+  build:
+    name: Build release artifacts
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      changelog: ${{ steps.prepare.outputs.changelog }}
+      mcpe_version: ${{ steps.info.outputs.mcpe_version }}
+      upstream_version: ${{ steps.info.outputs.upstream_version }}
+    steps:
+      - name: Validate tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tags must be X.Y.Z"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that the tag is on the release branch
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          if ! git merge-base --is-ancestor "$SHA" "origin/$RELEASE_BRANCH"; then
+            echo "::error::The tagged commit is not on $RELEASE_BRANCH"
+            exit 1
+          fi
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@2.37.2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction --ignore-platform-reqs
+
+      - name: Check release metadata and mark this checkout as a release build
+        id: prepare
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          php build/fenix-release.php prepare "$TAG"
+          echo "changelog=$(php build/fenix-release.php changelog "$TAG")" >> "$GITHUB_OUTPUT"
+
+      - name: Minify BedrockData JSON files
+        run: php vendor/nethergamesmc/bedrock-data/.minify_json.php
+
+      - name: Build PocketMine-Fenix.phar
+        env:
+          SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: php -dphar.readonly=0 build/server-phar.php --git "$SHA" --build "$((2300 + RUN_NUMBER))"
+
+      - name: Verify the built phar
+        id: info
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          php -r '
+            $phar = new Phar(getcwd() . "/PocketMine-Fenix.phar");
+            $meta = $phar->getMetadata(["allowed_classes" => false]);
+            if(($meta["fenix_release"] ?? null) !== $argv[1] || ($meta["fenix_development_build"] ?? true) !== false){
+              fwrite(STDERR, "phar metadata does not describe release " . $argv[1] . "\n");
+              exit(1);
+            }
+          ' "$TAG"
+          echo "mcpe_version=$(php build/dump-version-info.php mcpe_version)" >> "$GITHUB_OUTPUT"
+          echo "upstream_version=$(php build/dump-version-info.php base_version)" >> "$GITHUB_OUTPUT"
+
+      - name: Generate build info and permission docs
+        env:
+          SHA: ${{ github.sha }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          php build/generate-build-info-json.php "$SHA" "$TAG" "$REPOSITORY" "$((2300 + RUN_NUMBER))" "$RUN_ID" \
+            "https://github.com/axolotl-pm/PHP-Binaries/releases/tag/pm5-php-${PHP_VERSION}-latest" > build_info.json
+          php tools/generate-permission-doc.php rst
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release_artifacts
+          path: |
+            PocketMine-Fenix.phar
+            start.*
+            build_info.json
+            core-permissions.rst
+
+  draft:
+    name: Create draft release
+    needs: [build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write #create the draft release
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release_artifacts
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          CHANGELOG: ${{ needs.build.outputs.changelog }}
+          MCPE_VERSION: ${{ needs.build.outputs.mcpe_version }}
+          UPSTREAM_VERSION: ${{ needs.build.outputs.upstream_version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::A release for $TAG already exists"
+            exit 1
+          fi
+          {
+            echo "**For Minecraft: Bedrock Edition up to $MCPE_VERSION** (based on NetherGamesMC/PocketMine-MP $UPSTREAM_VERSION)"
+            echo
+            echo "See the [changelog](https://github.com/$REPOSITORY/blob/$TAG/$CHANGELOG)."
+            echo
+            echo "Current Minecraft clients connect over NetherNet, which needs a PHP binary with ext-webrtc: [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases)."
+          } > notes.md
+          gh release create "$TAG" --repo "$REPOSITORY" --draft --verify-tag --title "PocketMine-Fenix $TAG" --notes-file notes.md \
+            PocketMine-Fenix.phar start.* build_info.json core-permissions.rst

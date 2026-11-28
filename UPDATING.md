@@ -92,8 +92,9 @@ Composer. There are no hand-ported protocol tables in this repository any more.
    workflow, which opens the pull request for you.
 4. **Run the gates** listed in UPSTREAM.md (phpstan, phpunit, php-cs-fixer, `composer update-codegen`
    with no diff), boot a server and join with the new client.
-5. **Release**: add `changelogs/fenix/<version>.md`, then let the draft-release workflow build
-   `PocketMine-Fenix.phar` from a tag pushed by a maintainer.
+5. **Release**: see "Releasing PocketMine-Fenix" in UPSTREAM.md (bump `FenixVersion::RELEASE`, add the
+   changelog, push the tag); the *Fenix release* workflow builds
+   `PocketMine-Fenix.phar` and creates a draft release for a maintainer to publish.
 
 If the version is urgent and upstream has not released it, see "A new Minecraft version" in
 UPSTREAM.md: the change belongs in the protocol library (pull request to NetherGamesMC, or a

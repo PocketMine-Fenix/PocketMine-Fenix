@@ -23,6 +23,9 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix;
 
+use pocketmine\utils\VersionString;
+use pocketmine\VersionInfo;
+
 /**
  * PocketMine-Fenix's own release number. It is independent of upstream's VersionInfo::BASE_VERSION (which follows
  * NetherGamesMC/Axolotl-PM and is what plugins see), so that a Fenix-only fix can be released and offered by the
@@ -37,6 +40,21 @@ final class FenixVersion{
 
 	private function __construct(){
 		//NOOP
+	}
+
+	/**
+	 * One line for logs and /version, e.g. "PocketMine-Fenix release 5.49.0 (based on upstream 5.51.2)".
+	 */
+	public static function describe() : string{
+		return "PocketMine-Fenix release " . self::RELEASE . (self::IS_DEVELOPMENT_BUILD ? " (development build)" : "") .
+			", based on NetherGamesMC/PocketMine-MP " . VersionInfo::BASE_VERSION;
+	}
+
+	/**
+	 * The running Fenix release as a comparable version; development builds sort before the release of the same number.
+	 */
+	public static function version() : VersionString{
+		return new VersionString(self::RELEASE, self::IS_DEVELOPMENT_BUILD);
 	}
 
 	/**

@@ -46,6 +46,7 @@ parameters:
 	dynamicConstantNames:
 		- pocketmine\VersionInfo::IS_DEVELOPMENT_BUILD
 		- pocketmine\VersionInfo::BUILD_CHANNEL
+		- pocketmine\fenix\FenixVersion::IS_DEVELOPMENT_BUILD #PocketMine-Fenix: flipped by build/fenix-release.php
 		- pocketmine\DEBUG
 		- pocketmine\IS_DEVELOPMENT_BUILD
 		- pocketmine\network\mcpe\protocol\ProtocolInfo::CURRENT_PROTOCOL

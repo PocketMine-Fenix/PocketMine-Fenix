@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\fenix\updater;
 
 use PHPUnit\Framework\TestCase;
+use pocketmine\fenix\FenixVersion;
 use function bin2hex;
 use function file_get_contents;
 use function file_put_contents;
@@ -310,6 +311,15 @@ final class ReleaseUpdaterTest extends TestCase{
 		self::assertSame("/srv/PocketMine-Fenix.phar", RunningPhar::resolve(null, "/srv/PocketMine-Fenix.phar"));
 		self::assertNull(RunningPhar::resolve(null, ""), "running from source has nothing to update");
 		self::assertNotSame($cache, RunningPhar::resolve("C:/servers/survival/PocketMine-Fenix.phar", $cache));
+	}
+
+	public function testReleasesAreComparedWithTheFenixReleaseNumber() : void{
+		$running = FenixVersion::version();
+		self::assertTrue(GitHubUpdateChecker::isNewerThanRunning(($running->getMajor() + 1) . ".0.0"));
+		self::assertFalse(GitHubUpdateChecker::isNewerThanRunning("5.48.0"), "older Fenix releases are never offered");
+		self::assertSame(FenixVersion::IS_DEVELOPMENT_BUILD, GitHubUpdateChecker::isNewerThanRunning(FenixVersion::RELEASE),
+			"a development build is offered the release of the same number, a release build is not offered itself");
+		self::assertFalse(GitHubUpdateChecker::isNewerThanRunning("not-a-version"));
 	}
 
 	public function testOnlyHttpsGitHubHostsAreAllowed() : void{

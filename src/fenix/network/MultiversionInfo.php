@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\fenix\network;
 
 use pocketmine\command\CommandSender;
+use pocketmine\fenix\FenixVersion;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\Server;
 use pocketmine\utils\TextFormat;
@@ -48,7 +49,7 @@ final class MultiversionInfo{
 	}
 
 	public static function describe() : string{
-		return sprintf(
+		return FenixVersion::describe() . "\n" . sprintf(
 			"Multi-version support: accepting client protocols from %d up to %d (%d versions supported)",
 			min(ProtocolInfo::ACCEPTED_PROTOCOL),
 			ProtocolInfo::CURRENT_PROTOCOL,
