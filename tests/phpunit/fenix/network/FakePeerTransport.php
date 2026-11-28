@@ -33,6 +33,11 @@ final class FakePeerTransport implements PeerTransport{
 	 * @phpstan-var list<string>
 	 */
 	public array $channels = [];
+	/** Whether the channels this fake hands out are open. */
+	public bool $channelsOpen = false;
+	public bool $throwFromGetState = false;
+	public bool $throwFromGetReliability = false;
+	public ?InternetAddress $remoteAddress = null;
 
 	public function __construct(
 		private TransportState $state,
@@ -66,13 +71,16 @@ final class FakePeerTransport implements PeerTransport{
 	public function pollChannels() : array{
 		$channels = [];
 		foreach($this->channels as $label){
-			$channels[] = $this->test->createChannel($label);
+			$channels[] = $this->test->createChannel($label, $this->channelsOpen, $this->throwFromGetReliability);
 		}
 		$this->channels = [];
 		return $channels;
 	}
 
 	public function getState() : TransportState{
+		if($this->throwFromGetState){
+			throw new \RuntimeException("extension failure");
+		}
 		return $this->closeCalls > 0 ? TransportState::CLOSED : $this->state;
 	}
 
@@ -81,7 +89,7 @@ final class FakePeerTransport implements PeerTransport{
 	}
 
 	public function getRemoteAddress() : ?InternetAddress{
-		return null;
+		return $this->remoteAddress;
 	}
 
 	public function getRoundTripTime() : ?int{

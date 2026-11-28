@@ -46,6 +46,8 @@ final class NegotiationFailureReporter{
 	public const WARNING_LIMIT = 5;
 	public const WARNING_WINDOW = 600.0;
 	private const MAX_TRACKED_CLIENTS = 256;
+	/** Gathering only explains a missing answer after this long; a quicker close was something else. */
+	private const SLOW_ANSWER_SECONDS = 2.0;
 
 	/** @phpstan-var array<string, float> client => time of its last warning */
 	private array $lastWarning = [];
@@ -80,19 +82,20 @@ final class NegotiationFailureReporter{
 	 */
 	public static function observe(ServerConfiguration $configuration, \Closure $isStopping) : ServerConfiguration{
 		$reporter = new self($configuration->logger, $configuration->advertisedAddresses, $isStopping);
-		return new ServerConfiguration(
-			identityProvider: $configuration->identityProvider,
-			logger: $configuration->logger,
-			identityVerifier: $configuration->identityVerifier,
-			transportFactory: new ObservedTransportFactory($configuration->transportFactory, $reporter),
-			budget: $configuration->budget,
-			gatheringTimeout: $configuration->gatheringTimeout,
-			channelTimeout: $configuration->channelTimeout,
-			maxRemoteCandidates: $configuration->maxRemoteCandidates,
-			maxNegotiations: $configuration->maxNegotiations,
-			maxNegotiationsPerAddress: $configuration->maxNegotiationsPerAddress,
-			advertisedAddresses: $configuration->advertisedAddresses
-		);
+		//every constructor parameter is a public property of the same name: copying them all by name keeps settings
+		//that a newer NetherNet adds
+		$arguments = [];
+		foreach((new \ReflectionMethod(ServerConfiguration::class, "__construct"))->getParameters() as $parameter){
+			$name = $parameter->getName();
+			$arguments[$name] = $name === "transportFactory" ?
+				new ObservedTransportFactory($configuration->transportFactory, $reporter) :
+				(new \ReflectionProperty(ServerConfiguration::class, $name))->getValue($configuration);
+		}
+		$observed = (new \ReflectionClass(ServerConfiguration::class))->newInstanceArgs($arguments);
+		if(!$observed instanceof ServerConfiguration){
+			throw new \LogicException("Could not copy the NetherNet server configuration");
+		}
+		return $observed;
 	}
 
 	public function now() : float{
@@ -137,11 +140,15 @@ final class NegotiationFailureReporter{
 	 * @phpstan-param list<string>|null $advertisedAddresses
 	 */
 	public static function describe(NegotiationFailure $failure, ?array $advertisedAddresses) : string{
-		$client = count($failure->clientAddresses) > 0 ? "A client at " . implode(", ", $failure->clientAddresses) : "A client";
+		//the candidates are whatever the client put in its offer (possibly private, possibly not its own)
+		$join = count($failure->clientAddresses) > 0 ? "a join (offered candidates: " . implode(", ", $failure->clientAddresses) . ")" : "a join";
 		$seconds = number_format($failure->seconds, 1);
 
 		if(!$failure->answered){
-			return "NetherNet: $client could not connect: the server could not prepare its answer within $seconds s. " .
+			if($failure->seconds < self::SLOW_ANSWER_SECONDS){
+				return "NetherNet: $join did not complete: the connection was closed before the server had prepared its answer (after $seconds s).";
+			}
+			return "NetherNet: $join did not complete: the server could not prepare its answer within $seconds s. " .
 				"Hint: check " . YmlServerProperties::TRANSPORT_NETHERNET_ICE_SERVERS . " in pocketmine.yml; unreachable STUN/TURN servers delay the answer.";
 		}
 
@@ -149,7 +156,7 @@ final class NegotiationFailureReporter{
 			$stage = match(count($failure->channels)){
 				0 => "the peer connection was made, but the client opened no data channel",
 				1 => "the client opened only the " . $failure->channels[0],
-				default => "the data channels did not finish opening"
+				default => "the client announced both data channels, but they did not open"
 			};
 		}else{
 			$stage = match($failure->state){
@@ -169,6 +176,6 @@ final class NegotiationFailureReporter{
 				" in pocketmine.yml to the one address they connect to.";
 		}
 
-		return "NetherNet: $client could not connect: $stage (after $seconds s). Hint: $hint";
+		return "NetherNet: $join did not complete: $stage (after $seconds s). Hint: $hint";
 	}
 }
