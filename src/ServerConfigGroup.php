@@ -49,7 +49,7 @@ final class ServerConfigGroup{
 			if(isset($v[$variable])){
 				$this->propertyCache[$variable] = $v[$variable];
 			}else{
-				$this->propertyCache[$variable] = $this->pocketmineYml->getNested($variable);
+				$this->propertyCache[$variable] = fenix\performance\ProfileOverlay::property($this->pocketmineYml, $this->serverProperties, $variable, $this->pocketmineYml->getNested($variable)); //PocketMine-Fenix: performance profiles
 			}
 		}
 
@@ -74,7 +74,7 @@ final class ServerConfigGroup{
 			return (string) $v[$variable];
 		}
 
-		return $this->serverProperties->exists($variable) ? (string) $this->serverProperties->get($variable) : $defaultValue;
+		return (string) fenix\performance\ProfileOverlay::serverProperty($this->pocketmineYml, $this->serverProperties, $variable, $defaultValue); //PocketMine-Fenix: performance profiles
 	}
 
 	public function setConfigString(string $variable, string $value) : void{
@@ -87,7 +87,7 @@ final class ServerConfigGroup{
 			return (int) $v[$variable];
 		}
 
-		return $this->serverProperties->exists($variable) ? (int) $this->serverProperties->get($variable) : $defaultValue;
+		return (int) fenix\performance\ProfileOverlay::serverProperty($this->pocketmineYml, $this->serverProperties, $variable, $defaultValue); //PocketMine-Fenix: performance profiles
 	}
 
 	public function setConfigInt(string $variable, int $value) : void{
@@ -99,7 +99,7 @@ final class ServerConfigGroup{
 		if(isset($v[$variable])){
 			$value = $v[$variable];
 		}else{
-			$value = $this->serverProperties->exists($variable) ? $this->serverProperties->get($variable) : $defaultValue;
+			$value = fenix\performance\ProfileOverlay::serverProperty($this->pocketmineYml, $this->serverProperties, $variable, $defaultValue); //PocketMine-Fenix: performance profiles
 		}
 		if(is_bool($value)){
 			return $value;

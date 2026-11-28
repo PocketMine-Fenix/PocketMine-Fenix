@@ -67,7 +67,7 @@ class TimingsCommand extends VanillaCommand{
 			throw new InvalidCommandSyntaxException();
 		}
 
-		$mode = strtolower($args[0]);
+		$mode = \pocketmine\fenix\performance\TimingsHost::filterMode(strtolower($args[0]), $sender); //PocketMine-Fenix: no upload when timings.host is empty or retired
 
 		if($mode === "on"){
 			if(TimingsHandler::isEnabled()){

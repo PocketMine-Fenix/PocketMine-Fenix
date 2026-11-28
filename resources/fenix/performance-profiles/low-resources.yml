@@ -1,0 +1,22 @@
+# PocketMine-Fenix performance profile: low-resources
+# Select it with "performance-profile=low-resources" in server.properties or "/perf profile low-resources".
+# A value you changed by hand in pocketmine.yml or server.properties wins over this file, and so does any key listed in
+# performance-profile-keep. Numbers: tools/fenix-bench on the "next" code, see PERFORMANCE.md (tick times vary between
+# runs: see the min-max ranges there).
+# No worker setting: on 1-4 cores `auto` already gives 1 or 2 workers (cores - 2, or 2 when that is zero or less).
+
+description:
+  eng: "Small VPS, Raspberry Pi, old PC or free host (1-4 CPU cores, 1-2 GB RAM): any game mode, as light as possible while crops still grow."
+  spa: "VPS pequeño, Raspberry Pi, PC viejo o hosting gratis (1-4 núcleos, 1-2 GB de RAM): cualquier modo de juego, lo más ligero posible sin que dejen de crecer los cultivos."
+
+server.properties:
+  view-distance:
+    value: 6
+    eng: "55% fewer loaded chunks than 16 in the benchmark (2034 vs 4543): less memory and much less data to send on a slow connection."
+    spa: "Un 55% menos de chunks cargados que con 16 en el benchmark (2034 frente a 4543): menos memoria y muchos menos datos que enviar por una conexión lenta."
+
+pocketmine.yml:
+  chunk-ticking.tick-radius:
+    value: 2
+    eng: "Crops and grass still grow near players, but in 158 instead of 358 chunks: together with view-distance 6 the tick went from 7.7 to 5.0 ms on a fast desktop limited to 4 CPUs."
+    spa: "Cultivos y césped siguen creciendo cerca de los jugadores, pero en 158 chunks en vez de 358: junto con view-distance 6 el tick pasó de 7,7 a 5,0 ms en un PC rápido limitado a 4 CPU."

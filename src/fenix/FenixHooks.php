@@ -23,6 +23,7 @@ use pocketmine\fenix\console\StartupBanner;
 use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\fenix\network\NetherNetCheck;
+use pocketmine\fenix\performance\diagnosis\DiagnosisSampler;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\fenix\world\JavaWorldFormats;
 use pocketmine\Server;
@@ -83,6 +84,7 @@ final class FenixHooks{
 	}
 
 	public static function onTick(Server $server) : void{
+		DiagnosisSampler::tickRunning();
 		$updater = $server->getUpdater();
 		if($updater instanceof GitHubUpdateChecker){
 			$updater->tick();

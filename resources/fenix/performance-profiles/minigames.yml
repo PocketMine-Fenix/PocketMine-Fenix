@@ -1,0 +1,25 @@
+# PocketMine-Fenix performance profile: minigames
+# Select it with "performance-profile=minigames" in server.properties or "/perf profile minigames".
+# A value you changed by hand in pocketmine.yml or server.properties wins over this file, and so does any key listed in
+# performance-profile-keep. Numbers: tools/fenix-bench on the "next" code, see PERFORMANCE.md (tick times vary between
+# runs: see the min-max ranges there).
+
+description:
+  eng: "Arenas and minigames (BedWars, SkyWars, duels, parkour): pre-built maps that are reset after each round."
+  spa: "Arenas y minijuegos (BedWars, SkyWars, duelos, parkour): mapas ya construidos que se reinician tras cada ronda."
+
+server.properties:
+  view-distance:
+    value: 8
+    eng: "8 chunks still show a whole arena: 44% fewer loaded chunks than 16 in the benchmark (2562 vs 4543), so less memory and less data per player."
+    spa: "8 chunks siguen mostrando una arena entera: un 44% menos de chunks cargados que con 16 en el benchmark (2562 frente a 4543), así que menos memoria y menos datos por jugador."
+
+pocketmine.yml:
+  chunk-ticking.tick-radius:
+    value: 0
+    eng: "Arenas do not need crops to grow or leaves to decay, so random block ticking is off. On a fast desktop limited to 4 CPUs the tick went from 7.7 to 4.1 ms and the main thread used 118 MB instead of 328 MB; part of that is light data, because with radius 0 the server never computes light for chunks (plugins that read light levels get 0; players still see normal lighting, which the client computes)."
+    spa: "Las arenas no necesitan que crezcan cultivos ni que caigan hojas, así que el tick aleatorio de bloques se apaga. En un PC rápido limitado a 4 CPU el tick pasó de 7,7 a 4,1 ms y el hilo principal usó 118 MB en vez de 328 MB; parte de eso son datos de luz, porque con radio 0 el servidor nunca calcula la luz de los chunks (los plugins que leen niveles de luz obtienen 0; los jugadores siguen viendo la iluminación normal, que calcula el cliente)."
+  settings.async-workers:
+    value: 4
+    eng: "At most 4 background workers (pre-built arenas generate no terrain). Machines with 6 cores or fewer already get 4 or fewer; on bigger ones each worker saved is about 85 MB."
+    spa: "Como máximo 4 workers en segundo plano (las arenas ya construidas no generan terreno). Las máquinas de 6 núcleos o menos ya tienen 4 o menos; en las más grandes cada worker de menos son unos 85 MB."
