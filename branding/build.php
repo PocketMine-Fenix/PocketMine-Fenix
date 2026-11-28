@@ -307,17 +307,22 @@ foreach(['light' => [MUTED_ON_LIGHT, INK], 'dark' => [MUTED_ON_DARK, PAPER]] as 
 	write("lockup-$variant.svg", svg(lockupWidth(), wordmarkHeight(), lockupWidth() * 4, paths($r), $name), true);
 }
 
-// README banners (transparent, one per GitHub theme)
+// README banners, one per GitHub theme. Each carries its own panel so it stays
+// readable even when the OS and GitHub themes disagree.
 $bw = 240;
 $bh = 64;
 $ls = 1.4;
+$panels = [
+	'light' => '<rect x="0.25" y="0.25" width="239.5" height="63.5" rx="4" fill="' . PAPER . '" stroke="#EBDDD0" stroke-width="0.5"/>',
+	'dark' => '<rect width="240" height="64" rx="4" fill="' . NIGHT . '"/>',
+];
 foreach(['light' => [MUTED_ON_LIGHT, INK], 'dark' => [MUTED_ON_DARK, PAPER]] as $variant => [$top, $main]){
 	$r = [];
 	$lx = ($bw - lockupWidth() * $ls) / 2;
 	$ly = ($bh - wordmarkHeight() * $ls) / 2;
 	addLockup($r, $lx, $ly, $ls, $top, $main);
-	$sparks = array_filter(embers(46, $bw, $bh, 7, 1, 2), static fn(array $e) : bool => $e[0] < $lx - 6 || $e[0] > $bw - $lx + 4);
-	write("banner-$variant.svg", svg($bw, $bh, 960, emberRects($sparks) . paths($r), $name));
+	$sparks = array_filter(embers(46, $bw, $bh, 7, 1, 2), static fn(array $e) : bool => ($e[0] < $lx - 6 || $e[0] > $bw - $lx + 4) && $e[0] > 3 && $e[0] < $bw - 5 && $e[1] > 3 && $e[1] < $bh - 5);
+	write("banner-$variant.svg", svg($bw, $bh, 960, $panels[$variant] . '<g shape-rendering="crispEdges">' . emberRects($sparks) . paths($r) . '</g>', $name, false));
 }
 
 // Social preview, 1280 x 640 (upload the PNG export in the repository settings)
