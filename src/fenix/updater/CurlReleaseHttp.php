@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\updater;
 
+use function constant;
 use function curl_error;
 use function curl_exec;
 use function curl_getinfo;
@@ -28,6 +29,7 @@ use function defined;
 use function in_array;
 use function ini_get;
 use function is_file;
+use function is_int;
 use function is_string;
 use function parse_url;
 use function strlen;
@@ -48,7 +50,6 @@ use const CURLOPT_URL;
 use const CURLOPT_USERAGENT;
 use const CURLOPT_WRITEFUNCTION;
 use const CURLPROTO_HTTPS;
-use const CURLSSLOPT_NATIVE_CA;
 use const PHP_OS_FAMILY;
 use const PHP_URL_HOST;
 
@@ -150,8 +151,10 @@ final class CurlReleaseHttp implements ReleaseHttp{
 		];
 		$caInfo = ini_get("curl.cainfo");
 		if($caInfo === false || $caInfo === ""){
-			if(PHP_OS_FAMILY === "Windows" && defined('CURLSSLOPT_NATIVE_CA')){
-				$options[CURLOPT_SSL_OPTIONS] = CURLSSLOPT_NATIVE_CA;
+			//CURLSSLOPT_NATIVE_CA only exists from PHP 8.2
+			$nativeCa = PHP_OS_FAMILY === "Windows" && defined('CURLSSLOPT_NATIVE_CA') ? constant('CURLSSLOPT_NATIVE_CA') : null;
+			if(is_int($nativeCa)){
+				$options[CURLOPT_SSL_OPTIONS] = $nativeCa;
 			}else{
 				foreach(self::CA_BUNDLES as $bundle){
 					if(is_file($bundle)){

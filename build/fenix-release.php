@@ -35,7 +35,9 @@ use function file_get_contents;
 use function file_put_contents;
 use function fwrite;
 use function in_array;
+use function is_array;
 use function is_file;
+use function is_string;
 use function preg_match;
 use function preg_replace;
 use function str_replace;
@@ -89,10 +91,12 @@ function markRelease(string $path) : void{
 }
 
 $root = dirname(__DIR__);
-if(count($argv) !== 3){
+$argv = $_SERVER["argv"] ?? [];
+if(!is_array($argv) || count($argv) !== 3 || !is_string($argv[1]) || !is_string($argv[2])){
 	fail("usage: php build/fenix-release.php check|prepare|changelog <tag>");
 }
-[, $command, $tag] = $argv;
+$command = $argv[1];
+$tag = $argv[2];
 switch($command){
 	case "check":
 		check($root, $tag);
