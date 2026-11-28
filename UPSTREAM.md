@@ -16,6 +16,12 @@ procedure for pulling in a new upstream release.
 
 All of these are LGPL-3.0. Keep upstream license headers and copyright notices untouched.
 
+`next` was created from NetherGamesMC/PocketMine-MP `stable` at commit
+[`eaa2e5815`](https://github.com/NetherGamesMC/PocketMine-MP/commit/eaa2e58155) (2026-11-02; it contains
+Axolotl-PM 5.51.1 and its `VersionInfo` says 5.51.2-dev). Every later upstream sync shows up in
+`git log next` as a merge commit "Merge upstream …". `git merge-base next upstream/stable` always
+tells you the newest upstream commit already included.
+
 The `stable` branch (releases 5.45.0–5.48.0) is older: it was a squashed snapshot of
 NetherGamesMC/PocketMine-MP commit `d519b9051` (2026-06-23) with protocol libraries copied into
 `libs/` and ported by hand, so it shares no history with upstream. `next` replaces that approach.
@@ -46,6 +52,7 @@ wherever possible, so upstream files only need one-line hooks.
 |---------|---------|
 | `src/fenix/network/AcceptedProtocols.php` | `network.accepted-protocols` setting |
 | `src/fenix/network/MultiversionInfo.php` | protocol range in logs, `--version`, `/version`, `/status`; `[MV]` server list tag |
+| `src/fenix/network/NetherNetCheck.php` | startup error when NetherNet is not running |
 | `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task |
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixCommands.php` | registers the Fenix permissions and commands |
@@ -62,13 +69,14 @@ wherever possible, so upstream files only need one-line hooks.
 
 | File | Change |
 |------|--------|
-| `src/Server.php` | `getAcceptedProtocols()`, startup log line, `FenixCommands::register()`, `GitHubUpdateChecker`, updater tick, fewer community links in the startup splash |
+| `src/Server.php` | `getAcceptedProtocols()`, startup log line, `FenixCommands::register()`, `GitHubUpdateChecker`, updater tick, `NetherNetCheck`, crash report and statistics code defaults off, fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
 | `src/network/mcpe/NetworkSession.php` | `getServer()`; reused encoding buffers |
 | `src/network/mcpe/StandardPacketBroadcaster.php` | reused encoding buffers |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | checks `Server::getAcceptedProtocols()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag |
-| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | multi-version info lines |
+| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | multi-version info lines; `PocketMine.php` also points to live php-leveldb/install links |
+| `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
 | `src/GarbageCollectorManager.php` | only slow GC runs are logged |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
 | `src/world/WorldManager.php`, `src/world/format/io/{FormatConverter,data/JavaWorldData,region/Anvil,region/LegacyAnvilChunkTrait,region/PMAnvil}.php` | Java world import |
@@ -80,15 +88,28 @@ wherever possible, so upstream files only need one-line hooks.
 
 ### Upstream files Fenix deletes
 
-`.github/FUNDING.yml`, `.github/dependabot.yml` and the workflows that need upstream
+`.github/FUNDING.yml`, `.github/dependabot.yml`, `.github/CODEOWNERS` and the workflows that need upstream
 infrastructure secrets: `branch-sync-cron-trigger.yml`, `crowdin-download-cron-trigger.yml`,
 `discord-release-embed.php`, `discord-release-notify.yml`, `docker-image-publish.yml`,
 `team-pr-auto-approve.yml`, `update-updater-api.yml`.
 
-## Syncing a new upstream release (manual procedure)
+## Syncing upstream (manual procedure)
 
-NetherGamesMC does not tag releases. A release is a merge of an Axolotl-PM `Ready X.Y.Z` commit
-into their `stable`; `src/VersionInfo.php` `BASE_VERSION` then changes.
+NetherGamesMC publishes no releases or tags. Its `stable` branch is the thing to follow: it
+merges each Axolotl-PM release (`Ready X.Y.Z` commits) and adds the multi-version protocol work.
+Sync whenever that branch has new commits that matter (always when a new Minecraft version is
+supported).
+
+**Upstream latency.** NetherGamesMC trails Axolotl-PM by a variable amount, and that lag is
+Fenix's lag too. Measured on NetherGames `stable`:
+
+| Change | Axolotl-PM | NetherGamesMC `stable` | Lag |
+|--------|------------|------------------------|-----|
+| Bedrock 26.45 | 2026-08-28/29 | 2026-10-20 | ~7 weeks |
+| Bedrock 26.50 | 2026-09-17/18 | 2026-10-21 | ~5 weeks |
+| Bedrock 26.60 | 2026-10-27 | 2026-10-28 | 1 day |
+| PocketMine 5.51.1 | 2026-11-02 | 2026-11-02 | same day |
+| PocketMine 5.51.2 | 2026-11-14 | not merged as of 2026-11-28 | 2+ weeks |
 
 ```
 git remote add upstream https://github.com/NetherGamesMC/PocketMine-MP.git   # once
@@ -110,8 +131,9 @@ php src/PocketMine.php --version      # shows the accepted protocol range
 ```
 
 Boot a test server (`php src/PocketMine.php --no-wizard --settings.enable-dev-builds=1` for a
-development build), run `php tools/ping-server.php 127.0.0.1 19132`, and join with a client of the
-newest version. Push the branch and open a pull request against `next`.
+development build) **with a PHP binary that includes `ext-webrtc`** (see "NetherNet" below), check
+that the log shows `Started HTTP signaling on …`, run `php tools/ping-server.php 127.0.0.1 19132`,
+and join with a client of the newest version. Push the branch and open a pull request against `next`.
 
 ### Resolving conflicts
 
@@ -129,13 +151,39 @@ newest version. Push the branch and open a pull request against `next`.
 
 ## A new Minecraft version
 
-Normally there is nothing Fenix-specific to do: NetherGamesMC adds the protocol (usually within
-days of the release) and the next sync brings it in. After the sync, check
-`vendor/nethergamesmc/bedrock-protocol/src/ProtocolInfo.php` (`ACCEPTED_PROTOCOL`).
+Normally there is nothing Fenix-specific to do: NetherGamesMC adds the protocol and the next sync
+brings it in. After the sync, check `vendor/nethergamesmc/bedrock-protocol/src/ProtocolInfo.php`
+(`ACCEPTED_PROTOCOL`).
 
-To find which protocol a client build uses, read `x-protocol-version` in
-[Mojang/bedrock-protocol-docs](https://github.com/Mojang/bedrock-protocol-docs) for the tag of that
-game version (for example tag `v1.26.65` → `2225`), or the infobox of the version's Minecraft Wiki page.
+### Which protocol does a client use?
+
+[Mojang/bedrock-protocol-docs](https://github.com/Mojang/bedrock-protocol-docs) has a git tag per
+game version (`v1.26.65`, `v1.26.70-preview.26`, …) and every `json/*.json` schema in it carries
+`x-protocol-version`. Read the number, and diff the schemas against the previous release to see
+whether the wire format changed at all:
+
+```
+git clone --filter=blob:none --no-checkout https://github.com/Mojang/bedrock-protocol-docs.git
+cd bedrock-protocol-docs
+git show v1.26.65:json/Vec3.json | grep x-protocol-version      # -> 2225
+# structural diff, ignoring the version/description metadata that changes in every file:
+git diff v1.26.60 v1.26.65 -- json ':!json/__protocoldoc.json' \
+  | grep -E '^[-+]' | grep -vE '^(\+\+\+|---)|"(x-(minecraft|protocol|format)-version|description)"'
+```
+
+An empty structural diff means the new build speaks exactly the protocol of the older one. Values
+measured this way (cross-checked with the Minecraft Wiki infoboxes, CloudburstMC/Protocol codecs
+and GeyserMC's version table):
+
+| Game versions | Protocol | Notes |
+|---------------|----------|-------|
+| 26.40–26.43 | 2168 | |
+| 26.44 | 2168 | same number, but SetScore "remove" entries use a double optional; upstream tells 26.40 and 26.44 apart from the login `GameVersion` (internal 2167 for 26.40–26.43) |
+| 26.45 | 2169 | |
+| 26.50, 26.51, 26.52 | 2193 | schemas identical; 2192 was the 26.50 preview |
+| 26.60, 26.61, 26.62, 26.65, 26.66 | 2225 | schemas identical |
+
+So a Windows client with package version 1.26.6501.0 (26.65) uses 2225, which upstream accepts.
 
 If a release is urgent and upstream does not support it yet, the change has to go into the protocol
 library, not into Fenix's `src/`. Options, in order of preference: wait for NetherGamesMC; send the
@@ -143,11 +191,48 @@ change to NetherGamesMC/BedrockProtocol as a pull request; or fork that reposito
 PocketMine-Fenix organisation, point `composer.json` at the fork, and drop the fork again once
 upstream catches up.
 
+## NetherNet, RakNet and PHP binaries
+
+Current clients (verified with 26.65 on Windows) join IP servers only over **NetherNet**
+(WebRTC, with HTTP signaling on the server port over TCP). With RakNet alone the server answers
+pings but those clients never connect. NetherNet needs the `webrtc` PHP extension, shipped by the
+[axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases) builds (verified:
+release `php-build-42`, PHP 8.4.28). Keep upstream's default `transport.name: nethernet,raknet`;
+RakNet still serves older clients. Without the extension, PocketMine-Fenix logs an ERROR block at
+startup (`src/fenix/network/NetherNetCheck.php`) instead of failing silently.
+
+Troubleshooting a client that cannot join:
+
+- Check that the log shows `Started HTTP signaling on …`. If not, the PHP binary lacks `webrtc`.
+- On machines with VPN or virtual interfaces (Tailscale, Hyper-V, Docker), the server may offer
+  the client an address it cannot reach. Set `transport.nethernet.advertise-addresses` in
+  pocketmine.yml to the address the clients should use (LAN or public IP).
+- NetherNet signaling logs only at DEBUG level; set `debug.level: 2` to see join attempts.
+  (A clearer INFO-level message for failed joins is a candidate Fenix improvement.)
+- A first attempt can fail on the client with a "multiplayer services" error and nothing in the
+  server log; retrying after a minute or two has worked.
+
+## External services
+
+Status checked on 2026-11-28. Fenix keeps everything that sends data off by default.
+
+| Setting / link | Endpoint | Status | On `next` |
+|----------------|----------|--------|-----------|
+| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answered 502 | off in yml **and** in code (Fenix) |
+| `anonymous-statistics` | `stats.pocketmine.net` (plain HTTP) | no answer | off in yml (upstream) and in code (Fenix) |
+| `timings.host` | `timings.axolotl-pm.org` | up | upstream default kept |
+| `auto-updater.host` | `update.axolotl-pm.org` | up | not used: Fenix reads GitHub Releases |
+| Poggit (`poggit.pmmp.io`) | startup splash, docs, `docker/start.sh` | redirects to an archive repository | removed from splash and docs; `docker/start.sh` rejects non-phar downloads (Fenix) |
+| php-leveldb / installation links in `src/PocketMine.php` | `pmmp/php-leveldb`, `pmmp.rtfd.io` | archived / gone | point to `axolotl-pm/php-leveldb` and BUILDING.md (Fenix) |
+| CI actions | `axolotl-pm/setup-php-action` | up | already upstream |
+| `.github/workflows/copilot-setup-steps.yml` | `pmmp/phpstorm-stubs` | archived, still readable | unchanged |
+| `.github/CODEOWNERS` | `@pmmp/server-developers` | not this organisation | deleted (Fenix) |
+
 ## Automated sync
 
-`.github/workflows/upstream-sync.yml` runs daily (and on demand). When NetherGamesMC's `stable`
-has a new `BASE_VERSION` that is not merged into `next`, it creates `upstream-sync/<version>-<sha>`,
-merges upstream, applies the automatic resolutions above, pushes the branch, opens a **draft** pull
+`.github/workflows/upstream-sync.yml` runs daily (and on demand). NetherGamesMC has no releases,
+so it watches commits: when NetherGamesMC's `stable` head is not merged into `next`, it creates
+`upstream-sync/<sha>`, merges upstream, applies the automatic resolutions above, pushes the branch, opens a **draft** pull
 request against `next` and starts CI on it. If conflicts remain, the branch keeps the conflict
 markers, the pull request title starts with `[conflicts]` and lists the files. It never pushes to
 `stable` or `next`, never merges, and never creates tags or releases.

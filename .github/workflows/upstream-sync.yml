@@ -1,4 +1,4 @@
-#PocketMine-Fenix: merges new NetherGamesMC/PocketMine-MP releases into a branch and opens a pull request,
+#PocketMine-Fenix: merges new commits of NetherGamesMC/PocketMine-MP stable into a branch and opens a pull request,
 #so CI runs on the result. It never pushes to stable or next directly and never creates tags or releases.
 #See UPSTREAM.md for the manual procedure this automates.
 name: Upstream sync
@@ -7,11 +7,6 @@ on:
   schedule:
     - cron: "17 6 * * *" #daily
   workflow_dispatch:
-    inputs:
-      force:
-        description: "Open a sync PR even if the upstream version did not change"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -56,16 +51,14 @@ jobs:
           merged_version=$(version_of "$merged_sha")
           echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
           echo "upstream_version=$upstream_version" >> "$GITHUB_OUTPUT"
-          echo "branch=upstream-sync/$upstream_version-${upstream_sha:0:9}" >> "$GITHUB_OUTPUT"
+          echo "branch=upstream-sync/${upstream_sha:0:9}" >> "$GITHUB_OUTPUT"
           echo "Upstream: $upstream_version ($upstream_sha); merged so far: $merged_version ($merged_sha)"
 
+          #NetherGamesMC publishes no releases or tags: every new commit on its stable branch is a sync candidate
           if git merge-base --is-ancestor "$upstream_sha" HEAD; then
             echo "Upstream is already merged."
             echo "needed=false" >> "$GITHUB_OUTPUT"
-          elif [ "$upstream_version" = "$merged_version" ] && [ "${{ inputs.force }}" != "true" ]; then
-            echo "Upstream has new commits but no new version yet; waiting for its next release."
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-          elif git ls-remote --exit-code --heads origin "upstream-sync/$upstream_version-${upstream_sha:0:9}" > /dev/null; then
+          elif git ls-remote --exit-code --heads origin "upstream-sync/${upstream_sha:0:9}" > /dev/null; then
             echo "A sync branch for this upstream commit already exists."
             echo "needed=false" >> "$GITHUB_OUTPUT"
           else
@@ -129,12 +122,12 @@ jobs:
           UPSTREAM_SHA: ${{ steps.check.outputs.upstream_sha }}
         run: |
           git push origin "$BRANCH"
-          title="Merge upstream NetherGamesMC/PocketMine-MP $UPSTREAM_VERSION"
+          title="Merge upstream NetherGamesMC/PocketMine-MP stable ${UPSTREAM_SHA:0:9} ($UPSTREAM_VERSION)"
           if [ -n "$CONFLICTS" ]; then
             title="[conflicts] $title"
           fi
           {
-            echo "Automated merge of [NetherGamesMC/PocketMine-MP@${UPSTREAM_SHA:0:9}](https://github.com/NetherGamesMC/PocketMine-MP/commit/$UPSTREAM_SHA) ($UPSTREAM_VERSION) into \`$BASE_BRANCH\`."
+            echo "Automated merge of [NetherGamesMC/PocketMine-MP@${UPSTREAM_SHA:0:9}](https://github.com/NetherGamesMC/PocketMine-MP/commit/$UPSTREAM_SHA) (VersionInfo $UPSTREAM_VERSION) into \`$BASE_BRANCH\`. If an older upstream-sync pull request is still open, close it in favour of this one."
             echo
             if [ -n "$CONFLICTS" ]; then
               echo "**These files still contain conflict markers and must be fixed on this branch before merging:**"
