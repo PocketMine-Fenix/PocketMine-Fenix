@@ -82,12 +82,12 @@ function Install-PocketMineFenix{
 	$headers = @{ "User-Agent" = "PocketMine-Fenix-installer"; "Accept" = "application/vnd.github+json" }
 
 	# Runs PHP without letting its stderr turn into a terminating error (Windows PowerShell 5.1 does that when
-	# $ErrorActionPreference is Stop). Returns the exit code and the output.
+	# $ErrorActionPreference is Stop). Returns the exit code and everything PHP printed (stdout and stderr).
 	function Invoke-Php([string]$exe, [string[]]$arguments){
 		$previous = $ErrorActionPreference
 		$ErrorActionPreference = "Continue"
 		try{
-			$output = & $exe @arguments 2>$null | Out-String
+			$output = & $exe @arguments 2>&1 | ForEach-Object { "$_" } | Out-String
 			$code = $LASTEXITCODE
 		}catch{
 			$output = ""
@@ -240,15 +240,62 @@ function Install-PocketMineFenix{
 		$wantedSource = "$PhpSource $phpAssetName"
 		$stagedPhpDir = $null
 
+		# Runs a PHP copy exactly the way start.cmd does: PHPRC empty (only the php.ini next to php.exe), no extra
+		# arguments, from the folder that contains bin\php. One call reports the version and the loaded extensions.
+		function Test-PhpCopy([string]$dir){
+			$exe = Join-Path $dir "php.exe"
+			$env:PHPRC = ""
+			$probe = "echo 'FENIX-CHECK|', PHP_VERSION, '|', implode(',', array_filter(['pmmpthread', 'chunkutils2', 'leveldb', 'igbinary', 'webrtc'], 'extension_loaded')), PHP_EOL;"
+			Push-Location -LiteralPath (Split-Path -Parent (Split-Path -Parent $dir))
+			try{
+				$result = Invoke-Php $exe @("-r", $probe)
+			}finally{
+				Pop-Location
+			}
+			$report = $null
+			foreach($line in ($result.Output -split "`r?`n")){
+				if($line.StartsWith("FENIX-CHECK|")){ $report = $line.Trim().Split("|") }
+			}
+			$said = @($result.Output -split "`r?`n" | Where-Object { -not $_.StartsWith("FENIX-CHECK|") -and $_.Trim() -ne "" } | Select-Object -First 5)
+			$phpSaid = ""
+			if($said.Count -gt 0){ $phpSaid = " PHP said: " + ($said -join " / ") }
+			$check = [pscustomobject]@{ Ok = $false; Message = ""; Version = ""; Loaded = @() }
+			if($result.Code -eq -1073741515){
+				$check.Message = "PHP needs the Microsoft Visual C++ Redistributable, which is not installed. Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and run the installer again."
+				return $check
+			}
+			if($result.Code -ne 0 -or $null -eq $report -or $report.Count -lt 3){
+				$check.Message = "This PHP does not start on this computer (exit code $($result.Code)).$phpSaid"
+				return $check
+			}
+			$check.Version = $report[1]
+			$check.Loaded = @($report[2].Split(",", [StringSplitOptions]::RemoveEmptyEntries))
+			$missing = @(@("pmmpthread", "chunkutils2", "leveldb", "igbinary") | Where-Object { $check.Loaded -notcontains $_ })
+			if($missing.Count -gt 0){
+				$check.Message = "This PHP is missing extensions that PocketMine-Fenix needs: $($missing -join ', ').$phpSaid"
+				return $check
+			}
+			$check.Ok = $true
+			return $check
+		}
+
 		if($SkipPhp){
 			Write-Step "Skipping PHP (-SkipPhp)"
 		}else{
 			Write-Step "Getting PHP $PhpVersion"
 			$installedSource = $null
 			if(Test-Path -LiteralPath $sourceFile){ $installedSource = (Get-Content -LiteralPath $sourceFile -Raw).Trim() }
+			$needPhp = $true
 			if((Test-Path -LiteralPath $phpExe) -and $installedSource -eq $wantedSource){
-				Write-Ok "PHP from $PhpSource is already installed"
-			}else{
+				$installedCheck = Test-PhpCopy $phpDir
+				if($installedCheck.Ok){
+					Write-Ok "PHP from $PhpSource is already installed"
+					$needPhp = $false
+				}else{
+					Write-Warn "The installed PHP does not pass the checks, so it will be downloaded again. $($installedCheck.Message)"
+				}
+			}
+			if($needPhp){
 				Write-Info "Source: https://github.com/$($parts[0])/releases/tag/$($parts[1])"
 				$zip = Join-Path $tmp $phpAssetName
 				if($phpPinned){
@@ -279,27 +326,15 @@ function Install-PocketMineFenix{
 		# ---------------------------------------------------------------- 2. test the new PHP before anything is replaced
 		Write-Step "Checking that everything works"
 		if(-not $SkipPhp){
+			# The new copy is checked where it was unpacked, the installed one where it is.
 			$checkDir = $phpDir
 			if($null -ne $stagedPhpDir){ $checkDir = $stagedPhpDir }
-			$checkExe = Join-Path $checkDir "php.exe"
-			$checkArgs = @("-c", (Join-Path $checkDir "php.ini"), "-d", "extension_dir=$(Join-Path $checkDir 'ext')")
-			$env:PHPRC = "" # same as start.cmd: only use the php.ini next to php.exe
-
-			$result = Invoke-Php $checkExe ($checkArgs + @("-r", "echo PHP_VERSION;"))
-			if($result.Code -eq -1073741515){
-				throw "PHP needs the Microsoft Visual C++ Redistributable, which is not installed. Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and run the installer again. Nothing was changed."
+			$check = Test-PhpCopy $checkDir
+			if(-not $check.Ok){
+				throw "$($check.Message) Nothing was changed. Use the default PHP source."
 			}
-			if($result.Code -ne 0){
-				throw "This PHP does not start on this computer (exit code $($result.Code)). Nothing was changed."
-			}
-			$phpVersionText = $result.Output
-			$result = Invoke-Php $checkExe ($checkArgs + @("-r", "exit(extension_loaded('pmmpthread') && extension_loaded('chunkutils2') && extension_loaded('leveldb') && extension_loaded('igbinary') ? 0 : 4);"))
-			if($result.Code -ne 0){
-				throw "This PHP is missing extensions that PocketMine-Fenix needs. Nothing was changed. Use the default PHP source."
-			}
-			Write-Ok "PHP $phpVersionText starts and has the required extensions"
-			$result = Invoke-Php $checkExe ($checkArgs + @("-r", "exit(extension_loaded('webrtc') ? 0 : 5);"))
-			if($result.Code -eq 0){
+			Write-Ok "PHP $($check.Version) starts and has the required extensions"
+			if($check.Loaded -contains "webrtc"){
 				Write-Ok "webrtc extension loaded (needed for NetherNet, the connection current Minecraft versions use)"
 			}else{
 				Write-Warn "This PHP has no 'webrtc' extension. Players on current Minecraft versions will NOT be able to join:"
@@ -379,10 +414,8 @@ function Install-PocketMineFenix{
 			Write-Ok "PHP installed in bin\php"
 		}
 
-		if(-not $SkipPhp){
-			$result = Invoke-Php $phpExe @((Join-Path $Dir "PocketMine-Fenix.phar"), "--version")
-			if($result.Code -eq 0 -and $result.Output -ne ""){ Write-Ok (($result.Output -split "`n")[0].Trim()) }
-		}
+		# The phar itself is not run here: running it would unpack a phar cache in the temp folder (and clean up
+		# other, unused ones) just to print a version that the release tag above already shows.
 
 		Write-Host ""
 		Write-Host "PocketMine-Fenix is ready in $Dir" -ForegroundColor Green

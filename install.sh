@@ -172,9 +172,17 @@ main() {
 		step "Getting PHP $PHP_VERSION"
 		local INSTALLED_SOURCE=""
 		if [ -f "$SOURCE_FILE" ]; then INSTALLED_SOURCE="$(cat "$SOURCE_FILE")"; fi
+		local NEED_PHP="yes" INSTALLED_CHECK
 		if [ -x "$PHP_BIN" ] && [ "$INSTALLED_SOURCE" == "$WANTED_SOURCE" ]; then
-			ok "PHP from $PHP_SOURCE is already installed"
-		else
+			if INSTALLED_CHECK="$(check_php "$PHP_BIN" "" "" "$OS $ARCH" 2>&1)"; then
+				ok "PHP from $PHP_SOURCE is already installed"
+				NEED_PHP="no"
+			else
+				warn "The installed PHP does not pass the checks, so it will be downloaded again:"
+				printf '%s\n' "$INSTALLED_CHECK" | sed 's/\x1b\[[0-9;]*m//g' | grep '\[ERROR\]' | sed 's/^/    /'
+			fi
+		fi
+		if [ "$NEED_PHP" == "yes" ]; then
 			info "Source: https://github.com/$PHP_REPO/releases/tag/$PHP_TAG"
 			if [ "$PHP_PINNED" == "yes" ]; then
 				[ -n "$PINNED_SHA256" ] || { fail "No pinned checksum for $PHP_ASSET. Refusing to install an unverified PHP."; return 1; }
@@ -277,12 +285,8 @@ main() {
 		ok "PHP installed in bin/php7"
 	fi
 
-	if [ "$SKIP_PHP" != "1" ]; then
-		local SERVER_VERSION
-		if SERVER_VERSION="$(PHPRC="" "$PHP_BIN" "$DIR/PocketMine-Fenix.phar" --version 2> /dev/null | head -n 1)" && [ -n "$SERVER_VERSION" ]; then
-			ok "$SERVER_VERSION"
-		fi
-	fi
+	# The phar itself is not run here: running it would unpack a phar cache in the temp folder (and clean up other,
+	# unused ones) just to print a version that the release tag above already shows.
 
 	echo ""
 	echo "${C_OK}PocketMine-Fenix is ready in $DIR${C_RESET}"
@@ -438,24 +442,40 @@ set_extension_dir() {
 
 # check_php <binary> <php.ini or empty> <extension dir or empty> <platform>
 check_php() {
-	local bin="$1" args=() version
+	# One call reports the version and the loaded extensions. PHPRC is empty, as in start.sh. The installed copy is
+	# run with no extra arguments, exactly like start.sh runs it; the new copy (still in the temporary folder) gets
+	# its php.ini and extension folder passed explicitly, because its php.ini already points at the final location.
+	local bin="$1" args=() output code=0 report version loaded name missing="" said
 	if [ -n "$2" ]; then args+=(-c "$2"); fi
 	if [ -n "$3" ]; then args+=(-d "extension_dir=$3"); fi
-	if ! version="$(PHPRC="" "$bin" ${args[@]+"${args[@]}"} -r 'echo PHP_VERSION;' 2> /dev/null)"; then
-		fail "The PHP for this system does not run here ($4). Nothing was changed."
+	output="$(PHPRC="" "$bin" ${args[@]+"${args[@]}"} -r 'echo "FENIX-CHECK|", PHP_VERSION, "|", implode(",", array_filter(["pmmpthread", "chunkutils2", "leveldb", "igbinary", "webrtc"], "extension_loaded")), PHP_EOL;' 2>&1)" || code=$?
+	report="$(printf '%s\n' "$output" | grep '^FENIX-CHECK|' | head -n 1)"
+	said="$(printf '%s\n' "$output" | grep -v '^FENIX-CHECK|' | grep -v '^[[:space:]]*$' | head -n 5 | tr '\n' ' ')"
+	if [ -n "$said" ]; then said=" PHP said: $said"; fi
+	if [ "$code" != "0" ] || [ -z "$report" ]; then
+		fail "The PHP for this system does not run here ($4, exit code $code).$said Nothing was changed."
 		return 1
 	fi
-	if ! PHPRC="" "$bin" ${args[@]+"${args[@]}"} -r 'exit(extension_loaded("pmmpthread") && extension_loaded("chunkutils2") && extension_loaded("leveldb") && extension_loaded("igbinary") ? 0 : 4);' 2> /dev/null; then
-		fail "This PHP is missing extensions that PocketMine-Fenix needs. Nothing was changed. Use the default PHP source."
+	version="$(printf '%s' "$report" | cut -d'|' -f2)"
+	loaded=",$(printf '%s' "$report" | cut -d'|' -f3),"
+	for name in pmmpthread chunkutils2 leveldb igbinary; do
+		case "$loaded" in
+			*",$name,"*) ;;
+			*) missing="$missing $name" ;;
+		esac
+	done
+	if [ -n "$missing" ]; then
+		fail "This PHP is missing extensions that PocketMine-Fenix needs:$missing.$said Nothing was changed. Use the default PHP source."
 		return 1
 	fi
 	ok "PHP $version runs and has the required extensions"
-	if PHPRC="" "$bin" ${args[@]+"${args[@]}"} -r 'exit(extension_loaded("webrtc") ? 0 : 5);' 2> /dev/null; then
-		ok "webrtc extension loaded (needed for NetherNet, the connection current Minecraft versions use)"
-	else
-		warn "This PHP has no \"webrtc\" extension. Players on current Minecraft versions will NOT be able to join:"
-		warn "they connect through NetherNet, which needs it. Only older versions can join over RakNet."
-	fi
+	case "$loaded" in
+		*",webrtc,"*) ok "webrtc extension loaded (needed for NetherNet, the connection current Minecraft versions use)" ;;
+		*)
+			warn "This PHP has no \"webrtc\" extension. Players on current Minecraft versions will NOT be able to join:"
+			warn "they connect through NetherNet, which needs it. Only older versions can join over RakNet."
+			;;
+	esac
 }
 
 # server_is_running <dir>: PocketMine writes its process id to server.lock while it runs.
