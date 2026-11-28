@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+#PocketMine-Fenix: read-only token for everything CI runs, including unreviewed upstream-sync branches
+permissions:
+  contents: read
+
 jobs:
   all-php-versions:
     name: PHP ${{ matrix.php }}

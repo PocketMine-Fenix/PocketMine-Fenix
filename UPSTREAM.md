@@ -92,7 +92,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `build/server-phar-stub.php`, `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
 | `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning |
 | `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
-| `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header) |
+| `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `main.yml` runs with a read-only token |
 | `.github/workflows/support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix links |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
@@ -267,15 +267,27 @@ can be released and the updater offers it. Tags are plain `X.Y.Z`.
 
 `.github/workflows/upstream-sync.yml` runs daily (and on demand). NetherGamesMC has no releases,
 so it watches commits: when NetherGamesMC's `stable` head is not merged into `next`, it creates
-`upstream-sync/<sha>`, merges upstream, applies the automatic resolutions above, pushes the branch, opens a **draft** pull
-request against `next` and starts CI on it. If conflicts remain, the branch keeps the conflict
-markers, the pull request title starts with `[conflicts]` and lists the files. It never pushes to
-`stable` or `next`, never merges, and never creates tags or releases.
+`upstream-sync/<sha>`, merges upstream and applies the automatic resolutions above. If conflicts
+remain, the branch keeps the conflict markers, and the pull request title starts with `[conflicts]`
+and lists the files. It never pushes to `stable` or `next`, never merges, and never creates tags or
+releases.
+
+It runs as two jobs. `merge` handles the untrusted upstream content with a read-only token (and is
+the only job that runs a third-party action, pinned by commit). `publish` gets the merge result as a
+git bundle, holds the write token, runs no third-party action, pushes the branch and opens a
+**draft** pull request against `next`. CI is not started automatically: a pull request opened with
+`GITHUB_TOKEN` does not trigger workflows, so after looking at what upstream changed, start it from
+Actions → CI → Run workflow on the sync branch. CI always runs with a read-only token
+(`permissions: contents: read` in `main.yml`).
 
 Requirements, set by a repository owner:
 
 - Scheduled workflows only run from the **default branch**. Until `next` is the default branch,
   either copy this workflow file to `stable` or start it manually (Actions → Upstream sync → Run).
 - "Allow GitHub Actions to create and approve pull requests" must be enabled (Settings → Actions),
-  or an `UPSTREAM_SYNC_TOKEN` secret (fine-grained token with contents and pull-requests write) must
-  be provided.
+  or an `UPSTREAM_SYNC_TOKEN` secret (fine-grained token with contents and pull-requests write on
+  this repository only) must be provided; with that token the pull request also starts CI by itself.
+
+Fenix-owned workflows pin third-party actions by commit and do not keep the token in the checkout
+(`persist-credentials: false`). Upstream's own workflows are left as they are, except for the
+read-only `permissions:` block in `main.yml`.

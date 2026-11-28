@@ -1,10 +1,13 @@
-#PocketMine-Fenix: merges new commits of NetherGamesMC/PocketMine-MP stable into a branch and opens a pull request,
-#so CI runs on the result. It never pushes to stable or next directly and never creates tags or releases.
-#See UPSTREAM.md for the manual procedure this automates.
+#PocketMine-Fenix: merges new commits of NetherGamesMC/PocketMine-MP stable into a branch and opens a draft pull
+#request. It never pushes to stable or next, never merges, and never creates tags or releases. See UPSTREAM.md for the
+#manual procedure this automates.
 #
-#Security notes: everything read from upstream (commit ids, the version string in VersionInfo.php, file names) is
-#untrusted. It reaches shell scripts only through environment variables, is validated before use, and the token is
-#only given to the steps that push and open the pull request.
+#Security: the "merge" job handles untrusted upstream content (commits, the version string in VersionInfo.php, file
+#names) with a read-only token. Values reach scripts only through environment variables and are validated. The
+#"publish" job holds the write token, runs no third-party action and only pushes the merge result and opens the pull
+#request. CI is not started from here: a pull request opened with GITHUB_TOKEN does not trigger workflows, so a
+#maintainer starts CI on the sync branch (Actions -> CI -> Run workflow) after looking at what upstream changed. With
+#an UPSTREAM_SYNC_TOKEN secret the pull request triggers CI by itself; CI's own token is read-only (main.yml).
 name: Upstream sync
 
 on:
@@ -13,9 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write #push the upstream-sync/* branch
-  pull-requests: write #open the pull request
-  actions: write #start CI on the branch: pushes and pull requests made with GITHUB_TOKEN do not trigger workflows
+  contents: read
 
 concurrency:
   group: upstream-sync
@@ -28,9 +29,17 @@ env:
   BASE_BRANCH: next
 
 jobs:
-  sync:
-    name: Merge upstream into a sync branch
+  merge:
+    name: Merge upstream (read-only)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.check.outputs.needed }}
+      branch: ${{ steps.check.outputs.branch }}
+      upstream_sha: ${{ steps.check.outputs.upstream_sha }}
+      upstream_version: ${{ steps.check.outputs.upstream_version }}
+      conflicts: ${{ steps.merge.outputs.conflicts }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -77,7 +86,7 @@ jobs:
 
       - name: Setup PHP
         if: steps.check.outputs.needed == 'true'
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 #2.37.2
         with:
           php-version: "8.4"
           tools: composer:v2
@@ -98,52 +107,86 @@ jobs:
 
           if git merge --no-ff --no-edit -m "$message" "$UPSTREAM_SHA"; then
             echo "conflicts=" >> "$GITHUB_OUTPUT"
-            exit 0
+          else
+            #Known resolutions (UPSTREAM.md, "Resolving conflicts"):
+            #1. files Fenix deleted stay deleted
+            git diff --name-only --diff-filter=U -z | while IFS= read -r -d '' f; do
+              case "$f" in
+                .github/workflows/branch-sync-cron-trigger.yml|.github/workflows/crowdin-download-cron-trigger.yml|\
+                .github/workflows/discord-release-embed.php|.github/workflows/discord-release-notify.yml|\
+                .github/workflows/docker-image-publish.yml|.github/workflows/team-pr-auto-approve.yml|\
+                .github/workflows/update-updater-api.yml|.github/workflows/draft-release.yml|\
+                .github/workflows/draft-release-pr-check.yml|.github/FUNDING.yml|.github/dependabot.yml|\
+                .github/CODEOWNERS)
+                  git rm -q --ignore-unmatch -- "$f" ;;
+              esac
+            done
+            #2. composer.lock: take upstream's lock and refresh only the content hash for Fenix's composer.json
+            if git diff --name-only --diff-filter=U | grep -qx composer.lock && ! git diff --name-only --diff-filter=U | grep -qx composer.json; then
+              git checkout --theirs -- composer.lock
+              composer update --lock --no-install --no-scripts --no-plugins --no-interaction --ignore-platform-reqs
+              git add composer.lock
+            fi
+
+            #only plain paths are reported; anything else is replaced by a placeholder
+            conflicts=$(git diff --name-only --diff-filter=U | grep -E '^[A-Za-z0-9._/-]+$' | tr '\n' ' ' || true)
+            if [ -n "$(git diff --name-only --diff-filter=U | grep -vE '^[A-Za-z0-9._/-]+$' || true)" ]; then
+              conflicts="$conflicts (and files with unusual names)"
+            fi
+            echo "conflicts=$conflicts" >> "$GITHUB_OUTPUT"
+            #commit even with conflict markers left in place, so a maintainer can resolve them on the PR branch;
+            #CI fails until they are resolved
+            git add -A
+            git commit --no-edit -m "$message" -m "Unresolved conflicts: $conflicts"
           fi
 
-          #Known resolutions (UPSTREAM.md, "Resolving conflicts"):
-          #1. files Fenix deleted stay deleted
-          git diff --name-only --diff-filter=U -z | while IFS= read -r -d '' f; do
-            case "$f" in
-              .github/workflows/branch-sync-cron-trigger.yml|.github/workflows/crowdin-download-cron-trigger.yml|\
-              .github/workflows/discord-release-embed.php|.github/workflows/discord-release-notify.yml|\
-              .github/workflows/docker-image-publish.yml|.github/workflows/team-pr-auto-approve.yml|\
-              .github/workflows/update-updater-api.yml|.github/workflows/draft-release.yml|\
-              .github/workflows/draft-release-pr-check.yml|.github/FUNDING.yml|.github/dependabot.yml|\
-              .github/CODEOWNERS)
-                git rm -q --ignore-unmatch -- "$f" ;;
-            esac
-          done
-          #2. composer.lock: take upstream's lock and refresh only the content hash for Fenix's composer.json
-          if git diff --name-only --diff-filter=U | grep -qx composer.lock && ! git diff --name-only --diff-filter=U | grep -qx composer.json; then
-            git checkout --theirs -- composer.lock
-            composer update --lock --no-install --no-scripts --no-plugins --no-interaction --ignore-platform-reqs
-            git add composer.lock
-          fi
+          git bundle create "$RUNNER_TEMP/sync.bundle" "$BRANCH" "^origin/$BASE_BRANCH"
 
-          #only plain paths are reported; anything else is replaced by a placeholder
-          conflicts=$(git diff --name-only --diff-filter=U | grep -E '^[A-Za-z0-9._/-]+$' | tr '\n' ' ' || true)
-          if [ -n "$(git diff --name-only --diff-filter=U | grep -vE '^[A-Za-z0-9._/-]+$' || true)" ]; then
-            conflicts="$conflicts (and files with unusual names)"
-          fi
-          echo "conflicts=$conflicts" >> "$GITHUB_OUTPUT"
-          #commit even with conflict markers left in place, so a maintainer can resolve them on the PR branch;
-          #CI fails until they are resolved
-          git add -A
-          git commit --no-edit -m "$message" -m "Unresolved conflicts: $conflicts"
-
-      - name: Push sync branch and open a pull request
+      - name: Keep the merge result for the publish job
         if: steps.check.outputs.needed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: upstream-sync-bundle
+          path: ${{ runner.temp }}/sync.bundle
+          retention-days: 3
+
+  publish:
+    name: Push the sync branch and open a draft pull request
+    needs: [merge]
+    if: needs.merge.outputs.needed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write #push the upstream-sync/* branch
+      pull-requests: write #open the pull request
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BASE_BRANCH }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: upstream-sync-bundle
+          path: ${{ runner.temp }}
+
+      - name: Push and open the pull request
         env:
           GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
           REPOSITORY: ${{ github.repository }}
-          BRANCH: ${{ steps.check.outputs.branch }}
-          CONFLICTS: ${{ steps.merge.outputs.conflicts }}
-          UPSTREAM_VERSION: ${{ steps.check.outputs.upstream_version }}
-          UPSTREAM_SHA: ${{ steps.check.outputs.upstream_sha }}
+          BRANCH: ${{ needs.merge.outputs.branch }}
+          CONFLICTS: ${{ needs.merge.outputs.conflicts }}
+          UPSTREAM_VERSION: ${{ needs.merge.outputs.upstream_version }}
+          UPSTREAM_SHA: ${{ needs.merge.outputs.upstream_sha }}
         run: |
           set -euo pipefail
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+          if ! [[ "$UPSTREAM_SHA" =~ ^[0-9a-f]{40}$ && "$UPSTREAM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$BRANCH" == "upstream-sync/${UPSTREAM_SHA:0:12}" ]]; then
+            echo "::error::Unexpected values from the merge job"
+            exit 1
+          fi
+          git fetch --no-tags "$RUNNER_TEMP/sync.bundle" "refs/heads/$BRANCH:refs/heads/$BRANCH"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git" "refs/heads/$BRANCH:refs/heads/$BRANCH"
+
           title="Merge upstream NetherGamesMC/PocketMine-MP stable ${UPSTREAM_SHA:0:12} ($UPSTREAM_VERSION)"
           if [ -n "$CONFLICTS" ]; then
             title="[conflicts] $title"
@@ -156,15 +199,8 @@ jobs:
               for f in $CONFLICTS; do echo "- \`$f\`"; done
               echo
             fi
+            echo "CI does not start by itself for this pull request: review what upstream changed, then run the CI workflow on \`$BRANCH\` (Actions -> CI -> Run workflow)."
             echo "Before merging, follow the checklist in UPSTREAM.md (composer install, composer update-codegen, gates, boot test)."
             echo "This workflow never merges, tags or releases anything."
           } > "$RUNNER_TEMP/pr-body.md"
           gh pr create --repo "$REPOSITORY" --draft --base "$BASE_BRANCH" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
-
-      - name: Run CI on the sync branch
-        if: steps.check.outputs.needed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          BRANCH: ${{ steps.check.outputs.branch }}
-        run: gh workflow run main.yml --repo "$REPOSITORY" --ref "$BRANCH"
