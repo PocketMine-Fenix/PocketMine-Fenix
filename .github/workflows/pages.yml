@@ -1,0 +1,81 @@
+name: Website
+
+# Publishes website/ to GitHub Pages.
+# Before the first deploy, a maintainer must enable Pages once:
+#   Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+# Until then this workflow only builds the site and skips the deploy (no failure).
+
+on:
+  push:
+    branches: [stable]
+    paths:
+      - "website/**"
+      - "branding/**"
+      - "libs/bedrock-protocol/src/ProtocolInfo.php"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      pages-enabled: ${{ steps.pages.outputs.enabled }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@2.37.1
+        with:
+          php-version: 8.3
+
+      # Keeps the supported-versions table in sync with ProtocolInfo.php even if
+      # nobody re-ran the script after adding a Minecraft version.
+      - name: Sync supported versions
+        run: php website/sync-versions.php
+
+      - name: Check whether GitHub Pages is enabled
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=GitHub Pages is not enabled::Enable it in Settings -> Pages (Source: GitHub Actions), then re-run this workflow to publish the website."
+          fi
+
+      - name: Upload site
+        if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: website
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: needs.build.outputs.pages-enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

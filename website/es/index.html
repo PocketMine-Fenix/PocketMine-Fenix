@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>PocketMine-Fenix · Servidor de Bedrock multiversión</title>
+	<meta name="description" content="Servidor libre y de código abierto para Minecraft: Bedrock Edition. Jugadores en 30 versiones del cliente entran al mismo servidor y los plugins de PocketMine-MP 5.x siguen funcionando.">
+	<link rel="canonical" href="https://pocketmine-fenix.github.io/PocketMine-Fenix/es/">
+	<link rel="alternate" hreflang="en" href="https://pocketmine-fenix.github.io/PocketMine-Fenix/">
+	<link rel="alternate" hreflang="es" href="https://pocketmine-fenix.github.io/PocketMine-Fenix/es/">
+	<link rel="alternate" hreflang="x-default" href="https://pocketmine-fenix.github.io/PocketMine-Fenix/">
+	<meta name="theme-color" content="#FFF9F2" media="(prefers-color-scheme: light)">
+	<meta name="theme-color" content="#15100D" media="(prefers-color-scheme: dark)">
+	<meta property="og:type" content="website">
+	<meta property="og:locale" content="es">
+	<meta property="og:title" content="PocketMine-Fenix: clientes viejos, clientes nuevos, un solo servidor">
+	<meta property="og:description" content="Servidor multiversión para Minecraft: Bedrock Edition. La continuación comunitaria de PocketMine-MP.">
+	<meta property="og:url" content="https://pocketmine-fenix.github.io/PocketMine-Fenix/es/">
+	<meta property="og:image" content="https://pocketmine-fenix.github.io/PocketMine-Fenix/assets/social-preview.png">
+	<meta property="og:image:width" content="1280">
+	<meta property="og:image:height" content="640">
+	<meta name="twitter:card" content="summary_large_image">
+	<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+	<link rel="apple-touch-icon" href="../assets/avatar.png">
+	<link rel="stylesheet" href="../assets/style.css">
+	<script>try{var t=localStorage.getItem("fenix-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+	<script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<header class="site-header">
+	<div class="wrap">
+		<a class="brand" href="./" aria-label="PocketMine-Fenix, inicio">
+			<span class="on-light"><img src="../assets/lockup-light.svg" alt="PocketMine-Fenix" width="448" height="108"></span>
+			<span class="on-dark"><img src="../assets/lockup-dark.svg" alt="PocketMine-Fenix" width="448" height="108"></span>
+		</a>
+		<nav class="nav" id="site-nav" aria-label="Principal">
+			<a href="#funciones">Funciones</a>
+			<a href="#descargar">Descargar</a>
+			<a href="#versiones">Versiones</a>
+			<a href="#preguntas">Preguntas</a>
+			<a href="#documentacion">Documentación</a>
+			<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix">GitHub</a>
+		</nav>
+		<div class="tools">
+			<a class="icon-btn lang-btn" href="../" hreflang="en" lang="en" aria-label="View in English"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><span>EN</span></a>
+			<button class="icon-btn theme-toggle" type="button" aria-label="Cambiar tema"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+			<button class="icon-btn menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Abrir menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+		</div>
+	</div>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-title">
+	<div class="wrap">
+		<div>
+			<span class="eyebrow">La continuación comunitaria de PocketMine-MP</span>
+			<h1 id="hero-title">Clientes viejos. Clientes nuevos. <span class="fire">Un solo servidor.</span></h1>
+			<p class="lead"><strong>PocketMine-Fenix</strong> es un software de servidor libre y de código abierto para <em>Minecraft: Bedrock Edition</em>.
+				Jugadores en <strong><!--v:count-->30<!--/v--> versiones del cliente</strong>, desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.44<!--/v-->, entran al mismo mundo al mismo tiempo,
+				y tus plugins de PocketMine-MP 5.x siguen funcionando.</p>
+			<div class="cta">
+				<a class="btn btn-primary" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest/download/PocketMine-Fenix.phar" data-release-download>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg>
+					Descargar <span data-release-version>la última</span>
+				</a>
+				<a class="btn btn-secondary" href="#descargar">Cómo instalar</a>
+			</div>
+			<p class="meta"><span>LGPL-3.0</span><span>Windows, Linux, macOS</span><span>PHP 8.1 – 8.5</span></p>
+
+			<div class="strip-box">
+				<ol class="strip" aria-label="Versiones de cliente soportadas, de la más antigua a la más nueva">
+					<!-- BEGIN GENERATED: strip -->
+					<li class="px px-old" title="1.20.0 · 589"></li>
+					<li class="px px-old" title="1.20.10 · 594"></li>
+					<li class="px px-old" title="1.20.30 · 618"></li>
+					<li class="px px-old" title="1.20.40 · 622"></li>
+					<li class="px px-old" title="1.20.50 · 630"></li>
+					<li class="px px-old" title="1.20.60 · 649"></li>
+					<li class="px px-old" title="1.20.70 · 662"></li>
+					<li class="px px-old" title="1.20.80 · 671"></li>
+					<li class="px px-mid" title="1.21.0 · 685"></li>
+					<li class="px px-mid" title="1.21.2 · 686"></li>
+					<li class="px px-mid" title="1.21.20 · 712"></li>
+					<li class="px px-mid" title="1.21.30 · 729"></li>
+					<li class="px px-mid" title="1.21.40 · 748"></li>
+					<li class="px px-mid" title="1.21.50 · 766"></li>
+					<li class="px px-mid" title="1.21.60 · 776"></li>
+					<li class="px px-mid" title="1.21.70 · 786"></li>
+					<li class="px px-mid" title="1.21.80 · 800"></li>
+					<li class="px px-mid" title="1.21.90 · 818"></li>
+					<li class="px px-mid" title="1.21.93 · 819"></li>
+					<li class="px px-mid" title="1.21.100 · 827"></li>
+					<li class="px px-mid" title="1.21.111 · 844"></li>
+					<li class="px px-mid" title="1.21.120 · 859"></li>
+					<li class="px px-mid" title="1.21.124 · 860"></li>
+					<li class="px px-mid" title="1.21.130 · 898"></li>
+					<li class="px px-new" title="26.0 · 924"></li>
+					<li class="px px-new" title="26.10 · 944"></li>
+					<li class="px px-new" title="26.20 · 975"></li>
+					<li class="px px-new" title="26.30 · 1001"></li>
+					<li class="px px-latest" title="26.40 · 2168"></li>
+					<li class="px px-latest" title="26.44 · 2169"></li>
+					<!-- END GENERATED: strip -->
+				</ol>
+				<div class="strip-labels" aria-hidden="true"><span><!--v:oldest-->1.20.0<!--/v--></span><span><!--v:latest-->26.44<!--/v--></span></div>
+				<p class="strip-caption">Cada cuadro es una versión del juego que este servidor habla.</p>
+			</div>
+		</div>
+		<div class="hero-art">
+			<img class="bird pixel" src="../assets/mark.svg" alt="" width="360" height="360">
+			<div class="embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+		</div>
+	</div>
+</section>
+
+<section class="alt" aria-labelledby="story-title">
+	<div class="wrap">
+		<div class="story">
+			<img class="pixel" src="../assets/mark.svg" alt="" width="72" height="72">
+			<div>
+				<span class="kicker" id="story-title">Por qué Fenix</span>
+				<p>Fenix nació del sueño de un niño que quería tener su propio servidor de Minecraft, cuando las opciones eran PocketMine (muy estable, pero solo para la versión más nueva del juego) o Steadfast2 de Lifeboat (multiversión, pero limitado).
+					Cuando PocketMine-MP se archivó en julio de 2026, Fenix lo retomó para ser las dos cosas a la vez: un fénix que renace de las cenizas de PocketMine, donde caben clientes viejos y nuevos.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section id="funciones" aria-labelledby="features-title">
+	<div class="wrap">
+		<div class="section-head">
+			<span class="kicker">Funciones</span>
+			<h2 id="features-title">Todo lo que hacía PocketMine-MP, para todos los clientes</h2>
+			<p>Fenix conserva el motor y la API de plugins que los dueños de servidores ya conocen, y agrega lo que más pedían.</p>
+		</div>
+		<div class="grid">
+			<article class="card">
+				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="0" y="0" width="6" height="2" fill="#FFB627"/><rect x="2" y="3" width="6" height="2" fill="#FF6B1A"/><rect x="0" y="6" width="5" height="2" fill="#D62E1F"/></svg>Multiversión nativa</h3>
+				<p><!--v:count-->30<!--/v--> protocolos de cliente en un mismo servidor. Paquetes, paletas de bloques y tablas de ítems se traducen por jugador, automáticamente. Sin proxy delante.</p>
+			</article>
+			<article class="card">
+				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="2" fill="#8C7B72"/><rect x="5" y="0" width="1" height="2" fill="#8C7B72"/><rect x="1" y="2" width="6" height="3" fill="#FF6B1A"/><rect x="3" y="5" width="2" height="3" fill="#D62E1F"/></svg>Plugins de PocketMine-MP 5.x</h3>
+				<p>La misma API de plugins. Copia plugins de <a href="https://poggit.pmmp.io/plugins">Poggit</a> en <code>plugins/</code> y funcionan tal cual.</p>
+			</article>
+			<article class="card">
+				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="0" width="2" height="1" fill="#FFE7A3"/><rect x="2" y="1" width="4" height="1" fill="#FFB627"/><rect x="1" y="2" width="6" height="1" fill="#FF6B1A"/><rect x="3" y="3" width="2" height="5" fill="#D62E1F"/></svg>Se actualiza solo</h3>
+				<p><code>updatepm</code> descarga la versión más reciente y la instala; reinicias y listo. Los OP reciben un aviso al entrar cuando hay una nueva.</p>
+			</article>
+			<article class="card">
+				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="0" y="0" width="8" height="2" fill="#FFB627"/><rect x="1" y="2" width="6" height="1" fill="#FF6B1A"/><rect x="2" y="3" width="4" height="1" fill="#FF6B1A"/><rect x="3" y="4" width="2" height="4" fill="#D62E1F"/></svg>Tú decides quién entra</h3>
+				<p>Limita las versiones con <code>network.accepted-protocols</code>. Una etiqueta opcional <code>[MV]</code> en la lista de servidores avisa que la multiversión está activa.</p>
+			</article>
+			<article class="card">
+				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="0" y="0" width="3" height="3" fill="#FF6B1A"/><rect x="5" y="0" width="3" height="3" fill="#8C7B72"/><rect x="0" y="5" width="3" height="3" fill="#D62E1F"/><rect x="5" y="5" width="3" height="3" fill="#FFB627"/><rect x="3" y="3" width="2" height="2" fill="#8E1B1B"/></svg>Tus mundos</h3>
+				<p>Varios mundos por servidor en formato LevelDB o Anvil, y los mundos de Java Edition se pueden importar y convertir.</p>
+			</article>
+			<article class="card">
+				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="4" y="0" width="3" height="1" fill="#FFE7A3"/><rect x="3" y="1" width="3" height="1" fill="#FFB627"/><rect x="2" y="2" width="3" height="1" fill="#FFB627"/><rect x="1" y="3" width="6" height="1" fill="#FF6B1A"/><rect x="3" y="4" width="3" height="1" fill="#FF6B1A"/><rect x="2" y="5" width="3" height="1" fill="#D62E1F"/><rect x="1" y="6" width="2" height="1" fill="#D62E1F"/><rect x="1" y="7" width="1" height="1" fill="#8E1B1B"/></svg>PHP moderno</h3>
+				<p>Probado en PHP 8.1 a 8.5, con compresión asíncrona y generación de mundos en varios hilos.</p>
+			</article>
+		</div>
+	</div>
+</section>
+
+<section id="descargar" class="alt" aria-labelledby="download-title">
+	<div class="wrap">
+		<div class="section-head">
+			<span class="kicker">Descargar</span>
+			<h2 id="download-title">Pon un servidor en marcha</h2>
+			<p>Un archivo, un script de inicio y PHP. Tus jugadores se conectan por el puerto 19132 como en cualquier servidor de Bedrock.</p>
+		</div>
+		<div class="download">
+			<div class="card release-card">
+				<span class="kicker">Última versión</span>
+				<div class="release-head">
+					<span class="release-version" data-release-version>La más reciente</span>
+					<time class="release-date" data-release-date></time>
+				</div>
+				<a class="btn btn-primary" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest/download/PocketMine-Fenix.phar" data-release-download>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg>
+					PocketMine-Fenix.phar <small data-release-size></small>
+				</a>
+				<div class="release-links">
+					<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest" data-release-link>Notas de la versión y scripts de inicio</a>
+					<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases">Todas las versiones</a>
+				</div>
+				<hr style="border:0;border-top:1px solid var(--border);margin:20px 0 16px">
+				<h3>¿Ya usas Fenix?</h3>
+				<p class="muted">Actualiza desde la consola o como OP en el juego, y luego reinicia:</p>
+				<pre class="cmd"><code>updatepm</code></pre>
+			</div>
+			<div>
+				<!--
+					ESPACIO DE INICIO RÁPIDO: el instalador de un solo comando está en INSTALL.md (se mantiene aparte).
+					Mantén este aviso y los pasos manuales sincronizados con index.html y con ambos README.
+				-->
+				<div class="callout">
+					<svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="0" y="1" width="8" height="6" fill="#15100D"/><rect x="1" y="3" width="1" height="1" fill="#FFB627"/><rect x="2" y="4" width="1" height="1" fill="#FFB627"/><rect x="1" y="5" width="1" height="1" fill="#FFB627"/><rect x="3" y="5" width="3" height="1" fill="#FF6B1A"/></svg>
+					<p><strong>La forma más fácil:</strong> el instalador de un solo comando prepara una carpeta de servidor lista para usar.
+						Sigue <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/INSTALL.md">INSTALL.md</a>.</p>
+				</div>
+				<div class="card">
+					<h3>Instalación manual</h3>
+					<ol class="steps">
+						<li>Crea una carpeta vacía para tu servidor.</li>
+						<li>Desde la <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest">última versión</a>, descarga <strong>PocketMine-Fenix.phar</strong> y el script de inicio de tu sistema: <code>start.cmd</code> (Windows) o <code>start.sh</code> (Linux/macOS).</li>
+						<li>Consigue un PHP 8 con las extensiones de PocketMine, por ejemplo las compilaciones <code>pm5</code> de <a href="https://github.com/pmmp/PHP-Binaries/releases">PHP-Binaries</a>. Extráelo en la misma carpeta para que quede <code>bin/php/php.exe</code> (Windows) o <code>bin/php7/bin/php</code> (Linux/macOS).</li>
+						<li>Inícialo: haz doble clic en <code>start.cmd</code> o ejecuta <code>./start.sh</code>. La primera vez te hará unas preguntas de configuración.</li>
+						<li>En Minecraft, agrega un servidor con la dirección IP de tu computadora y el puerto <strong>19132</strong>.</li>
+					</ol>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section id="versiones" aria-labelledby="versions-title">
+	<div class="wrap">
+		<div class="section-head">
+			<span class="kicker">Versiones soportadas</span>
+			<h2 id="versions-title">De la <!--v:oldest-->1.20.0<!--/v--> a la <!--v:latest-->26.44<!--/v-->, al mismo tiempo</h2>
+			<p>Los jugadores con cualquiera de estas versiones pueden entrar. Los clientes más antiguos reciben un mensaje claro de "cliente desactualizado" en lugar de una sesión rota.</p>
+		</div>
+		<div class="table-wrap">
+			<!-- BEGIN GENERATED: versions -->
+			<!-- Generado desde ProtocolInfo.php con website/sync-versions.php. No editar a mano. -->
+			<table class="versions">
+				<thead><tr><th scope="col">Versión del juego</th><th scope="col">Protocolo</th><th scope="col">Estado</th></tr></thead>
+				<tbody>
+					<tr class="is-latest"><th scope="row">26.40 – 26.44</th><td>2168 – 2169</td><td><span class="pill pill-latest">Más reciente</span></td></tr>
+					<tr class="is-supported"><th scope="row">26.30</th><td>1001</td><td><span class="pill pill-supported">Compatible</span></td></tr>
+					<tr class="is-supported"><th scope="row">26.20</th><td>975</td><td><span class="pill pill-supported">Compatible</span></td></tr>
+					<tr class="is-supported"><th scope="row">26.10</th><td>944</td><td><span class="pill pill-supported">Compatible</span></td></tr>
+					<tr class="is-supported"><th scope="row">26.0</th><td>924</td><td><span class="pill pill-supported">Compatible</span></td></tr>
+					<tr class="is-supported"><th scope="row">1.21.0 – 1.21.130 <span class="muted">(16 versiones)</span></th><td>685 – 898</td><td><span class="pill pill-supported">Compatible</span></td></tr>
+					<tr class="is-oldest"><th scope="row">1.20.0 – 1.20.80 <span class="muted">(8 versiones)</span></th><td>589 – 671</td><td><span class="pill pill-oldest">Compatible (la más antigua)</span></td></tr>
+				</tbody>
+			</table>
+			<details class="all-versions">
+				<summary>Las 30 versiones y sus números de protocolo</summary>
+				<ul>
+					<li><span>26.44</span> <code>2169</code></li>
+					<li><span>26.40</span> <code>2168</code></li>
+					<li><span>26.30</span> <code>1001</code></li>
+					<li><span>26.20</span> <code>975</code></li>
+					<li><span>26.10</span> <code>944</code></li>
+					<li><span>26.0</span> <code>924</code></li>
+					<li><span>1.21.130</span> <code>898</code></li>
+					<li><span>1.21.124</span> <code>860</code></li>
+					<li><span>1.21.120</span> <code>859</code></li>
+					<li><span>1.21.111</span> <code>844</code></li>
+					<li><span>1.21.100</span> <code>827</code></li>
+					<li><span>1.21.93</span> <code>819</code></li>
+					<li><span>1.21.90</span> <code>818</code></li>
+					<li><span>1.21.80</span> <code>800</code></li>
+					<li><span>1.21.70</span> <code>786</code></li>
+					<li><span>1.21.60</span> <code>776</code></li>
+					<li><span>1.21.50</span> <code>766</code></li>
+					<li><span>1.21.40</span> <code>748</code></li>
+					<li><span>1.21.30</span> <code>729</code></li>
+					<li><span>1.21.20</span> <code>712</code></li>
+					<li><span>1.21.2</span> <code>686</code></li>
+					<li><span>1.21.0</span> <code>685</code></li>
+					<li><span>1.20.80</span> <code>671</code></li>
+					<li><span>1.20.70</span> <code>662</code></li>
+					<li><span>1.20.60</span> <code>649</code></li>
+					<li><span>1.20.50</span> <code>630</code></li>
+					<li><span>1.20.40</span> <code>622</code></li>
+					<li><span>1.20.30</span> <code>618</code></li>
+					<li><span>1.20.10</span> <code>594</code></li>
+					<li><span>1.20.0</span> <code>589</code></li>
+				</ul>
+			</details>
+			<!-- END GENERATED: versions -->
+		</div>
+		<div class="notes">
+			<p>Desde la 26.0, el juego muestra números de versión basados en el año; en la red se reportan como 1.26.x.</p>
+			<p>Para permitir solo algunas versiones, pon sus números de protocolo en <code>network.accepted-protocols</code> dentro de <code>pocketmine.yml</code>.
+				Los jugadores en versiones anteriores pueden ver algunos bloques o ítems nuevos como sustitutos, porque su juego todavía no los conoce.</p>
+		</div>
+	</div>
+</section>
+
+<section id="preguntas" class="alt" aria-labelledby="faq-title">
+	<div class="wrap">
+		<div class="section-head">
+			<span class="kicker">Preguntas frecuentes</span>
+			<h2 id="faq-title">Lo que preguntan los dueños de servidores</h2>
+		</div>
+		<div class="faq">
+			<details>
+				<summary>¿Funcionan mis plugins de PocketMine-MP?</summary>
+				<div><p>Sí. PocketMine-Fenix mantiene la API de plugins de PocketMine-MP 5.x. Los plugins hechos para PocketMine-MP 5 funcionan tal cual: ponlos en <code>plugins/</code> o descárgalos de <a href="https://poggit.pmmp.io/plugins">Poggit</a>.</p></div>
+			</details>
+			<details>
+				<summary>¿Pueden entrar jugadores con versiones antiguas de Minecraft?</summary>
+				<div><p>Sí, es la función principal. Clientes desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.44<!--/v--> juegan en el mismo mundo al mismo tiempo. Paquetes, paletas de bloques y tablas de ítems se traducen por jugador, automáticamente.</p></div>
+			</details>
+			<details>
+				<summary>Salió una versión nueva de Minecraft. ¿Qué hago?</summary>
+				<div><p>Escribe <code>updatepm</code> en la consola (o en el juego como OP) y reinicia cuando salga una versión de Fenix que la soporte. Mientras tanto, los jugadores con la versión recién salida verán "servidor desactualizado" y todos los demás seguirán jugando. Más en <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/UPDATING.md">UPDATING.md</a>.</p></div>
+			</details>
+			<details>
+				<summary>¿Es un servidor vanilla?</summary>
+				<div><p>No. Igual que PocketMine-MP, le falta buena parte de lo vanilla: la generación de mundos, la redstone y la IA de los mobs faltan en gran medida, y los plugins cubren esos huecos. Para supervivencia vanilla pura, usa el <a href="https://www.minecraft.net/download/server/bedrock">Bedrock Dedicated Server oficial</a>.</p></div>
+			</details>
+			<details>
+				<summary>¿Puedo importar mundos de Java Edition?</summary>
+				<div><p>En parte. Los mundos de Java 1.12.2 o anteriores se convierten al formato Bedrock la primera vez que se cargan (se guarda una copia de los originales). Los mundos modernos de Java (1.18+) se leen con un lector nativo de chunks con paleta: los bloques vanilla estándar se convierten bien; los que el servidor aún no implementa aparecen como aire. El servidor nunca se cae por ellos.</p></div>
+			</details>
+			<details>
+				<summary>¿Qué sistemas operativos funcionan?</summary>
+				<div><p>Windows, Linux y macOS. Usa <code>start.cmd</code> o <code>start.ps1</code> en Windows y <code>start.sh</code> en Linux y macOS.</p></div>
+			</details>
+			<details>
+				<summary>¿Es gratis? ¿Quién lo hace?</summary>
+				<div><p>Sí, es software libre bajo la LGPL-3.0, sin anuncios ni planes de pago. Es un proyecto comunitario construido sobre el trabajo del equipo de PocketMine-MP y sus colaboradores, y no es un proyecto oficial de PocketMine-MP.</p></div>
+			</details>
+		</div>
+	</div>
+</section>
+
+<section id="documentacion" aria-labelledby="docs-title">
+	<div class="wrap">
+		<div class="section-head">
+			<span class="kicker">Documentación</span>
+			<h2 id="docs-title">Lee las guías</h2>
+			<p>La documentación vive en el repositorio, junto al código que describe. Algunas guías están en inglés.</p>
+		</div>
+		<div class="grid docs">
+			<a class="card" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/INSTALL.md"><span class="tag">Dueños</span><h3>Instalación</h3><p>Preparar un servidor nuevo con un solo comando.</p></a>
+			<a class="card" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/UPDATING.md"><span class="tag">Dueños · desarrolladores</span><h3>Actualizar</h3><p>Mantén tu servidor al día y aprende cómo se agregan nuevas versiones (con resumen en español).</p></a>
+			<a class="card" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/TESTING.md"><span class="tag">Testers</span><h3>Pruebas</h3><p>Lista de pruebas manuales después de una actualización.</p></a>
+			<a class="card" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/BUILDING.md"><span class="tag">Desarrolladores</span><h3>Compilar</h3><p>Genera el <code>.phar</code> o ejecútalo desde el código fuente (en inglés).</p></a>
+			<a class="card" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/CONTRIBUTING.md"><span class="tag">Colaboradores</span><h3>Contribuir</h3><p>Estructura, ramas, estilo de código y pull requests (en inglés).</p></a>
+			<a class="card" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/SECURITY.md"><span class="tag">Todos</span><h3>Seguridad</h3><p>Reporta una vulnerabilidad en privado (en inglés).</p></a>
+		</div>
+	</div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+	<div class="wrap">
+		<div class="cols">
+			<div>
+				<span class="on-light"><img src="../assets/lockup-light.svg" alt="PocketMine-Fenix" width="448" height="108"></span>
+				<span class="on-dark"><img src="../assets/lockup-dark.svg" alt="PocketMine-Fenix" width="448" height="108"></span>
+				<p>Construido sobre más de una década de trabajo del equipo de <a href="https://github.com/pmmp/PocketMine-MP">PocketMine-MP</a> y sus colaboradores. Gracias.</p>
+			</div>
+			<div>
+				<h2>Proyecto</h2>
+				<ul>
+					<li><a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix">Código fuente</a></li>
+					<li><a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases">Versiones</a></li>
+					<li><a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues">Reportar un error</a></li>
+					<li><a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/discussions">Discussions</a></li>
+				</ul>
+			</div>
+			<div>
+				<h2>Más</h2>
+				<ul>
+					<li><a href="../" hreflang="en" lang="en">English</a></li>
+					<li><a href="https://poggit.pmmp.io/plugins">Plugins en Poggit</a></li>
+					<li><a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/tree/stable/branding">Kit de marca</a></li>
+					<li><a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/LICENSE">Licencia (LGPL-3.0)</a></li>
+				</ul>
+			</div>
+		</div>
+		<p class="legal">PocketMine-Fenix es software libre bajo la LGPL-3.0. No está afiliado a Mojang ni a Microsoft. "Minecraft" es una marca registrada de Mojang Synergies AB. Este software no está aprobado por Mojang ni asociado con ella.</p>
+	</div>
+</footer>
+</body>
+</html>
