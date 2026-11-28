@@ -197,6 +197,10 @@ level-settings:
   #The minimum Y level an entity can go before taking damage from the void
   #Default PM sets this as -80 but NetherGames makes this configurable and the default is 0
   min-y: 0
+  #PocketMine-Fenix: EXPERIMENTAL import of Java Edition 1.18+ worlds (converted to the default format on load).
+  #Blocks are matched by name only (anything else becomes air); entities and block entities are not imported.
+  #Java worlds older than 1.13 are always imported; 1.13-1.17 worlds are not supported.
+  experimental-java-import: false
 
 chunk-sending:
   #To change server normal render distance, change view-distance in server.properties.

@@ -50,6 +50,7 @@ use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\fenix\network\NetherNetCheck;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
+use pocketmine\fenix\world\JavaWorldFormats;
 use pocketmine\lang\KnownTranslationFactory;
 use pocketmine\lang\Language;
 use pocketmine\lang\LanguageNotFoundException;
@@ -1111,6 +1112,7 @@ class Server{
 			$this->pluginManager->registerInterface(new ScriptPluginLoader());
 
 			$providerManager = new WorldProviderManager();
+			JavaWorldFormats::register($providerManager, $this->configGroup->getPropertyBool(JavaWorldFormats::CONFIG_EXPERIMENTAL_IMPORT, false)); //PocketMine-Fenix
 			if(
 				($format = $providerManager->getProviderByName($formatName = $this->configGroup->getPropertyString(Yml::LEVEL_SETTINGS_DEFAULT_FORMAT, ""))) !== null &&
 				$format instanceof WritableWorldProviderManagerEntry

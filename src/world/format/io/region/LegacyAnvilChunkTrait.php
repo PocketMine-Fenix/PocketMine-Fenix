@@ -25,7 +25,7 @@ namespace pocketmine\world\format\io\region;
 
 use pocketmine\block\Block;
 use pocketmine\data\bedrock\BiomeIds;
-use pocketmine\fenix\world\JavaNbtReader;
+use pocketmine\nbt\BigEndianNbtSerializer;
 use pocketmine\nbt\NbtDataException;
 use pocketmine\nbt\tag\ByteArrayTag;
 use pocketmine\nbt\tag\CompoundTag;
@@ -44,8 +44,11 @@ use function zlib_decode;
 /**
  * Trait containing I/O methods for handling legacy Anvil-style chunks.
  *
- * Modern (Minecraft 1.18+) chunks are detected and routed to
- * deserializeModernJavaChunk(), which providers that support them implement.
+ * Motivation: In the future PMAnvil will become a legacy read-only format, but Anvil will continue to exist for the sake
+ * of handling worlds in the PC 1.13 format. Thus, we don't want PMAnvil getting accidentally influenced by changes
+ * happening to the underlying Anvil, because it only uses the legacy part.
+ *
+ * @internal
  */
 trait LegacyAnvilChunkTrait{
 	/**
@@ -56,23 +59,16 @@ trait LegacyAnvilChunkTrait{
 		if($decompressed === false){
 			throw new CorruptedChunkException("Failed to decompress chunk NBT");
 		}
+		$nbt = new BigEndianNbtSerializer();
 		try{
-			$root = JavaNbtReader::read($decompressed)->mustGetCompoundTag(); //PocketMine-Fenix: Java 1.18+ chunks use TAG_Long_Array
+			$chunk = $nbt->read($decompressed)->mustGetCompoundTag();
 		}catch(NbtDataException $e){
 			throw new CorruptedChunkException($e->getMessage(), 0, $e);
 		}
-
-		//1.18+ keeps fields at root level with a "sections" list; older versions wrap them in "Level"
-		if($root->getListTag("sections", CompoundTag::class) !== null){
-			//modern post-flattening chunk (Minecraft 1.18+) - delegate to the modern reader
-			return $this->deserializeModernJavaChunk($data, $logger);
-		}
-
-		$levelTag = $root->getTag("Level");
-		if(!$levelTag instanceof CompoundTag){
+		$chunk = $chunk->getTag("Level");
+		if(!($chunk instanceof CompoundTag)){
 			throw new CorruptedChunkException("'Level' key is missing from chunk NBT");
 		}
-		$chunk = $levelTag;
 
 		$makeBiomeArray = function(string $biomeIds) : PalettedBlockArray{
 			if(strlen($biomeIds) !== 256){
@@ -115,11 +111,5 @@ trait LegacyAnvilChunkTrait{
 	}
 
 	abstract protected function deserializeSubChunk(CompoundTag $subChunk, PalettedBlockArray $biomes3d, \Logger $logger) : SubChunk;
-
-	/**
-	 * Called when a modern (Minecraft 1.18+) chunk is detected. Providers that
-	 * do not implement modern reading should throw CorruptedChunkException.
-	 */
-	abstract protected function deserializeModernJavaChunk(string $data, \Logger $logger) : ?LoadedChunkData;
 
 }

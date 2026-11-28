@@ -57,9 +57,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixCommands.php` | registers the Fenix permissions and commands |
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
-| `src/fenix/world/JavaNbtReader.php` | reads `TAG_Long_Array` in Java Edition chunks |
-| `src/world/format/io/region/JavaBlockStateTranslator.php`, `ModernJavaAnvilDeserializer.php` | Java Edition 1.18+ world import |
-| `resources/java-mappings/*`, `tools/generate-java-block-mappings.php` | Java → Bedrock block mappings |
+| `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds |
 | `resources/php-recommended.ini` | recommended PHP settings |
 | `tests/phpunit/fenix/**` | tests of Fenix code |
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
@@ -81,7 +79,6 @@ wherever possible, so upstream files only need one-line hooks.
 | `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
 | `src/GarbageCollectorManager.php` | only slow GC runs are logged |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
-| `src/world/WorldManager.php`, `src/world/format/io/{FormatConverter,data/JavaWorldData,region/Anvil,region/LegacyAnvilChunkTrait,region/PMAnvil}.php` | Java world import |
 | `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:` in comments) |
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
 | `build/server-phar*.php`, `build/generate-build-info-json.php`, `start.*`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
