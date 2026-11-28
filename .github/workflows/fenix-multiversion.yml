@@ -1,0 +1,76 @@
+name: Fenix multiversion checks
+
+#Fenix-owned. The multiversion PHPUnit suite (tests/phpunit/fenix/multiversion) already runs in the upstream
+#"PHPUnit tests" job, because that job runs all of tests/phpunit. This workflow adds what that job does not do:
+#a coverage summary and a boot smoke test of the real server with its default transports (NetherNet + RakNet).
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  boot-smoke:
+    name: Boot smoke test (PHP ${{ matrix.php }})
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.1", "8.2", "8.3", "8.4", "8.5"]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: axolotl-pm/setup-php-action@1.0.0
+        with:
+          php-version: ${{ matrix.php }}
+          install-path: "./bin"
+          pm-version-major: 5
+
+      - name: Restore Composer package cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/composer/files
+            ~/.cache/composer/vcs
+          key: "composer-v2-cache-${{ matrix.php }}-${{ hashFiles('./composer.lock') }}"
+          restore-keys: |
+            composer-v2-cache-
+
+      - name: Install Composer dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction
+
+      #composer install above already requires ext-webrtc, so NetherNet must be testable here
+      - name: Boot server from source, probe NetherNet signaling and RakNet, stop it
+        run: php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php --timeout=240 --require-nethernet
+
+  coverage-summary:
+    name: Multiversion coverage summary
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: axolotl-pm/setup-php-action@1.0.0
+        with:
+          php-version: "8.4"
+          install-path: "./bin"
+          pm-version-major: 5
+
+      - name: Restore Composer package cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/composer/files
+            ~/.cache/composer/vcs
+          key: "composer-v2-cache-8.4-${{ hashFiles('./composer.lock') }}"
+          restore-keys: |
+            composer-v2-cache-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction
+
+      - name: Packet x protocol coverage table
+        run: php tests/phpunit/fenix/multiversion/coverage-report.php >> "$GITHUB_STEP_SUMMARY"

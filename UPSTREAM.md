@@ -64,6 +64,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `tests/phpunit/fenix/**` | tests of Fenix code |
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
 | `.github/workflows/upstream-sync.yml` | automated upstream sync pull requests |
+| `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet) and multiversion coverage summary; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
 
 ### Upstream files Fenix modifies
 
@@ -126,6 +127,7 @@ composer install                      # installs the protocol/data commits upstr
 composer update-codegen               # must leave no diff
 vendor/bin/phpstan analyze --no-progress --memory-limit=2G
 vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit
+MULTIVERSION_STRICT_KNOWN_BUGS=1 vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit/fenix/multiversion   # lists known upstream bugs that the sync fixed
 php-cs-fixer fix --dry-run --diff     # version from .github/workflows/main.yml
 php src/PocketMine.php --version      # shows the accepted protocol range
 ```

@@ -1,3 +1,80 @@
+# Testing PocketMine-Fenix
+
+Two kinds of tests live in this repository:
+
+1. **Automated tests** (this section, English) — run on every push and pull request in CI.
+2. **Manual test checklist** ([below](#-guía-de-pruebas-manuales--pocketmine-fenix), Spanish) — things only a real game client can verify.
+
+## Automated tests
+
+Requirements: PHP 8.1+ with the PocketMine extensions (the [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases)
+builds; they include `ext-webrtc`, which NetherNet needs) and `composer install` (with dev dependencies). Without
+`ext-webrtc`, add `--ignore-platform-req=ext-webrtc` to `composer install`; everything below still runs except the
+NetherNet part of the boot smoke test. All commands run from the repository root.
+
+| What | Command | Time* |
+|------|---------|-------|
+| Whole unit suite (upstream + Fenix tests) | `vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit` | ~25 s |
+| Multiversion suite only | `vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit/fenix/multiversion` | ~20 s |
+| Show the reason of every known bug | add `--display-incomplete` to either command above | |
+| Fail when a known-bug entry no longer reproduces | prefix with `MULTIVERSION_STRICT_KNOWN_BUGS=1` (do this after every upstream sync) | |
+| Packet × protocol coverage table (Markdown) | `php tests/phpunit/fenix/multiversion/coverage-report.php` | ~1 s |
+| Boot smoke test | `php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php [--port=N] [--timeout=S] [--keep-data] [--require-nethernet]` | ~5 s |
+| Static analysis | `vendor/bin/phpstan analyze --no-progress --memory-limit=2G` | minutes |
+| Integration (TesterPlugin on a built phar) | `bash tests/travis.sh -t4` | minutes |
+
+\* on a typical developer machine.
+
+CI: the upstream `CI` workflow runs all of `tests/phpunit` (so the multiversion suite too) on PHP 8.1–8.5. The
+Fenix-owned `.github/workflows/fenix-multiversion.yml` adds the boot smoke test on every PHP version (with
+`--require-nethernet`) and publishes the coverage table in the job summary.
+
+### The multiversion regression suite (`tests/phpunit/fenix/multiversion/`)
+
+Its purpose: **a new Bedrock version (or an upstream sync) must never silently break an older one.** Everything is
+data-driven over `ProtocolInfo`: every protocol in `ACCEPTED_PROTOCOL` plus every *internal* protocol (a
+`PROTOCOL_*` constant that is not accepted on the wire but that sessions are switched to after login, such as
+upstream's 2167 for 26.40–26.43 clients). New protocols are covered without test edits.
+
+| Test | What it guarantees |
+|------|--------------------|
+| `PacketRoundTripTest` | For every packet in `PacketPool` and every protocol: build instances, encode, decode with the same protocol, re-encode; the bytes must be identical and the buffer fully consumed. One PHPUnit test per packet × protocol. Variants the encoder explicitly refuses for a protocol ("… is not supported by protocol N") count as *not applicable*. |
+| `ProtocolTableCompletenessTest` | Every protocol has an entry in each per-protocol table (`BlockTranslator`, `ItemTypeDictionaryFromDataHelper`, `ItemTagToIdMap` `PATHS`, `ItemTranslator::getItemSchemaId()`), the referenced data files exist and parse, suffixes never go back in time, `WorldDataVersions` is a known protocol not newer than the newest, and no version-suffixed data file is orphaned. |
+| `TranslationSanityTest` | Per protocol: every registered block state translates to a palette entry (or the documented `info_update` fallback) without throwing; the newest protocol has no fallbacks; a block supported by one protocol stays supported by all newer ones; every registered item survives core → network → core (or becomes the fallback item). |
+| `VersionNegotiationTest` | `RequestNetworkSettings` accepts exactly the accepted protocols (and the configured `network.accepted-protocols` subset) and rejects everything else, including gaps and internal protocols; config parsing; the 26.40 / 26.44 login sniffing in `LoginPacketHandler`. |
+| `smoke/boot-smoke-test.php` | Starts the server from source with a clean data dir and the default transports. **RakNet**: pings it with `tools/ping-server.php` and checks the advertised protocol / version. **NetherNet** (only with `ext-webrtc`): checks `Started HTTP signaling on …` and that `GET /v1/join` is answered with 2xx; the WebRTC data channel itself needs a real client. Stops the server and fails on any ERROR/CRITICAL/EMERGENCY/ALERT line or non-zero exit (without `ext-webrtc`, only the three documented `NetherNetCheck` lines are tolerated). The last line states which transports were exercised. |
+
+#### How packet instances are produced
+
+`fixture/ValueFactory` fills every typed property by reflection in three modes — **zero** (0, "", false, null, []),
+**sample** (non-default scalars, non-null optionals) and **rich** (one-element lists, element types read from PHPDoc).
+Abstract payload types (transaction data, pack settings, shapes, stack request actions, …) are discovered
+automatically, in a platform-independent order, and every implementation is tried in turn. `fixture/PacketFixtures`
+only holds what reflection cannot know: value types with invariants, enum-like strings, and cross-field rules.
+
+When a packet does not round-trip:
+
+1. If the fixture is wrong (invalid value for a validated field), add an override or a tweak in `PacketFixtures`.
+2. If it cannot be built at all yet, add it to `PacketRoundTripTest::skippedPackets()` with a reason. The skip list is
+   printed as skipped tests and in the coverage report — never ignore a packet silently.
+3. If the encoder and decoder really disagree, it is a bug. The protocol library is upstream's
+   (`nethergamesmc/bedrock-protocol`): report it there (see `KnownPacketBugs` for the format), and add an entry to
+   `KnownPacketBugs` with the protocol range and a precise reason. Known bugs show up as *incomplete* tests, keep CI
+   green, and still catch any *new* failure. Item translation bugs are tracked the same way in `KnownTranslationBugs`.
+
+### After an upstream sync
+
+Run the multiversion suite with `MULTIVERSION_STRICT_KNOWN_BUGS=1`: entries for bugs upstream has fixed are reported
+and can be deleted. Typical failures and their meaning:
+
+- `PATHS has no entry for protocol(s) …` — a per-protocol table lacks the new (or internal) protocol.
+- `getItemSchemaId() has no match arm …` — `ItemTranslator::getItemSchemaId()` was not extended.
+- `Version-suffixed data files that no per-protocol table references` — dead data, or a missing table entry.
+- `PacketRoundTripTest` failures on **old** protocols — a packet change for the new version leaked into older ones.
+- `protocol X shows the fallback block for states that protocol Y supports` — the new palette lost blocks.
+
+---
+
 # 🧪 Guía de pruebas manuales — PocketMine-Fenix
 
 Lista de verificación para probar a mano las funciones nuevas y existentes.
