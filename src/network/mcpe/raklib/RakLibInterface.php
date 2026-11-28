@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\network\mcpe\raklib;
 
 use pmmp\thread\ThreadSafeArray;
+use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\lang\KnownTranslationFactory;
 use pocketmine\network\AdvancedNetworkInterface;
 use pocketmine\network\mcpe\compression\ZlibCompressor;
@@ -271,6 +272,7 @@ class RakLibInterface implements ServerEventListener, AdvancedNetworkInterface{
 	}
 
 	public function setName(string $name) : void{
+		$name = MultiversionInfo::applyServerListTag($this->server, $name);
 		$this->interface->setName(ServerPongData::build($this->server, $name, $this->rakServerId));
 	}
 

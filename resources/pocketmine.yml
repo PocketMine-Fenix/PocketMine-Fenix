@@ -78,6 +78,8 @@ network:
   #DEPRECATED: This only forwards the RakNet port and will be removed once RakNet support is removed.
   #NetherNet handles NAT traversal via STUN/TURN relays (transport.nethernet.ice-servers) and supports reverse proxies or tunnels for signaling.
   upnp-forwarding: false
+  #PocketMine-Fenix: show a [MV] tag in the server list entry when multi-version support is active
+  query-multiversion-tag: true
   #Maximum size in bytes of packets sent over the network (default 1492 bytes). Packets larger than this will be
   #fragmented or split into smaller parts. Clients can request MTU sizes up to but not more than this number.
   #DEPRECATED: Only applies to RakNet. See transport.nethernet.mtu for NetherNet.
@@ -86,6 +88,11 @@ network:
   #DO NOT DISABLE THIS unless you understand the risks involved.
   #DEPRECATED: This setting will be removed in a future version once the RakNet support is removed.
   enable-encryption: true
+  #PocketMine-Fenix: list of client protocol versions allowed to join the server (multi-version support).
+  #Leave this empty to accept every supported client version (recommended).
+  #Example (only allow 26.50 and 26.60 clients): [2193, 2225]
+  #The supported protocols are printed by --version and listed in ProtocolInfo::ACCEPTED_PROTOCOL.
+  accepted-protocols: []
 
 transport:
   #Network transport(s) used for player connections. Accepts a comma-separated list (e.g. raknet,nethernet), up to 8 entries.

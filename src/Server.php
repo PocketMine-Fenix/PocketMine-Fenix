@@ -45,6 +45,10 @@ use pocketmine\event\player\PlayerDataSaveEvent;
 use pocketmine\event\player\PlayerLoginEvent;
 use pocketmine\event\server\CommandEvent;
 use pocketmine\event\server\QueryRegenerateEvent;
+use pocketmine\fenix\FenixCommands;
+use pocketmine\fenix\network\AcceptedProtocols;
+use pocketmine\fenix\network\MultiversionInfo;
+use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\lang\KnownTranslationFactory;
 use pocketmine\lang\Language;
 use pocketmine\lang\LanguageNotFoundException;
@@ -453,6 +457,19 @@ class Server{
 
 	public function getUpdater() : UpdateChecker{
 		return $this->updater;
+	}
+
+	/** @phpstan-var list<int>|null */
+	private ?array $acceptedProtocols = null;
+
+	/**
+	 * PocketMine-Fenix: client protocols allowed to join (network.accepted-protocols in pocketmine.yml).
+	 *
+	 * @return int[]
+	 * @phpstan-return list<int>
+	 */
+	public function getAcceptedProtocols() : array{
+		return $this->acceptedProtocols ??= AcceptedProtocols::fromConfig($this->configGroup, $this->logger);
 	}
 
 	public function getPluginManager() : PluginManager{
@@ -941,6 +958,7 @@ class Server{
 			$this->memoryManager = new MemoryManager($this);
 
 			$this->logger->info($this->language->translate(KnownTranslationFactory::pocketmine_server_start(TextFormat::AQUA . $this->getVersion() . TextFormat::RESET)));
+			$this->logger->info(MultiversionInfo::describe());
 
 			if(($poolSize = $this->configGroup->getPropertyString(Yml::SETTINGS_ASYNC_WORKERS, "auto")) === "auto"){
 				$poolSize = 2;
@@ -1007,6 +1025,7 @@ class Server{
 			);
 
 			EncryptionContext::$ENABLED = $this->configGroup->getPropertyBool(Yml::NETWORK_ENABLE_ENCRYPTION, true);
+			$this->getAcceptedProtocols(); //PocketMine-Fenix: validate and log network.accepted-protocols early
 
 			$this->doTitleTick = $this->configGroup->getPropertyBool(Yml::CONSOLE_TITLE_TICK, true) && Terminal::hasFormattingCodes();
 

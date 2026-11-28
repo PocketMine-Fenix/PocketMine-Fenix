@@ -256,6 +256,10 @@ class NetworkSession{
 		return $this->logger;
 	}
 
+	public function getServer() : Server{
+		return $this->server;
+	}
+
 	private function onSessionStartSuccess() : void{
 		$this->logger->debug("Session start handshake completed, awaiting login packet");
 		$this->flushGamePacketQueue();

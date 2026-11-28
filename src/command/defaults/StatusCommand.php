@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\command\defaults;
 
 use pocketmine\command\CommandSender;
+use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\lang\KnownTranslationFactory as l10n;
 use pocketmine\lang\Translatable;
 use pocketmine\permission\DefaultPermissionNames;
@@ -128,6 +129,8 @@ class StatusCommand extends VanillaCommand{
 				l10n::pocketmine_command_status_world_timeStat(strval(round($world->getTickRateTime(), 2)))->prefix($timeColor)
 			));
 		}
+
+		MultiversionInfo::sendStatus($sender, $server);
 
 		return true;
 	}
