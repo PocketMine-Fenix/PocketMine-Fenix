@@ -21,7 +21,6 @@
 
 declare(strict_types=1);
 
-
 /**
  * Boot smoke test: start the server from source with a clean data directory and the default transports
  * (transport.name: nethernet,raknet), wait until it is ready, and then
