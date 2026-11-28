@@ -2,19 +2,15 @@
 
 /*
  *
- *  ____            _        _   __  __ _                  __  __ ____
- * |  _ \ ___   ___| | _____| |_|  \/  (_)_ __   ___      |  \/  |  _ \
- * | |_) / _ \ / __| |/ / _ \ __| |\/| | | '_ \ / _ \_____| |\/| | |_) |
- * |  __/ (_) | (__|   <  __/ |_| |  | | | | | |  __/_____| |  | |  __/
- * |_|   \___/ \___|_|\_\___|\__|_|  |_|_|_| |_|\___|     |_|  |_|_|
+ * This file is part of PocketMine-Fenix.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
- * @author PocketMine Team
- * @link http://www.pocketmine.net/
+ * @author PocketMine-Fenix contributors
+ * @link https://github.com/PocketMine-Fenix/PocketMine-Fenix
  *
  *
  */
@@ -25,6 +21,7 @@ namespace pocketmine\fenix\multiversion;
 
 use PHPUnit\Framework\TestCase;
 use pocketmine\fenix\multiversion\fixture\KnownProtocols;
+use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\network\mcpe\compression\Compressor;
 use pocketmine\network\mcpe\handler\LoginPacketHandler;
 use pocketmine\network\mcpe\handler\SessionStartPacketHandler;
@@ -139,14 +136,13 @@ final class VersionNegotiationTest extends TestCase{
 	 * @phpstan-param list<int> $acceptedByServer
 	 */
 	private function runRequestNetworkSettings(int $protocolId, array $acceptedByServer, bool $expectAccepted) : void{
-		$server = $this->createMock(Server::class);
-		$server->method("getAcceptedProtocols")->willReturn($acceptedByServer);
+		//network.accepted-protocols lives in AcceptedProtocols (configured from pocketmine.yml at startup)
+		self::setAcceptedProtocols($acceptedByServer);
 
 		$compressor = $this->createMock(Compressor::class);
 		$compressor->method("getNetworkType")->willReturn(CompressionAlgorithm::cases()[0]);
 
 		$session = $this->createMock(NetworkSession::class);
-		$session->method("getServer")->willReturn($server);
 		$session->method("getCompressor")->willReturn($compressor);
 		if($expectAccepted){
 			$session->expects(self::once())->method("setProtocolId")->with($protocolId);
@@ -188,16 +184,29 @@ final class VersionNegotiationTest extends TestCase{
 		$file = tempnam(sys_get_temp_dir(), "fenix-pm") . ".yml";
 		file_put_contents($file, yaml_emit(["network" => ["accepted-protocols" => $configured]]));
 		try{
-			$serverReflect = new \ReflectionClass(Server::class);
-			$server = $serverReflect->newInstanceWithoutConstructor();
-			$serverReflect->getProperty("configGroup")->setValue($server, new ServerConfigGroup(new Config($file, Config::YAML), new Config($file . ".properties", Config::PROPERTIES)));
-			$serverReflect->getProperty("logger")->setValue($server, self::nullLogger());
-
-			self::assertSame($expected, $server->getAcceptedProtocols());
+			AcceptedProtocols::configure(new ServerConfigGroup(new Config($file, Config::YAML), new Config($file . ".properties", Config::PROPERTIES)), self::nullLogger());
+			self::assertSame($expected, AcceptedProtocols::get());
 		}finally{
 			@unlink($file);
 			@unlink($file . ".properties");
 		}
+	}
+
+	public function testScalarAcceptedProtocolsFallsBackToAll() : void{
+		self::assertSame(ProtocolInfo::ACCEPTED_PROTOCOL, AcceptedProtocols::parse(ProtocolInfo::CURRENT_PROTOCOL, self::nullLogger()));
+		self::assertSame(ProtocolInfo::ACCEPTED_PROTOCOL, AcceptedProtocols::parse("2225", self::nullLogger()));
+	}
+
+	/**
+	 * @param int[]|null $protocols
+	 * @phpstan-param list<int>|null $protocols
+	 */
+	private static function setAcceptedProtocols(?array $protocols) : void{
+		(new \ReflectionProperty(AcceptedProtocols::class, "accepted"))->setValue(null, $protocols);
+	}
+
+	protected function tearDown() : void{
+		self::setAcceptedProtocols(null);
 	}
 
 	private static function nullLogger() : AttachableThreadSafeLogger{
