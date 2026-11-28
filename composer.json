@@ -1,8 +1,8 @@
 {
-   "name": "nethergamesmc/pocketmine-mp",
-   "description": "A server software for Minecraft: Bedrock Edition written in PHP",
+   "name": "pocketmine-fenix/pocketmine-fenix",
+   "description": "Community continuation of PocketMine-MP with multi-version support for Minecraft: Bedrock Edition",
    "type": "project",
-   "homepage": "https://pmmp.io",
+   "homepage": "https://github.com/PocketMine-Fenix",
    "license": "LGPL-3.0",
    "require": {
       "php": "^8.1",
@@ -106,11 +106,11 @@
    "repositories": [
       {
          "type": "vcs",
-         "url":  "git@github.com:NetherGamesMC/BedrockProtocol.git"
+         "url":  "https://github.com/NetherGamesMC/BedrockProtocol.git"
       },
       {
          "type": "vcs",
-         "url":  "git@github.com:NetherGamesMC/BedrockData.git"
+         "url":  "https://github.com/NetherGamesMC/BedrockData.git"
       }
    ]
 }

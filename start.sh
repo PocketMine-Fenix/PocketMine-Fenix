@@ -27,17 +27,17 @@ if [ "$PHP_BINARY" == "" ]; then
 		PHP_BINARY=$(type -p php)
 	else
 		echo "Couldn't find a PHP binary in system PATH or $PWD/bin/php7/bin"
-		echo "Please refer to the installation instructions at https://doc.pmmp.io/en/rtfd/installation.html"
+		echo "Please refer to the installation instructions at https://github.com/PocketMine-Fenix/PocketMine-Fenix#readme"
 		exit 1
 	fi
 fi
 
 if [ "$POCKETMINE_FILE" == "" ]; then
-	if [ -f ./PocketMine-MP.phar ]; then
-		POCKETMINE_FILE="./PocketMine-MP.phar"
+	if [ -f ./PocketMine-Fenix.phar ]; then
+		POCKETMINE_FILE="./PocketMine-Fenix.phar"
 	else
-		echo "PocketMine-MP.phar not found"
-		echo "Downloads can be found at https://github.com/pmmp/PocketMine-MP/releases"
+		echo "PocketMine-Fenix.phar not found"
+		echo "Downloads can be found at https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases"
 		exit 1
 	fi
 fi
