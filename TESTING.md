@@ -31,7 +31,7 @@ Arranca el servidor desde la carpeta `test-server` con `start.ps1`.
 |---|--------|--------------------|
 | 3.1 | Entrar con cliente **más reciente** | Entra sin problemas; consola registra su conexión |
 | 3.2 | Entrar con un cliente **antiguo** (ej. 1.21.x) | También entra y puede jugar junto al moderno |
-| 3.3 | Línea de consola al conectar cada jugador | `[Player: Nombre] Connected with Minecraft 1.26.65 (protocol 2225) on Windows (x86)` (versión/protocolo/plataforma reales del cliente) |
+| 3.3 | Línea de consola al conectar cada jugador | `[Player: Nombre] Connected with Minecraft 1.26.65 (protocol 2225) on Windows (desktop, Win32/GDK)` (versión/protocolo/plataforma reales del cliente) |
 | 3.4 | `status` con jugadores conectados | Nueva sección `Client versions:` agrupando por versión (ej. `1.26.65 x2, 1.21.90 x1`) + rango de protocolos soportados |
 | 3.5 | Ver el servidor en la lista de servidores del juego | El nombre termina en `[MV]` |
 

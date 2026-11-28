@@ -98,7 +98,7 @@ final class PlayerSessionTracker{
 			DeviceOS::GEAR_VR => "Gear VR",
 			DeviceOS::HOLOLENS => "HoloLens",
 			DeviceOS::WINDOWS_10 => "Windows (UWP)",
-			DeviceOS::WIN32 => "Windows (x86)",
+			DeviceOS::WIN32 => "Windows (desktop, Win32/GDK)",
 			DeviceOS::DEDICATED => "Dedicated server",
 			DeviceOS::TVOS => "tvOS",
 			DeviceOS::PLAYSTATION => "PlayStation",
