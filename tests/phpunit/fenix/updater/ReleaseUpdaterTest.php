@@ -318,6 +318,26 @@ final class ReleaseUpdaterTest extends TestCase{
 		self::assertFalse(GitHubUpdateChecker::isNewerThanRunning("not-a-version"));
 	}
 
+	public function testPrereleaseChannelsSeePrereleases() : void{
+		$draft = ["tag_name" => "9.9.9", "draft" => true, "prerelease" => false, "assets" => []];
+		$pre = ["tag_name" => "5.50.0", "draft" => false, "prerelease" => true, "assets" => []];
+		$stable = ["tag_name" => "5.49.0", "draft" => false, "prerelease" => false, "assets" => []];
+		$http = new FakeReleaseHttp([
+			"https://api.github.com/repos/PocketMine-Fenix/PocketMine-Fenix/releases?per_page=20" => json_encode([$draft, $pre, $stable], JSON_THROW_ON_ERROR),
+			self::API_URL => json_encode($stable, JSON_THROW_ON_ERROR),
+		]);
+		$repo = "https://github.com/PocketMine-Fenix/PocketMine-Fenix";
+
+		$latest = GitHubRelease::fetchLatest($http, $repo, "test");
+		self::assertSame("5.49.0", $latest->tag);
+		self::assertFalse($latest->prerelease);
+
+		$beta = GitHubRelease::fetchLatest($http, $repo, "test", includePrereleases: true);
+		self::assertSame("5.50.0", $beta->tag, "drafts are skipped, prereleases are offered on non-stable channels");
+		self::assertTrue($beta->prerelease);
+		self::assertSame("beta", $beta->toUpdateInfo()->channel);
+	}
+
 	public function testOnlyHttpsGitHubHostsAreAllowed() : void{
 		CurlReleaseHttp::checkUrl(self::API_URL);
 		CurlReleaseHttp::checkUrl(self::ASSET_URL);

@@ -55,7 +55,7 @@ class GitHubUpdateChecker extends UpdateChecker{
 
 	public function doCheck() : void{
 		$this->fenixLogger->debug("Checking for updates from GitHub Releases");
-		$this->server->getAsyncPool()->submitTask(new GitHubReleaseCheckTask($this));
+		$this->server->getAsyncPool()->submitTask(new GitHubReleaseCheckTask($this, $this->getChannel() !== "stable"));
 	}
 
 	/**

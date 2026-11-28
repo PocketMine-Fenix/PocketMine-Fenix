@@ -38,7 +38,8 @@ final class SelfUpdateTask extends AsyncTask{
 
 	public function __construct(
 		CommandSender $sender,
-		private string $installedPhar
+		private string $installedPhar,
+		private bool $includePrereleases = false
 	){
 		$this->storeLocal(self::TLS_KEY_SENDER, $sender);
 	}
@@ -46,7 +47,7 @@ final class SelfUpdateTask extends AsyncTask{
 	public function onRun() : void{
 		try{
 			$http = new CurlReleaseHttp(GitHubReleaseCheckTask::userAgent());
-			$release = GitHubRelease::fetchLatest($http, VersionInfo::GITHUB_URL, GitHubReleaseCheckTask::userAgent());
+			$release = GitHubRelease::fetchLatest($http, VersionInfo::GITHUB_URL, GitHubReleaseCheckTask::userAgent(), $this->includePrereleases);
 			if(!GitHubUpdateChecker::isNewerThanRunning($release->tag)){
 				$this->alreadyLatest = true;
 				return;

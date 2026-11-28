@@ -26,6 +26,8 @@ use pocketmine\utils\TextFormat;
 use pocketmine\VersionInfo;
 use function explode;
 use function preg_replace;
+use function spl_object_id;
+use function time;
 use function trim;
 
 /**
@@ -33,13 +35,18 @@ use function trim;
  */
 final class WhatsNewCommand extends VanillaCommand{
 	private const MAX_LINES = 25;
+	private const SENDER_COOLDOWN_SECONDS = 10;
+	private const CHECK_COOLDOWN_SECONDS = 60;
+
+	/** @var int[] spl_object_id(sender) => time of last use */
+	private static array $lastUse = [];
+	private static int $lastCheckRequest = 0;
 
 	public function __construct(){
 		parent::__construct(
 			"whatsnew",
 			"Shows the release notes of the latest PocketMine-Fenix release",
-			"/whatsnew",
-			["changelog"]
+			"/whatsnew"
 		);
 		$this->setPermission(GitHubUpdateChecker::PERMISSION_WHATSNEW);
 	}
@@ -53,10 +60,22 @@ final class WhatsNewCommand extends VanillaCommand{
 			$sender->sendMessage(TextFormat::RED . "Release notes are not available on this server.");
 			return true;
 		}
+		$now = time();
+		$senderId = spl_object_id($sender);
+		if(isset(self::$lastUse[$senderId]) && $now - self::$lastUse[$senderId] < self::SENDER_COOLDOWN_SECONDS){
+			$sender->sendMessage(TextFormat::YELLOW . "Please wait a few seconds before using /whatsnew again.");
+			return true;
+		}
+		self::$lastUse[$senderId] = $now;
+
 		$release = $updater->getLatestKnown();
 		if($release === null){
-			$updater->doCheck(); //kick off an async check for next time
-			$sender->sendMessage(TextFormat::YELLOW . "No release information available yet. Try again in a few seconds.");
+			//at most one extra GitHub API request per minute, however many players ask
+			if($now - self::$lastCheckRequest >= self::CHECK_COOLDOWN_SECONDS){
+				self::$lastCheckRequest = $now;
+				$updater->doCheck();
+			}
+			$sender->sendMessage(TextFormat::YELLOW . "No release information available yet. Try again in a minute.");
 			return true;
 		}
 		$sender->sendMessage(TextFormat::GOLD . "--- " . VersionInfo::NAME . " " . TextFormat::AQUA . $release->tag . TextFormat::GOLD . " ---");

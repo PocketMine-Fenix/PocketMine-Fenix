@@ -58,16 +58,35 @@ final class GitHubRelease{
 		return str_replace("https://github.com/", "https://api.github.com/repos/", $githubUrl) . "/releases/latest";
 	}
 
+	public static function listApiUrl(string $githubUrl) : string{
+		return str_replace("https://github.com/", "https://api.github.com/repos/", $githubUrl) . "/releases?per_page=20";
+	}
+
 	/**
+	 * Fetches the newest published release. With $includePrereleases (preferred-channel other than stable) the newest
+	 * release of any kind is used, because /releases/latest never returns prereleases.
+	 *
 	 * @throws UpdateException
 	 */
-	public static function fetchLatest(ReleaseHttp $http, string $githubUrl, string $userAgent) : self{
-		$json = $http->get(self::latestApiUrl($githubUrl), [
+	public static function fetchLatest(ReleaseHttp $http, string $githubUrl, string $userAgent, bool $includePrereleases = false) : self{
+		$headers = [
 			"Accept: application/vnd.github+json",
 			"X-GitHub-Api-Version: 2022-11-28",
 			"User-Agent: $userAgent",
-		], 15, 2 * 1024 * 1024);
-		return self::fromApiResponse($json);
+		];
+		if(!$includePrereleases){
+			return self::fromApiResponse($http->get(self::latestApiUrl($githubUrl), $headers, 15, 2 * 1024 * 1024));
+		}
+		$list = json_decode($http->get(self::listApiUrl($githubUrl), $headers, 15, 8 * 1024 * 1024), true);
+		if(!is_array($list)){
+			throw new UpdateException("Invalid response from the GitHub Releases API");
+		}
+		foreach($list as $entry){
+			if(is_array($entry) && ($entry["draft"] ?? false) !== true){
+				return self::fromApiData($entry);
+			}
+		}
+		throw new UpdateException("No published releases found");
 	}
 
 	/**
@@ -75,7 +94,18 @@ final class GitHubRelease{
 	 */
 	public static function fromApiResponse(string $json) : self{
 		$data = json_decode($json, true);
-		if(!is_array($data) || !isset($data["tag_name"]) || !is_string($data["tag_name"])){
+		if(!is_array($data)){
+			throw new UpdateException("Invalid response from the GitHub Releases API");
+		}
+		return self::fromApiData($data);
+	}
+
+	/**
+	 * @param mixed[] $data one release object of the GitHub Releases API
+	 * @throws UpdateException
+	 */
+	public static function fromApiData(array $data) : self{
+		if(!isset($data["tag_name"]) || !is_string($data["tag_name"])){
 			throw new UpdateException("Invalid response from the GitHub Releases API");
 		}
 		$tag = ltrim($data["tag_name"], "v");

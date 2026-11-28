@@ -97,10 +97,8 @@ Arranca el servidor desde la carpeta `test-server` con `start.ps1`.
 |---|--------|--------------------|
 | 2.1 | `version` en consola | Muestra además: `Multi-version support: accepting client protocols from 589 up to 2225 (32 versions supported)` |
 | 2.2 | `updatepm` en consola | Si estás al día: *"You are already running the latest version"* |
-| 2.3 | `upm` (alias) | Igual que 2.2 |
 | 2.4 | Jugador sin OP escribe `/updatepm` | Mensaje de falta de permiso |
 | 2.5 | `whatsnew` en consola (espera ~3 seg tras arranque) | Notas de la última release desde GitHub + enlace *Details* |
-| 2.6 | `changelog` (alias) | Igual que 2.5 |
 
 ## 3. Multiversión (lo importante)
 

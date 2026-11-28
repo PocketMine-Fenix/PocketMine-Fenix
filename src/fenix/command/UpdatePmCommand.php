@@ -40,8 +40,7 @@ final class UpdatePmCommand extends VanillaCommand{
 		parent::__construct(
 			"updatepm",
 			"Updates PocketMine-Fenix to the latest GitHub release",
-			"/updatepm",
-			["upm", "selfupdate"]
+			"/updatepm"
 		);
 		$this->setPermission(GitHubUpdateChecker::PERMISSION_UPDATEPM);
 	}
@@ -70,7 +69,7 @@ final class UpdatePmCommand extends VanillaCommand{
 		self::setInProgress(true);
 		$sender->sendMessage("Checking for updates and downloading if available...");
 
-		$sender->getServer()->getAsyncPool()->submitTask(new SelfUpdateTask($sender, $currentPhar));
+		$sender->getServer()->getAsyncPool()->submitTask(new SelfUpdateTask($sender, $currentPhar, $sender->getServer()->getUpdater()->getChannel() !== "stable"));
 
 		return true;
 	}

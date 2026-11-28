@@ -30,7 +30,10 @@ final class GitHubReleaseCheckTask extends AsyncTask{
 
 	private string $error = "Unknown error";
 
-	public function __construct(GitHubUpdateChecker $updater){
+	public function __construct(
+		GitHubUpdateChecker $updater,
+		private bool $includePrereleases
+	){
 		$this->storeLocal(self::TLS_KEY_UPDATER, $updater);
 	}
 
@@ -40,7 +43,7 @@ final class GitHubReleaseCheckTask extends AsyncTask{
 
 	public function onRun() : void{
 		try{
-			$this->setResult(GitHubRelease::fetchLatest(new CurlReleaseHttp(self::userAgent()), VersionInfo::GITHUB_URL, self::userAgent()));
+			$this->setResult(GitHubRelease::fetchLatest(new CurlReleaseHttp(self::userAgent()), VersionInfo::GITHUB_URL, self::userAgent(), $this->includePrereleases));
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
 		}
