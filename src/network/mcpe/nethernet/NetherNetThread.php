@@ -28,6 +28,7 @@ use pmmp\encoding\VarInt;
 use pmmp\thread\Thread as NativeThread;
 use pmmp\thread\ThreadSafeArray;
 use pmmp\webrtc\IceServer;
+use pocketmine\fenix\network\nethernet\NegotiationFailureReporter;
 use pocketmine\nethernet\identity\AssertionIdentityVerifier;
 use pocketmine\nethernet\identity\SelfSignedIdentityProvider;
 use pocketmine\nethernet\identity\ServerIdentity;
@@ -217,6 +218,7 @@ final class NetherNetThread extends Thread{
 			),
 			advertisedAddresses: $this->iceConfig->getAdvertisedAddresses()
 		);
+		$configuration = NegotiationFailureReporter::observe($configuration, fn() : bool => $this->isKilled); //PocketMine-Fenix: warn about connections clients could not finish
 		$server = NetherNetServer::create($this->configurator?->configure($configuration) ?? $configuration, $listener);
 
 		$context = new NetherNetSignalingContext($serverInfo, $this->logger);

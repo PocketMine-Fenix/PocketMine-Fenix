@@ -53,6 +53,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/network/AcceptedProtocols.php` | `network.accepted-protocols` setting |
 | `src/fenix/network/MultiversionInfo.php` | protocol range in logs, `--version`, `/version`, `/status`; `[MV]` server list tag |
 | `src/fenix/network/NetherNetCheck.php` | startup error when NetherNet is not running |
+| `src/fenix/network/nethernet/*` | WARNING with a hint when a client could not finish a NetherNet connection (rate limited) |
 | `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task |
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixHooks.php` | every call `src/Server.php` makes into Fenix code |
@@ -82,6 +83,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
+| `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |
 | `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
 | `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:`) |
@@ -222,8 +224,17 @@ Troubleshooting a client that cannot join:
 - On machines with VPN or virtual interfaces (Tailscale, Hyper-V, Docker), the server may offer
   the client an address it cannot reach. Set `transport.nethernet.advertise-addresses` in
   pocketmine.yml to the address the clients should use (LAN or public IP).
-- NetherNet signaling logs only at DEBUG level; set `debug.level: 2` to see join attempts.
-  (A clearer INFO-level message for failed joins is a candidate Fenix improvement.)
+- A client that reached the signaling endpoint but could not finish the WebRTC connection is
+  logged at WARNING (`NetherNet: A client at … could not connect: …`), with the addresses both
+  sides offered and how far the connection got. Each client is warned about once per 10 minutes
+  and at most 5 such warnings are logged per 10 minutes; the rest go to DEBUG. Set
+  `debug.level: 2` to see every join attempt.
+- NetherNet gives a client 5 seconds after the answer to open both data channels
+  (`ServerConfiguration::DEFAULT_CHANNEL_TIMEOUT` in axolotl-pm/nethernet). There is no
+  pocketmine.yml setting for it; a plugin can change it with `NetherNetTransport::setConfigurator()`.
+- `tests/phpunit/fenix/multiversion/smoke/nethernet-join-probe.php` joins a running server the way a
+  client does (HTTP signaling, then both WebRTC data channels) and reports how long each step took,
+  so join reliability can be measured without the game.
 - A first attempt can fail on the client with a "multiplayer services" error and nothing in the
   server log; retrying after a minute or two has worked.
 
