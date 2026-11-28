@@ -105,7 +105,7 @@ final class UpdaterTasksTest extends TestCase{
 
 	public function testBackgroundDownloadTaskRunsOnAWorker() : void{
 		$checker = $this->createMock(GitHubUpdateChecker::class);
-		$checker->expects(self::once())->method("onPredownloadFinished")->with("5.49.0", self::stringContains("untrusted host evil.example"));
+		$checker->expects(self::once())->method("onPredownloadFinished")->with("5.49.0", self::stringContains("untrusted host evil.example"), null);
 
 		$task = AutoUpdateDownloadTask::forRelease(
 			$checker,
@@ -174,7 +174,7 @@ final class UpdaterTasksTest extends TestCase{
 		$source = $this->publishNewerRelease();
 		$phar = (string) file_get_contents(__DIR__ . "/fixtures/release-5.49.1.phar");
 		$checker = $this->createMock(GitHubUpdateChecker::class);
-		$checker->expects(self::once())->method("onPredownloadFinished")->with("5.49.1", null);
+		$checker->expects(self::once())->method("onPredownloadFinished")->with("5.49.1", null, null);
 
 		$task = AutoUpdateDownloadTask::forRelease(
 			$checker,
@@ -197,7 +197,7 @@ final class UpdaterTasksTest extends TestCase{
 			$messages[] = $message;
 		});
 
-		$this->runToCompletion(new SelfUpdateTask($sender, $this->installed, false, self::REPOSITORY, $source));
+		$this->runToCompletion(new SelfUpdateTask($sender, $this->installed, false, self::REPOSITORY, $source, "5.49.0"));
 
 		self::assertCount(2, $messages);
 		self::assertStringContainsString("Installed PocketMine-Fenix 5.49.1", $messages[0]);
