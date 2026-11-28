@@ -1,0 +1,6 @@
+name: FenixNetherNetTimeout
+version: 1.0.0
+api: [5.0.0]
+main: fenixtest\nntimeout\Main
+load: STARTUP
+description: Test only. Sets NetherNet's data channel timeout (5 s by default) from config.yml, to compare joins with a longer one.

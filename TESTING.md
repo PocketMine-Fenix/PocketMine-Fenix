@@ -145,6 +145,58 @@ Todas en `pocketmine.yml`:
 | 6.4 | Chat entre jugadores de versiones distintas | Todos ven los mensajes |
 | 6.5 | Matar al jugador / caídas / mobs | Comportamiento normal |
 
+## 7. NetherNet: fiabilidad de la primera conexión
+
+En equipos con adaptadores VPN o virtuales (Tailscale, Hyper-V, Docker), el primer intento de un cliente
+actual de Windows puede fallar con *"Error de conexión multijugador"* y el reintento funciona. En el log del
+servidor se ve como `NetherNet: a join (offered candidates: …) did not complete: …` (WARNING).
+
+**Dónde está el límite.** NetherNet da al cliente **5 segundos** desde la respuesta SDP para que ICE, DTLS, SCTP
+y los dos canales de datos terminen (`ServerConfiguration::DEFAULT_CHANNEL_TIMEOUT` en `axolotl-pm/nethernet`).
+No hay ajuste en `pocketmine.yml`; solo un plugin puede cambiarlo (`NetherNetTransport::setConfigurator()`).
+Los candidatos los recoge ext-webrtc (libdatachannel), uno por interfaz; `advertise-addresses` sustituye en la
+respuesta los candidatos del servidor por las direcciones indicadas.
+
+**Medido sin el juego** (cliente de prueba `nethernet-join-probe.php`, mismo equipo, `next` en la release 5.49.0):
+
+| Configuración del servidor | Uniones correctas | Canales abiertos tras la respuesta |
+|---|---|---|
+| `advertise-addresses` vacío (por defecto) | 20/20 | 14–15 ms |
+| `advertise-addresses: [192.168.100.11]` (LAN) | 20/20 | 14–15 ms |
+| `advertise-addresses: [127.0.0.1]` | 20/20 | 14–15 ms |
+
+La primera respuesta de un servidor recién arrancado tardó 2 s (las siguientes, unos 26 ms). El cliente de
+prueba nunca falla, así que el fallo depende de cómo negocia el juego; hay que medirlo con el cliente real.
+
+**Prueba con el cliente real.** Con `debug.level: 2`, para cada configuración: reinicia el servidor, intenta
+entrar 5 veces seguidas (10 s entre intentos) y anota *bien* / *Door* en cada intento. Repite con un reinicio
+antes de **cada** intento (primer intento con el servidor recién arrancado). Copia cada WARNING `NetherNet:` y
+cada línea `Session N opened … from …`.
+
+| # | Configuración |
+|---|---------------|
+| 7.1 | `advertise-addresses:` vacío |
+| 7.2 | `advertise-addresses: [<IP LAN del servidor>]` |
+| 7.3 | `advertise-addresses: [127.0.0.1]` (solo si el cliente está en el mismo equipo) |
+| 7.4 | Por defecto + el plugin de prueba con el límite en 15 s (ver abajo); el log dice `Data channel timeout: 15 s` |
+
+Cómo leer el WARNING: *"no ICE candidate pair worked, or the DTLS handshake did not finish"* = la conexión
+nunca llegó a establecerse; *"the client announced both data channels, but they did not open"* o
+*"opened only …"* = ICE y DTLS funcionaron y lo lento fue SCTP o los canales. Si 7.4 arregla los primeros
+intentos, el límite de 5 s es corto para este cliente; si lo arreglan 7.2/7.3 y no 7.4, es la elección de
+candidatos (adaptadores VPN).
+
+El plugin de prueba está en `tests/phpunit/fenix/multiversion/smoke/nethernet-timeout-plugin/`. Para
+construirlo (desde la raíz del repositorio; deja `FenixNetherNetTimeout.phar` en la carpeta actual, que se copia a
+`plugins/`):
+
+```
+php -d phar.readonly=0 tests/phpunit/fenix/multiversion/smoke/build-nethernet-timeout-plugin.php
+```
+
+Para medir sin el juego contra un servidor en marcha:
+`php tests/phpunit/fenix/multiversion/smoke/nethernet-join-probe.php --port=19132 --attempts=10 --verbose`.
+
 ---
 
 **Si algo falla:** anota el número de prueba, copia el texto exacto de la consola
