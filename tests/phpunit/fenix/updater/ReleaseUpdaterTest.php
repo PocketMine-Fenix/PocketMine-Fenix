@@ -304,6 +304,14 @@ final class ReleaseUpdaterTest extends TestCase{
 		self::assertFileDoesNotExist($pending->previousPath());
 	}
 
+	public function testTheRealPharIsUpdatedNotThePharCache() : void{
+		$cache = "phar://C:/Temp/PocketMine-Fenix-phar-cache.0/PMM2158.tmp.tar";
+		self::assertSame("C:/servers/survival/PocketMine-Fenix.phar", RunningPhar::resolve("C:/servers/survival/PocketMine-Fenix.phar", "C:/Temp/PocketMine-Fenix-phar-cache.0/PMM2158.tmp.tar"));
+		self::assertSame("/srv/PocketMine-Fenix.phar", RunningPhar::resolve(null, "/srv/PocketMine-Fenix.phar"));
+		self::assertNull(RunningPhar::resolve(null, ""), "running from source has nothing to update");
+		self::assertNotSame($cache, RunningPhar::resolve("C:/servers/survival/PocketMine-Fenix.phar", $cache));
+	}
+
 	public function testOnlyHttpsGitHubHostsAreAllowed() : void{
 		CurlReleaseHttp::checkUrl(self::API_URL);
 		CurlReleaseHttp::checkUrl(self::ASSET_URL);

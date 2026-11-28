@@ -23,7 +23,6 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\updater;
 
-use Phar;
 use pocketmine\Server;
 use pocketmine\updater\UpdateChecker;
 use pocketmine\updater\UpdateInfo;
@@ -148,8 +147,8 @@ class GitHubUpdateChecker extends UpdateChecker{
 	 * The server is ticking, so this version started successfully: the backup kept by /updatepm can go.
 	 */
 	private function onFirstTick() : void{
-		$currentPhar = Phar::running(false);
-		if($currentPhar !== "" && (new PendingUpdate($currentPhar))->removePreviousAfterSuccessfulStart()){
+		$currentPhar = RunningPhar::installedPath();
+		if($currentPhar !== null && (new PendingUpdate($currentPhar))->removePreviousAfterSuccessfulStart()){
 			$this->fenixLogger->info("Started successfully after an update; removed the previous version's backup");
 		}
 	}
@@ -167,8 +166,8 @@ class GitHubUpdateChecker extends UpdateChecker{
 	}
 
 	private function preDownloadLatest(GitHubRelease $release) : void{
-		$currentPhar = Phar::running(false);
-		if($currentPhar === "" || $release->pharUrl === null){
+		$currentPhar = RunningPhar::installedPath();
+		if($currentPhar === null || $release->pharUrl === null){
 			return;
 		}
 		$pending = new PendingUpdate($currentPhar);

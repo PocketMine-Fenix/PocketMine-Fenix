@@ -23,10 +23,10 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\command;
 
-use Phar;
 use pocketmine\command\CommandSender;
 use pocketmine\command\defaults\VanillaCommand;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
+use pocketmine\fenix\updater\RunningPhar;
 use pocketmine\fenix\updater\SelfUpdateTask;
 use pocketmine\utils\TextFormat;
 use function time;
@@ -62,8 +62,8 @@ final class UpdatePmCommand extends VanillaCommand{
 		if(!$this->testPermission($sender)){
 			return true;
 		}
-		$currentPhar = Phar::running(false);
-		if($currentPhar === ""){
+		$currentPhar = RunningPhar::installedPath();
+		if($currentPhar === null){
 			$sender->sendMessage(TextFormat::RED . "Self-update is only available when running from a PocketMine-Fenix.phar build.");
 			return true;
 		}
