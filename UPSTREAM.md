@@ -241,6 +241,9 @@ Troubleshooting a client that cannot join:
 - `tests/phpunit/fenix/multiversion/smoke/nethernet-join-probe.php` joins a running server the way a
   client does (HTTP signaling, then both WebRTC data channels) and reports how long each step took,
   so join reliability can be measured without the game.
+- TESTING.md, section 7, has the measured results and the procedure for measuring first joins with
+  the real client (default, LAN-only and loopback-only `advertise-addresses`, and a 15 s data channel
+  timeout through the test plugin next to the probe).
 - A first attempt can fail on the client with a "multiplayer services" error and nothing in the
   server log; retrying after a minute or two has worked.
 
