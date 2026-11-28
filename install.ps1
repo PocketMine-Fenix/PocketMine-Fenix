@@ -260,6 +260,14 @@ function Install-PocketMineFenix{
 				throw "The downloaded PHP is missing extensions that PocketMine-Fenix needs. Try another PHP source (-PhpSource)."
 			}
 			Write-Ok "PHP $phpVersionText starts and has the required extensions"
+			& $phpExe -r "exit(extension_loaded('webrtc') ? 0 : 5);" 2>$null
+			if($LASTEXITCODE -eq 0){
+				Write-Ok "webrtc extension loaded (needed for NetherNet, the connection current Minecraft versions use)"
+			}else{
+				Write-Host "    [WARNING] This PHP has no 'webrtc' extension. Current Minecraft versions connect through NetherNet," -ForegroundColor Yellow
+				Write-Host "              which needs it. On a PocketMine-Fenix version that uses NetherNet, players on those" -ForegroundColor Yellow
+				Write-Host "              Minecraft versions will not be able to join. Use the default PHP source (no -PhpSource)." -ForegroundColor Yellow
+			}
 			$serverVersion = & $phpExe (Join-Path $Dir "PocketMine-Fenix.phar") --version 2>$null | Select-Object -First 1
 			if($LASTEXITCODE -eq 0 -and $serverVersion){
 				Write-Ok $serverVersion

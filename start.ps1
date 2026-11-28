@@ -82,6 +82,18 @@ if($LASTEXITCODE -eq 4){
 	Stop-WithHelp $lines
 }
 
+# webrtc is needed for NetherNet, the connection current Minecraft clients use; warn but keep starting
+& $binary -r "exit(extension_loaded('webrtc') ? 0 : 5);" *> $null
+if($LASTEXITCODE -eq 5){
+	echo ""
+	Write-Host "[WARNING] The PHP at '$binary' has no 'webrtc' extension." -ForegroundColor Yellow
+	Write-Host "          Current Minecraft versions connect through NetherNet, which needs it. On a PocketMine-Fenix" -ForegroundColor Yellow
+	Write-Host "          version that uses NetherNet, players on those Minecraft versions will not be able to join." -ForegroundColor Yellow
+	echo "          To update PHP, open PowerShell in this folder and run:"
+	Write-Host "              $installCmd" -ForegroundColor Yellow
+	echo ""
+}
+
 function StartServer{
 	$command = "powershell -NoProfile " + $binary + " " + $file + " " + $extraPocketMineArgs
 	iex $command

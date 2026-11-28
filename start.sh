@@ -79,6 +79,17 @@ if [ "$CHECK_RESULT" -eq 4 ]; then
 		"        If you see 'opcache.so' or extension loading errors above, the php.ini extension_dir is wrong; the installer fixes it."
 fi
 
+# webrtc is needed for NetherNet, the connection current Minecraft clients use; warn but keep starting
+if ! "$PHP_BINARY" -r 'exit(extension_loaded("webrtc") ? 0 : 5);' > /dev/null 2>&1; then
+	echo ""
+	echo "[WARNING] The PHP at $PHP_BINARY has no \"webrtc\" extension."
+	echo "          Current Minecraft versions connect through NetherNet, which needs it. On a PocketMine-Fenix"
+	echo "          version that uses NetherNet, players on those Minecraft versions will not be able to join."
+	echo "          To update PHP, run this inside this folder:"
+	echo "              $INSTALL_CMD"
+	echo ""
+fi
+
 LOOPS=0
 
 handle_exit_code() {

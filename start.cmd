@@ -37,6 +37,10 @@ if %ERRORLEVEL%==3 goto old_php
 "%PHP_BINARY%" -r "exit(extension_loaded('pmmpthread') && extension_loaded('chunkutils2') && extension_loaded('leveldb') ? 0 : 4);" >nul 2>&1
 if %ERRORLEVEL%==4 goto missing_extensions
 
+rem webrtc is needed for NetherNet, the connection current Minecraft clients use; warn but keep starting
+"%PHP_BINARY%" -r "exit(extension_loaded('webrtc') ? 0 : 5);" >nul 2>&1
+if %ERRORLEVEL%==5 call :warn_webrtc
+
 if exist bin\mintty.exe (
 	start "" bin\mintty.exe -o Columns=88 -o Rows=32 -o AllowBlinking=0 -o FontQuality=3 -o Font="Consolas" -o FontHeight=10 -o CursorType=0 -o CursorBlinks=1 -h error -t "PocketMine-Fenix" -i bin/pocketmine.ico -w max %PHP_BINARY% %POCKETMINE_FILE% --enable-ansi %*
 ) else (
@@ -83,6 +87,16 @@ echo [ERROR] The PHP at "%PHP_BINARY%" is missing extensions that PocketMine-Fen
 if "%PHP_FROM_PATH%"=="yes" echo         It was found in your PATH and looks like a regular PHP install. PocketMine-Fenix needs its own PHP build.
 call :how_to_install
 goto fail
+
+:warn_webrtc
+echo.
+echo [WARNING] The PHP at "%PHP_BINARY%" has no "webrtc" extension.
+echo           Current Minecraft versions connect through NetherNet, which needs it. On a PocketMine-Fenix
+echo           version that uses NetherNet, players on those Minecraft versions will not be able to join.
+echo           To update PHP, open PowerShell in this folder and run:
+echo               %INSTALL_CMD%
+echo.
+goto :eof
 
 :how_to_install
 echo.

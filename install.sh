@@ -256,6 +256,13 @@ if [ "$SKIP_PHP" != "1" ]; then
 	PHPRC="" "$PHP_BIN" -r 'exit(extension_loaded("pmmpthread") && extension_loaded("chunkutils2") && extension_loaded("leveldb") && extension_loaded("igbinary") ? 0 : 4);' 2> /dev/null \
 		|| fail "The downloaded PHP is missing extensions that PocketMine-Fenix needs. Try another PHP source (-s)."
 	ok "PHP $PHP_VERSION_TEXT runs and has the required extensions"
+	if PHPRC="" "$PHP_BIN" -r 'exit(extension_loaded("webrtc") ? 0 : 5);' 2> /dev/null; then
+		ok "webrtc extension loaded (needed for NetherNet, the connection current Minecraft versions use)"
+	else
+		echo "${C_WARN}    [WARNING] This PHP has no \"webrtc\" extension. Current Minecraft versions connect through NetherNet,${C_RESET}"
+		echo "${C_WARN}              which needs it. On a PocketMine-Fenix version that uses NetherNet, players on those${C_RESET}"
+		echo "${C_WARN}              Minecraft versions will not be able to join. Use the default PHP source (no -s).${C_RESET}"
+	fi
 	if SERVER_VERSION="$(PHPRC="" "$PHP_BIN" "$DIR/PocketMine-Fenix.phar" --version 2> /dev/null | head -n 1)" && [ -n "$SERVER_VERSION" ]; then
 		ok "$SERVER_VERSION"
 	fi

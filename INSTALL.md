@@ -103,6 +103,7 @@ The start scripts check the most common problems before starting and print what 
 | `Microsoft Visual C++ Redistributable is missing` | Install it from <https://aka.ms/vs/17/release/vc_redist.x64.exe>. |
 | `... is missing extensions that PocketMine-Fenix needs` | You are using a regular PHP (for example from XAMPP or your Linux distribution). PocketMine-Fenix needs the special PHP build: run the installer. |
 | `needs PHP 8.1 or newer` | Run the installer to get a current PHP build. |
+| `[WARNING] ... has no "webrtc" extension` | The server still starts. Current Minecraft versions connect through NetherNet, which needs this extension; on a PocketMine-Fenix version that uses NetherNet, players on those versions cannot join without it (they don't see the server or can't connect). Run the installer to get the default PHP build, which includes it. Older PHP builds (for example from `pmmp/PHP-Binaries`) don't have it. |
 | `opcache.so` / extension loading errors (Linux/macOS) | The `php.ini` extension path is wrong. Run the installer again, or the `sed` command from step 4. |
 
 Still stuck? Open an issue: <https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues>.
@@ -110,6 +111,7 @@ Still stuck? Open an issue: <https://github.com/PocketMine-Fenix/PocketMine-Feni
 ### About the PHP builds
 
 PocketMine-Fenix needs PHP with extra extensions (pmmpthread, chunkutils2, leveldb, morton, encoding, crypto, igbinary...), so a normal PHP install does not work.
+Versions that use NetherNet, the connection current Minecraft clients use, also need `webrtc`, which only the Axolotl builds below include.
 The original `pmmp/PHP-Binaries` repository is archived and will not get new builds. The installer uses the actively maintained
 [`axolotl-pm/PHP-Binaries`](https://github.com/axolotl-pm/PHP-Binaries), pinned to a specific build so everyone gets the same tested binary.
 The source is a single setting at the top of `install.ps1` and `install.sh` (`FENIX_DEFAULT_PHP_SOURCE`); you can also override it for one run with `FENIX_PHP_SOURCE=owner/repo@tag`.
@@ -216,6 +218,7 @@ Los scripts de inicio revisan los problemas más comunes antes de arrancar y te 
 | `Microsoft Visual C++ Redistributable is missing` | Instálalo desde <https://aka.ms/vs/17/release/vc_redist.x64.exe>. |
 | `... is missing extensions that PocketMine-Fenix needs` | Estás usando un PHP normal (por ejemplo el de XAMPP o el de tu distribución de Linux). PocketMine-Fenix necesita su PHP especial: ejecuta el instalador. |
 | `needs PHP 8.1 or newer` | Ejecuta el instalador para obtener un PHP actual. |
+| `[WARNING] ... has no "webrtc" extension` | El servidor arranca igual. Las versiones actuales de Minecraft se conectan por NetherNet, que necesita esta extensión; en una versión de PocketMine-Fenix que use NetherNet, los jugadores con esas versiones no podrán entrar sin ella (no ven el servidor o no logran conectarse). Ejecuta el instalador para obtener el PHP por defecto, que la incluye. Los PHP antiguos (por ejemplo los de `pmmp/PHP-Binaries`) no la tienen. |
 | Errores de `opcache.so` o al cargar extensiones (Linux/macOS) | La ruta de extensiones de `php.ini` es incorrecta. Ejecuta el instalador otra vez, o el comando `sed` del paso 4. |
 
 ¿Sigues atascado? Abre un issue: <https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues>.
@@ -223,6 +226,7 @@ Los scripts de inicio revisan los problemas más comunes antes de arrancar y te 
 ### Sobre las versiones de PHP
 
 PocketMine-Fenix necesita PHP con extensiones extra (pmmpthread, chunkutils2, leveldb, morton, encoding, crypto, igbinary...), así que un PHP normal no sirve.
+Las versiones que usan NetherNet, la conexión que usan los clientes actuales de Minecraft, también necesitan `webrtc`, que solo incluyen las compilaciones de Axolotl de abajo.
 El repositorio original `pmmp/PHP-Binaries` está archivado y no tendrá versiones nuevas. El instalador usa
 [`axolotl-pm/PHP-Binaries`](https://github.com/axolotl-pm/PHP-Binaries), que sí se mantiene, fijado a una compilación concreta para que todos reciban el mismo binario probado.
 La fuente es un único ajuste al principio de `install.ps1` y de `install.sh` (`FENIX_DEFAULT_PHP_SOURCE`); también puedes cambiarla para una sola ejecución con `FENIX_PHP_SOURCE=dueño/repo@etiqueta`.
