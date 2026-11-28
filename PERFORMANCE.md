@@ -234,6 +234,20 @@ size changes the outcome, so no profile can prevent it. The simulated players ne
 on a real connection does, so this should be confirmed with real clients before changing code; meanwhile the advice
 for open worlds is the usual one: pre-generate the map or use a world border. This is listed as a follow-up in the PR.
 
+#### Re-check on the final base
+
+`next` moved while the benchmark ran (updater, workflows, wizard, start-up hooks). Five key variants were run again
+(2 repeats each) on the exact code of this change; the results match the tables above within noise. The two profile
+rows have timings on, the other three do not.
+
+| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `defaults` | 2 | 6.09 | - | 11.1 | 51 | 22 | 3112 | 391 | 4543 | 358 | 0 |
+| `tick-radius=0` | 2 | 2.68 | -56% | 7.1 | 37 | 6 | 2869 | 156 | 4543 | 0 | 0 |
+| `async-workers=4` | 2 | 5.81 | -5% | 10.7 | 43 | 17 | 850 | 387 | 4543 | 358 | 0 |
+| `profile=lobby` | 2 | 2.85 | -53% | 7.2 | 46 | 7 | 559 | 128 | 2034 | 0 | 0 |
+| `profile=survival` | 2 | 6.28 | +3% | 11.0 | 41 | 20 | 1164 | 370 | 3079 | 358 | 0 |
+
 #### What mattered and what did not
 
 - **Random block ticking is the biggest cost.** `chunk-ticking.tick-radius` 3 → 0 cut tick time by 59% and the main
@@ -540,6 +554,20 @@ workers, ni la distancia de visión, ni el tamaño de la cola de población camb
 puede evitarlo. Los jugadores simulados nunca frenan como lo hace un cliente real con una conexión real, así que habría
 que confirmarlo con clientes reales antes de cambiar código; mientras tanto, el consejo para mundos abiertos es el de
 siempre: pre-generar el mapa o usar un borde de mundo. Queda como tarea pendiente en el PR.
+
+#### Comprobación sobre la base final
+
+`next` avanzó mientras corría el benchmark (actualizador, workflows, asistente, enganches de arranque). Se repitieron
+cinco variantes clave (2 veces cada una) sobre el código exacto de este cambio; los resultados coinciden con las tablas
+de arriba dentro del ruido. Las dos filas de perfiles tienen los timings activos, las otras tres no.
+
+| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `defaults` | 2 | 6.09 | - | 11.1 | 51 | 22 | 3112 | 391 | 4543 | 358 | 0 |
+| `tick-radius=0` | 2 | 2.68 | -56% | 7.1 | 37 | 6 | 2869 | 156 | 4543 | 0 | 0 |
+| `async-workers=4` | 2 | 5.81 | -5% | 10.7 | 43 | 17 | 850 | 387 | 4543 | 358 | 0 |
+| `profile=lobby` | 2 | 2.85 | -53% | 7.2 | 46 | 7 | 559 | 128 | 2034 | 0 | 0 |
+| `profile=survival` | 2 | 6.28 | +3% | 11.0 | 41 | 20 | 1164 | 370 | 3079 | 358 | 0 |
 
 #### Qué importó y qué no
 
