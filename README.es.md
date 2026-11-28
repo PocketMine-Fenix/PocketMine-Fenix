@@ -38,7 +38,7 @@ jugadores en <!--v:count-->32<!--/v--> versiones del cliente, desde la <!--v:old
 sin obligar a nadie a actualizar y sin proxy delante. El motor multiversión es el
 [PocketMine-MP multiprotocolo de NetherGames](https://github.com/NetherGamesMC/PocketMine-MP), que sigue a
 [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), la continuación activa de PocketMine-MP.
-Fenix lo empaqueta con un instalador de un solo comando, un actualizador automático, importación de mundos de Java y
+Fenix lo empaqueta con un instalador de un solo comando, un actualizador automático y
 documentación en inglés y español, y se mantiene al día con ellos para que tú no tengas que hacerlo. Los plugins de PocketMine-MP 5.x siguen funcionando.
 
 > [!NOTE]
@@ -55,7 +55,7 @@ documentación en inglés y español, y se mantiene al día con ellos para que t
 | 🔌 **Plugins de PocketMine-MP 5.x** | La misma API de plugins. Los plugins hechos para PocketMine-MP 5 van en `plugins/` y funcionan tal cual. |
 | 🔄 **Se actualiza solo** | `updatepm` descarga la versión más reciente y la instala, `whatsnew` muestra qué cambió y los OP reciben un aviso al entrar cuando hay una nueva. |
 | 🎛️ **Tú decides quién entra** | Limita las versiones aceptadas con `network.accepted-protocols`; una etiqueta opcional `[MV]` en la lista de servidores indica que la multiversión está activa. |
-| 🗺️ **Tus mundos** | Varios mundos por servidor (LevelDB y Anvil), además de importar mundos de Java Edition. |
+| 🗺️ **Tus mundos** | Varios mundos por servidor (LevelDB y Anvil). Los mundos antiguos de Java Edition (1.12.2 y anteriores) se convierten al cargarlos; importar mundos de Java 1.18+ es experimental. |
 | 📡 **NetherNet y RakNet** | Los clientes actuales se conectan por NetherNet (WebRTC) y los antiguos por RakNet; ambos funcionan a la vez en el puerto 19132. |
 | ⚡ **PHP moderno** | Probado en PHP 8.1 a 8.5, con compresión asíncrona y generación de mundos en varios hilos. |
 
@@ -66,7 +66,7 @@ documentación en inglés y español, y se mantiene al día con ellos para que t
 | [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) | El software de servidor original y la API de plugins, del equipo de PocketMine. Archivado en julio de 2026. |
 | [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP) | La continuación activa de PocketMine-MP (un solo protocolo). También mantiene NetherNet, PHP-Binaries, BedrockProtocol, BedrockData y los esquemas de actualización. |
 | [NetherGames](https://github.com/NetherGamesMC/PocketMine-MP) | Axolotl-PM más **soporte multiversión**: un servidor, muchos protocolos de cliente. Integra cada versión de Axolotl-PM. |
-| **PocketMine-Fenix** | El `stable` de NetherGames más un conjunto pequeño de cambios de Fenix: instalador, actualizador (`updatepm`, `whatsnew`, avisos), importación de mundos de Java, consola más amigable y documentación bilingüe. La sincronización con upstream está automatizada. |
+| **PocketMine-Fenix** | El `stable` de NetherGames más un conjunto pequeño de cambios de Fenix: instalador, actualizador (`updatepm`, `whatsnew`, avisos), importación experimental de mundos de Java 1.18+, consola más amigable y documentación bilingüe. La sincronización con upstream está automatizada. |
 
 Las versiones nuevas de Minecraft llegan a Fenix a través de upstream: cuando NetherGames soporta una versión, la siguiente
 sincronización la trae. Los detalles, incluido qué archivos son propios de Fenix, están en [UPSTREAM.md](UPSTREAM.md) (en inglés).
@@ -98,6 +98,8 @@ sincronización la trae. Los detalles, incluido qué archivos son propios de Fen
 3. Consigue un PHP 8 que incluya la **extensión `webrtc`**: el archivo `PHP-8.4` de tu sistema en
    [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases) (probado: `php-build-42`, PHP 8.4.28).
    Extráelo en la misma carpeta para que quede `bin/php/php.exe` (Windows) o `bin/php7/bin/php` (Linux/macOS).
+   En Windows, instala también el [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe);
+   en Linux/macOS, apunta `extension_dir` en `bin/php7/bin/php.ini` a la carpeta extraída (el comando exacto está en [INSTALL.md](INSTALL.md)).
    > Los clientes actuales de Minecraft se conectan por NetherNet, que necesita `webrtc`. Las compilaciones sin ella, como
    > las del archivado pmmp/PHP-Binaries, solo ofrecen RakNet: el servidor aparece en la lista, pero los jugadores con
    > versiones actuales no pueden entrar.
@@ -108,6 +110,7 @@ sincronización la trae. Los detalles, incluido qué archivos son propios de Fen
 6. En Minecraft, agrega un servidor con la dirección IP de tu computadora y el puerto **19132**.
 
 Para actualizar más adelante, escribe `updatepm` en la consola y reinicia. Más detalles en [UPDATING.md](UPDATING.md).
+Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar` a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. `updatepm` funciona a partir de la 5.51.
 </details>
 
 ## Versiones de Minecraft soportadas
@@ -180,7 +183,7 @@ Los jugadores en versiones anteriores pueden ver algunos bloques o ítems nuevos
 
 | Comando | Dónde | Qué hace |
 |---------|-------|----------|
-| `updatepm` | Consola u OP en el juego | Descarga e instala la versión más reciente (reinicia para aplicarla) |
+| `updatepm` | Consola u OP en el juego | Descarga e instala la versión más reciente (reinicia para aplicarla). En 5.48.0 o anterior, reemplaza el `.phar` a mano una vez |
 | `whatsnew` | Consola o en el juego | Muestra las notas de la versión desde GitHub |
 | `status` | Consola o en el juego | TPS, memoria, versiones de cliente conectadas y mundos |
 | `version` | Consola o en el juego | Versión del servidor y protocolos soportados |
@@ -222,7 +225,7 @@ pon el `.phar` (o la carpeta del plugin) en `plugins/` y reinicia.
 
 Usa el mismo motor multiversión: Fenix sigue de cerca el [fork de NetherGames](https://github.com/NetherGamesMC/PocketMine-MP).
 Fenix es el `stable` de NetherGames más un conjunto pequeño de cambios que lo hacen fácil de usar: versiones listas para descargar,
-un instalador de un solo comando, el actualizador `updatepm` y los avisos de actualización, la importación de mundos de Java,
+un instalador de un solo comando, el actualizador `updatepm` y los avisos de actualización, la importación experimental de mundos de Java 1.18+,
 una consola más amigable y documentación en inglés y español. [UPSTREAM.md](UPSTREAM.md) lista cada archivo que Fenix agrega o cambia.
 </details>
 
@@ -248,15 +251,13 @@ Más en [UPSTREAM.md](UPSTREAM.md#nethernet-raknet-and-php-binaries) (en inglés
 Espera una versión de Fenix que la soporte, escribe `updatepm` en la consola (o en el juego como OP) y reinicia.
 Las versiones nuevas llegan desde upstream: cuando NetherGames soporta una versión, la sincronización automática de Fenix la trae.
 Mientras tanto, los jugadores con la versión recién salida verán "servidor desactualizado" y todos los demás seguirán jugando.
-Consulta [UPDATING.md](UPDATING.md).
+Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar` a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. `updatepm` funciona a partir de la 5.51. Consulta [UPDATING.md](UPDATING.md).
 </details>
 
 <details>
 <summary><b>¿Puedo importar mundos de Java Edition?</b></summary>
 
-En parte. Los mundos de Java 1.12.2 o anteriores se convierten al formato Bedrock la primera vez que se cargan
-(se guarda una copia de los archivos originales). Los mundos modernos de Java (1.18+) se leen con un lector nativo de chunks con paleta:
-los bloques vanilla estándar se convierten bien; los que el servidor aún no implementa aparecen como aire. El servidor nunca se cae por ellos.
+Los mundos antiguos de Java, sí: los de Java 1.12.2 o anteriores se convierten al formato Bedrock la primera vez que se cargan (se guarda una copia de los archivos originales). Importar mundos modernos de Java (1.18+) es **experimental**: muchos bloques todavía no se convierten bien, así que pruébalo solo con una copia de un mundo que no te importe perder.
 </details>
 
 <details>

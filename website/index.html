@@ -156,7 +156,7 @@
 			</article>
 			<article class="card">
 				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="0" y="0" width="3" height="3" fill="#FF6B1A"/><rect x="5" y="0" width="3" height="3" fill="#8C7B72"/><rect x="0" y="5" width="3" height="3" fill="#D62E1F"/><rect x="5" y="5" width="3" height="3" fill="#FFB627"/><rect x="3" y="3" width="2" height="2" fill="#8E1B1B"/></svg>Your worlds</h3>
-				<p>Several worlds per server in LevelDB or Anvil format, and Java Edition worlds can be imported and converted.</p>
+				<p>Several worlds per server in LevelDB or Anvil format. Old Java Edition worlds (1.12.2 and older) are converted on load; importing 1.18+ Java worlds is experimental.</p>
 			</article>
 			<article class="card">
 				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="0" y="6" width="2" height="2" fill="#D62E1F"/><rect x="3" y="3" width="2" height="5" fill="#FF6B1A"/><rect x="6" y="0" width="2" height="8" fill="#FFB627"/></svg>NetherNet and RakNet</h3>
@@ -177,7 +177,7 @@
 			<li><div class="card"><span class="role">The original</span><h3><a href="https://github.com/pmmp/PocketMine-MP">PocketMine-MP</a></h3><p>The server software and plugin API, by the PocketMine team and contributors. Archived in July 2026.</p></div></li>
 			<li><div class="card"><span class="role">The continuation</span><h3><a href="https://github.com/axolotl-pm/PocketMine-MP">Axolotl-PM</a></h3><p>Keeps PocketMine-MP alive and current, and maintains NetherNet, PHP-Binaries and the protocol and data libraries.</p></div></li>
 			<li><div class="card"><span class="role">The multiversion engine</span><h3><a href="https://github.com/NetherGamesMC/PocketMine-MP">NetherGames</a></h3><p>Axolotl-PM plus multi-version support: one server, many client protocols. Merges every Axolotl-PM release.</p></div></li>
-			<li class="is-fenix"><div class="card"><span class="role">The easy distribution</span><h3>PocketMine-Fenix</h3><p>NetherGames' <code>stable</code> plus a small set of changes: installer, self-updater (<code>updatepm</code>, <code>whatsnew</code>), Java world import, friendlier console, bilingual docs. Upstream syncs are automated. <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPSTREAM.md">UPSTREAM.md</a></p></div></li>
+			<li class="is-fenix"><div class="card"><span class="role">The easy distribution</span><h3>PocketMine-Fenix</h3><p>NetherGames' <code>stable</code> plus a small set of changes: installer, self-updater (<code>updatepm</code>, <code>whatsnew</code>), experimental Java 1.18+ world import, friendlier console, bilingual docs. Upstream syncs are automated. <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPSTREAM.md">UPSTREAM.md</a></p></div></li>
 		</ol>
 	</div>
 </section>
@@ -208,6 +208,7 @@
 				<h3>Already running Fenix?</h3>
 				<p class="muted">Update from the console or as an OP in-game, then restart:</p>
 				<pre class="cmd"><code>updatepm</code></pre>
+				<p class="muted" style="margin:12px 0 0;font-size:0.92rem">Servers on <strong>5.48.0 or older</strong> must replace <code>PocketMine-Fenix.phar</code> by hand once: the self-updater in releases 5.45–5.48 never replaced the installed file. <code>updatepm</code> works from 5.51 onward.</p>
 			</div>
 			<div>
 				<!--
@@ -224,7 +225,7 @@
 					<ol class="steps">
 						<li>Make an empty folder for your server.</li>
 						<li>From the <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest">latest release</a>, download <strong>PocketMine-Fenix.phar</strong> and the start script for your system: <code>start.cmd</code> (Windows) or <code>start.sh</code> (Linux/macOS).</li>
-						<li>Get a PHP 8 build that includes the <strong><code>webrtc</code> extension</strong>: the <code>PHP-8.4</code> archive for your system from <a href="https://github.com/axolotl-pm/PHP-Binaries/releases">axolotl-pm/PHP-Binaries</a> (tested: <code>php-build-42</code>). Extract it into the same folder so you have <code>bin/php/php.exe</code> (Windows) or <code>bin/php7/bin/php</code> (Linux/macOS). Current clients connect over NetherNet, which needs <code>webrtc</code>; builds without it only serve RakNet, and players on current versions can't join.</li>
+						<li>Get a PHP 8 build that includes the <strong><code>webrtc</code> extension</strong>: the <code>PHP-8.4</code> archive for your system from <a href="https://github.com/axolotl-pm/PHP-Binaries/releases">axolotl-pm/PHP-Binaries</a> (tested: <code>php-build-42</code>). Extract it into the same folder so you have <code>bin/php/php.exe</code> (Windows) or <code>bin/php7/bin/php</code> (Linux/macOS). On Windows, also install the <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Microsoft Visual C++ Redistributable</a>; on Linux/macOS, point <code>extension_dir</code> in <code>bin/php7/bin/php.ini</code> at the extracted folder (see <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/INSTALL.md">INSTALL.md</a>). Current clients connect over NetherNet, which needs <code>webrtc</code>; builds without it only serve RakNet, and players on current versions can't join.</li>
 						<li>Start it: double-click <code>start.cmd</code> or run <code>./start.sh</code>. The first run asks a few setup questions. The log should show <code>Started HTTP signaling on …</code>.</li>
 						<li>Allow port <strong>19132</strong> for both <strong>UDP</strong> (RakNet) and <strong>TCP</strong> (NetherNet signaling) in your firewall, and forward both on your router for players outside your network.</li>
 						<li>In Minecraft, add a server with your computer's IP address and port <strong>19132</strong>.</li>
@@ -319,7 +320,7 @@
 			</details>
 			<details>
 				<summary>How is Fenix different from NetherGames' PocketMine-MP?</summary>
-				<div><p>Same multiversion engine: Fenix follows <a href="https://github.com/NetherGamesMC/PocketMine-MP">NetherGames' fork</a> closely. Fenix is NetherGames' <code>stable</code> plus a small set of changes that make it easy to run: ready-made releases, a one-command installer, the <code>updatepm</code> self-updater and update checks, Java world import, a friendlier console and docs in English and Spanish. <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPSTREAM.md">UPSTREAM.md</a> lists every file Fenix adds or changes.</p></div>
+				<div><p>Same multiversion engine: Fenix follows <a href="https://github.com/NetherGamesMC/PocketMine-MP">NetherGames' fork</a> closely. Fenix is NetherGames' <code>stable</code> plus a small set of changes that make it easy to run: ready-made releases, a one-command installer, the <code>updatepm</code> self-updater and update checks, experimental Java 1.18+ world import, a friendlier console and docs in English and Spanish. <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPSTREAM.md">UPSTREAM.md</a> lists every file Fenix adds or changes.</p></div>
 			</details>
 			<details>
 				<summary>Can players on older Minecraft versions join?</summary>
@@ -331,7 +332,7 @@
 			</details>
 			<details>
 				<summary>A new Minecraft version just came out. What do I do?</summary>
-				<div><p>Wait for a Fenix release that supports it, then type <code>updatepm</code> in the console (or in-game as an OP) and restart. New versions arrive through upstream: once NetherGames supports a version, Fenix's automated upstream sync brings it in. Until then, players on the brand-new version see "outdated server" while everyone else keeps playing. More in <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPDATING.md">UPDATING.md</a>.</p></div>
+				<div><p>Wait for a Fenix release that supports it, then type <code>updatepm</code> in the console (or in-game as an OP) and restart. New versions arrive through upstream: once NetherGames supports a version, Fenix's automated upstream sync brings it in. Until then, players on the brand-new version see "outdated server" while everyone else keeps playing. Servers on <strong>5.48.0 or older</strong> must replace <code>PocketMine-Fenix.phar</code> by hand once: the self-updater in releases 5.45–5.48 never replaced the installed file. <code>updatepm</code> works from 5.51 onward. More in <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPDATING.md">UPDATING.md</a>.</p></div>
 			</details>
 			<details>
 				<summary>Is this a vanilla server?</summary>
@@ -339,7 +340,7 @@
 			</details>
 			<details>
 				<summary>Can I import Java Edition worlds?</summary>
-				<div><p>Partly. Worlds from Java 1.12.2 or older are converted to the Bedrock format the first time they load (the originals are backed up). Modern Java worlds (1.18+) are read by a native paletted chunk reader: standard vanilla blocks convert correctly; blocks the server hasn't implemented yet show up as air. The server never crashes on them.</p></div>
+				<div><p>Old Java worlds, yes: worlds from Java 1.12.2 or older are converted to the Bedrock format the first time they load (the original files are backed up). Importing modern Java worlds (1.18+) is <strong>experimental</strong>: many blocks don't convert correctly yet, so only try it on a copy of a world you don't mind losing.</p></div>
 			</details>
 			<details>
 				<summary>Which operating systems are supported?</summary>

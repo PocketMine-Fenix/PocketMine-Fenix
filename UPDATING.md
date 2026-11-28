@@ -41,6 +41,9 @@ It checks GitHub for the newest release, downloads it and swaps it into place.
 Then **restart the server** to apply. You can also let the server warn you
 automatically (`auto-updater.enabled` in `pocketmine.yml`, on by default).
 
+> Servers on **5.48.0 or older** must use Option 2 once: the self-updater in releases 5.45–5.48 never
+> replaced the installed file. `updatepm` works from 5.51 onward.
+
 **Option 2 — manual:**
 
 1. Download `PocketMine-Fenix.phar` from the latest release.
@@ -115,7 +118,8 @@ Rules of engagement:
 ## Resumen rápido en español
 
 **¿Dueño de un servidor?** Cuando salga una versión nueva de Minecraft: espera a que aparezca una
-release aquí, descarga el `PocketMine-Fenix.phar` nuevo, reemplaza el archivo viejo y reinicia.
+release aquí, descarga el `PocketMine-Fenix.phar` nuevo, reemplaza el archivo viejo y reinicia
+(en 5.48.0 o anterior hay que hacerlo a mano una vez; `updatepm` funciona a partir de la 5.51).
 Tus mundos y plugins no se tocan. Con `php PocketMine-Fenix.phar --version` ves qué versiones
 acepta tu servidor.
 
