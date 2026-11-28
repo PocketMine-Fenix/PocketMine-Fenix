@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\player;
 
+use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\network\mcpe\protocol\types\DeviceOS;
 use pocketmine\player\Player;
@@ -26,7 +27,6 @@ use pocketmine\utils\TextFormat;
 use pocketmine\VersionInfo;
 use function intdiv;
 use function is_int;
-use function is_string;
 use function microtime;
 use function sprintf;
 
@@ -58,7 +58,7 @@ final class PlayerSessionTracker{
 
 		$session = $player->getNetworkSession();
 		$extraData = $session->getPlayerInfo()?->getExtraData() ?? [];
-		$gameVersion = isset($extraData["GameVersion"]) && is_string($extraData["GameVersion"]) ? $extraData["GameVersion"] : "unknown";
+		$gameVersion = MultiversionInfo::clientGameVersion($extraData);
 		$deviceOs = isset($extraData["DeviceOS"]) && is_int($extraData["DeviceOS"]) ? self::deviceOsToString($extraData["DeviceOS"]) : "Unknown";
 		self::logger($player)->info("Connected with Minecraft $gameVersion (protocol " . $session->getProtocolId() . ") on $deviceOs");
 

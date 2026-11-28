@@ -31,7 +31,9 @@ use function implode;
 use function is_string;
 use function ksort;
 use function max;
+use function mb_substr;
 use function min;
+use function preg_replace;
 use function sprintf;
 use const SORT_NATURAL;
 
@@ -41,6 +43,7 @@ use const SORT_NATURAL;
  */
 final class MultiversionInfo{
 	public const CONFIG_QUERY_TAG = "network.query-multiversion-tag";
+	private const MAX_GAME_VERSION_LENGTH = 32;
 
 	private function __construct(){
 		//NOOP
@@ -89,6 +92,22 @@ final class MultiversionInfo{
 	}
 
 	/**
+	 * The game version a client reported at login, made safe to print: the value comes from the client, so colour
+	 * codes and control characters are removed and the length is capped.
+	 *
+	 * @param mixed[]|null $extraData PlayerInfo::getExtraData()
+	 */
+	public static function clientGameVersion(?array $extraData) : string{
+		$raw = $extraData["GameVersion"] ?? null;
+		if(!is_string($raw)){
+			return "unknown";
+		}
+		$clean = (string) preg_replace('/[\x00-\x1f\x7f]/', "", TextFormat::clean($raw));
+		$clean = mb_substr($clean, 0, self::MAX_GAME_VERSION_LENGTH);
+		return $clean !== "" ? $clean : "unknown";
+	}
+
+	/**
 	 * Appends a " [MV]" tag to the server's own MOTD in the server list, unless disabled in pocketmine.yml. Names set
 	 * by plugins (anything other than the configured MOTD) are left alone.
 	 */
@@ -118,7 +137,7 @@ final class MultiversionInfo{
 		$clientVersions = [];
 		foreach($onlinePlayers as $player){
 			$extraData = $player->getNetworkSession()->getPlayerInfo()?->getExtraData();
-			$gameVersion = isset($extraData["GameVersion"]) && is_string($extraData["GameVersion"]) ? $extraData["GameVersion"] : "?";
+			$gameVersion = self::clientGameVersion($extraData);
 			$clientVersions[$gameVersion] = ($clientVersions[$gameVersion] ?? 0) + 1;
 		}
 		if(count($clientVersions) > 0){
