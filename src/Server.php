@@ -32,6 +32,7 @@ use pocketmine\command\CommandSender;
 use pocketmine\command\SimpleCommandMap;
 use pocketmine\console\ConsoleCommandSender;
 use pocketmine\console\ConsoleReaderChildProcessDaemon;
+use pocketmine\console\StartupBanner;
 use pocketmine\crafting\CraftingManager;
 use pocketmine\crafting\CraftingManagerFromDataHelper;
 use pocketmine\crash\CrashDump;
@@ -983,12 +984,6 @@ class Server{
 			$this->memoryManager = new MemoryManager($this);
 
 			$this->logger->info($this->language->translate(KnownTranslationFactory::pocketmine_server_start(TextFormat::AQUA . $this->getVersion() . TextFormat::RESET)));
-			$this->logger->info(sprintf(
-				"Multi-version support: accepting client protocols from %d up to %d (%d versions supported)",
-				min(ProtocolInfo::ACCEPTED_PROTOCOL),
-				ProtocolInfo::CURRENT_PROTOCOL,
-				count(ProtocolInfo::ACCEPTED_PROTOCOL)
-			));
 
 			if(($poolSize = $this->configGroup->getPropertyString(Yml::SETTINGS_ASYNC_WORKERS, "auto")) === "auto"){
 				$poolSize = 2;
@@ -1208,6 +1203,7 @@ class Server{
 			}
 			$this->logger->info($splash);
 
+			$this->logger->info(StartupBanner::getReadySummary($this, microtime(true) - $this->startTime)); //Fenix
 			$this->logger->info($this->language->translate(KnownTranslationFactory::pocketmine_server_startFinished(strval(round(microtime(true) - $this->startTime, 3)))));
 
 			$forwarder = new BroadcastLoggerForwarder($this, $this->logger, $this->language);

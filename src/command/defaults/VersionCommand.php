@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\command\defaults;
 
 use pocketmine\command\CommandSender;
+use pocketmine\console\FenixCommandInfo;
 use pocketmine\lang\KnownTranslationFactory;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\permission\DefaultPermissionNames;
@@ -33,7 +34,6 @@ use pocketmine\utils\Utils;
 use pocketmine\VersionInfo;
 use function count;
 use function implode;
-use function min;
 use function sprintf;
 use function stripos;
 use function strtolower;
@@ -65,7 +65,9 @@ class VersionCommand extends VanillaCommand{
 				TextFormat::GREEN . ProtocolInfo::MINECRAFT_VERSION_NETWORK . TextFormat::RESET,
 				TextFormat::GREEN . ProtocolInfo::CURRENT_PROTOCOL . TextFormat::RESET
 			));
-			$sender->sendMessage("Multi-version support: " . TextFormat::GREEN . count(ProtocolInfo::ACCEPTED_PROTOCOL) . " client protocols supported (" . min(ProtocolInfo::ACCEPTED_PROTOCOL) . " - " . ProtocolInfo::CURRENT_PROTOCOL . ")" . TextFormat::RESET);
+			foreach(FenixCommandInfo::getVersionLines($sender) as $line){ //Fenix
+				$sender->sendMessage($line);
+			}
 			$sender->sendMessage(KnownTranslationFactory::pocketmine_command_version_phpVersion(TextFormat::GREEN . PHP_VERSION . TextFormat::RESET));
 
 			$jitMode = Utils::getOpcacheJitMode();

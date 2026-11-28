@@ -117,7 +117,13 @@ jobs:
       - name: Generate PHP binary download URL
         id: php-binary-url
         run: |
-          echo PHP_BINARY_URL="${{ github.server_url }}/pmmp/PHP-Binaries/releases/tag/pm${{ steps.get-pm-version.outputs.PM_MAJOR }}-php-${{ env.PHP_VERSION }}-latest" >> $GITHUB_OUTPUT
+          #single source of truth: the PHP binary source used by the installers (owner/repo@tag)
+          PHP_SOURCE=$(sed -n 's/^FENIX_DEFAULT_PHP_SOURCE="\(.*\)"$/\1/p' install.sh)
+          if [[ "$PHP_SOURCE" != *"@"* ]]; then
+            echo "Could not read FENIX_DEFAULT_PHP_SOURCE from install.sh"
+            exit 1
+          fi
+          echo PHP_BINARY_URL="${{ github.server_url }}/${PHP_SOURCE%@*}/releases/tag/${PHP_SOURCE#*@}" >> $GITHUB_OUTPUT
 
       - name: Generate build info
         run: |
@@ -159,7 +165,9 @@ jobs:
 
             Please see the [changelogs](${{ github.server_url }}/${{ github.repository }}/blob/${{ steps.get-pm-version.outputs.PM_VERSION }}/changelogs/${{ steps.get-pm-version.outputs.CHANGELOG_FILE_NAME }}#${{ steps.get-pm-version.outputs.CHANGELOG_MD_HEADER }}) for details.
 
-            :information_source: Download the recommended PHP binary [here](${{ steps.php-binary-url.outputs.PHP_BINARY_URL }}).
+            :rocket: **New server or update:** run the one-line installer from [INSTALL.md](${{ github.server_url }}/${{ github.repository }}/blob/stable/INSTALL.md). It downloads this release, a compatible PHP build and checks every file.
+
+            :information_source: Installing by hand? Download the recommended PHP binary [here](${{ steps.php-binary-url.outputs.PHP_BINARY_URL }}) (Windows users also need the [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)).
 
             :warning: Found a bug? Report it on our [issue tracker](${{ github.server_url }}/${{ github.repository }}/issues). **We can't fix bugs if you don't report them.**
 

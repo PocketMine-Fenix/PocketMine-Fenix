@@ -6,6 +6,28 @@ param (
 	[string][Parameter(ValueFromRemainingArguments)]$extraPocketMineArgs
 )
 
+Set-Location -LiteralPath $PSScriptRoot
+
+$installHelp ="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/stable/INSTALL.md"
+$installCmd = "irm https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/stable/install.ps1 | iex"
+
+function Stop-WithHelp([string[]]$lines, [switch]$NoInstallHint){
+	echo ""
+	foreach($line in $lines){
+		Write-Host $line -ForegroundColor Red
+	}
+	if(-not $NoInstallHint){
+		echo ""
+		echo "        To download everything automatically, open PowerShell in this folder and run:"
+		Write-Host "            $installCmd" -ForegroundColor Yellow
+		echo "        Step-by-step instructions: $installHelp"
+	}
+	echo ""
+	pause
+	exit 1
+}
+
+$fromPath = $false
 if($php -ne ""){
 	$binary = $php
 }elseif(Test-Path "bin\php\php.exe"){
@@ -13,22 +35,51 @@ if($php -ne ""){
 	$binary = "bin\php\php.exe"
 }elseif((Get-Command php -ErrorAction SilentlyContinue)){
 	$binary = "php"
+	$fromPath = $true
 }else{
-	echo "Couldn't find a PHP binary in system PATH or $pwd\bin\php"
-	echo "Please refer to the installation instructions at https://github.com/PocketMine-Fenix/PocketMine-Fenix#readme"
-	pause
-	exit 1
+	Stop-WithHelp @(
+		"[ERROR] PHP was not found.",
+		"        PocketMine-Fenix needs its own PHP build in $pwd\bin\php."
+	)
 }
 
 if($file -eq ""){
 	if(Test-Path "PocketMine-Fenix.phar"){
 	    $file = "PocketMine-Fenix.phar"
 	}else{
-	    echo "PocketMine-Fenix.phar not found"
-	    echo "Downloads can be found at https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases"
-	    pause
-	    exit 1
+		Stop-WithHelp @("[ERROR] PocketMine-Fenix.phar was not found in $pwd.")
 	}
+}
+
+# Make sure PHP starts at all. A missing Visual C++ runtime makes php.exe fail with 0xC0000135 (-1073741515).
+try{
+	& $binary -r "exit(0);" *> $null
+	$phpStartCode = $LASTEXITCODE
+}catch{
+	$phpStartCode = -1
+}
+if($phpStartCode -eq -1073741515){
+	Stop-WithHelp -NoInstallHint @(
+		"[ERROR] PHP could not start because the Microsoft Visual C++ Redistributable is missing.",
+		"        Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and run start.ps1 again."
+	)
+}elseif($phpStartCode -ne 0){
+	Stop-WithHelp @("[ERROR] The PHP program at '$binary' does not work on this computer.")
+}
+
+& $binary -r "exit(version_compare(PHP_VERSION, '8.1.0') >= 0 ? 0 : 3);" *> $null
+if($LASTEXITCODE -eq 3){
+	$version = & $binary -r "echo PHP_VERSION;"
+	Stop-WithHelp @("[ERROR] PocketMine-Fenix needs PHP 8.1 or newer, but '$binary' is PHP $version.")
+}
+
+& $binary -r "exit(extension_loaded('pmmpthread') && extension_loaded('chunkutils2') && extension_loaded('leveldb') ? 0 : 4);" *> $null
+if($LASTEXITCODE -eq 4){
+	$lines = @("[ERROR] The PHP at '$binary' is missing extensions that PocketMine-Fenix needs (pmmpthread, chunkutils2, leveldb...).")
+	if($fromPath){
+		$lines += "        It was found in your PATH and looks like a regular PHP install. PocketMine-Fenix needs its own PHP build."
+	}
+	Stop-WithHelp $lines
 }
 
 function StartServer{

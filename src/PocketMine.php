@@ -35,7 +35,7 @@ namespace pocketmine {
 	use pocketmine\utils\Terminal;
 	use pocketmine\utils\Timezone;
 	use pocketmine\utils\Utils;
-	use pocketmine\wizard\SetupWizard;
+	use pocketmine\wizard\FenixSetupWizard;
 	use Symfony\Component\Filesystem\Path;
 	use function count;
 	use function defined;
@@ -272,7 +272,7 @@ JIT_WARNING
 			critical_error("Loaded php.ini: " . (($file = php_ini_loaded_file()) !== false ? $file : "none"));
 			$phprc = getenv("PHPRC");
 			critical_error("Value of PHPRC environment variable: " . ($phprc === false ? "" : $phprc));
-			critical_error("Please recompile PHP with the needed configuration, or refer to the installation instructions at http://pmmp.rtfd.io/en/rtfd/installation.html.");
+			critical_error("Use the PHP build made for " . VersionInfo::NAME . ": run the installer again, or follow " . VersionInfo::GITHUB_URL . "/blob/stable/INSTALL.md");
 			echo PHP_EOL;
 			exit(1);
 		}
@@ -307,7 +307,7 @@ JIT_WARNING
 
 		if(count(getopt("", [BootstrapOptions::VERSION])) > 0){
 			printf("%s %s (git hash %s) for Minecraft: Bedrock Edition %s\n", VersionInfo::NAME, VersionInfo::VERSION()->getFullVersion(true), VersionInfo::GIT_HASH(), ProtocolInfo::MINECRAFT_VERSION);
-			printf("Multi-version support: accepting client protocols from %d up to %d (%d versions supported)\n", min(ProtocolInfo::ACCEPTED_PROTOCOL), ProtocolInfo::CURRENT_PROTOCOL, count(ProtocolInfo::ACCEPTED_PROTOCOL));
+			printf("Multi-version support: Minecraft %s (%d versions, protocols %d to %d)\n", \pocketmine\console\SupportedVersions::describeRange(ProtocolInfo::ACCEPTED_PROTOCOL), count(ProtocolInfo::ACCEPTED_PROTOCOL), min(ProtocolInfo::ACCEPTED_PROTOCOL), ProtocolInfo::CURRENT_PROTOCOL);
 			exit(0);
 		}
 
@@ -367,13 +367,14 @@ JIT_WARNING
 		}
 
 		\GlobalLogger::set($logger);
+		$logger->info(\pocketmine\console\StartupBanner::getBanner());
 
 		emit_performance_warnings($logger);
 
 		$exitCode = 0;
 		do{
 			if(!file_exists(Path::join($dataPath, "server.properties")) && !isset($opts[BootstrapOptions::NO_WIZARD])){
-				$installer = new SetupWizard($dataPath);
+				$installer = new FenixSetupWizard($dataPath);
 				if(!$installer->run()){
 					$exitCode = -1;
 					break;
