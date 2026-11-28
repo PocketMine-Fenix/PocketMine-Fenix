@@ -50,9 +50,11 @@ final class PerformanceProfileRegistry{
 
 	/**
 	 * @param PerformanceProfile[] $profiles
+	 * @param string[]             $errors   files that could not be loaded, with the reason
 	 * @phpstan-param list<PerformanceProfile> $profiles
+	 * @phpstan-param list<string>             $errors
 	 */
-	public function __construct(array $profiles){
+	public function __construct(array $profiles, private array $errors = []){
 		foreach($profiles as $profile){
 			$this->profiles[$profile->getName()] = $profile;
 		}
@@ -62,8 +64,13 @@ final class PerformanceProfileRegistry{
 		return self::$default ??= self::loadDirectory(Path::join(\pocketmine\RESOURCE_PATH, "fenix", "performance-profiles"));
 	}
 
+	/**
+	 * Loads every profile file of a directory. A broken file is skipped and reported by getErrors(), so one bad file
+	 * never stops the server from starting.
+	 */
 	public static function loadDirectory(string $directory) : self{
 		$profiles = [];
+		$errors = [];
 		$files = glob(Path::join($directory, "*.yml"));
 		if($files === false){
 			$files = [];
@@ -71,18 +78,35 @@ final class PerformanceProfileRegistry{
 		sort($files);
 		foreach($files as $file){
 			$name = basename($file, ".yml");
-			$data = yaml_parse_file($file);
-			if(!is_array($data)){
-				throw new \InvalidArgumentException("Performance profile $file is not valid YAML");
+			try{
+				$data = @yaml_parse_file($file);
+				if(!is_array($data)){
+					throw new \InvalidArgumentException("not valid YAML");
+				}
+				$profiles[] = PerformanceProfile::fromArray($name, $data);
+			}catch(\InvalidArgumentException|\ErrorException $e){
+				$errors[] = basename($file) . ": " . $e->getMessage();
 			}
-			$profiles[] = PerformanceProfile::fromArray($name, $data);
 		}
 		usort($profiles, function(PerformanceProfile $a, PerformanceProfile $b) : int{
 			$ia = array_search($a->getName(), self::BUILTIN, true);
 			$ib = array_search($b->getName(), self::BUILTIN, true);
 			return [$ia === false ? PHP_INT_MAX : $ia, $a->getName()] <=> [$ib === false ? PHP_INT_MAX : $ib, $b->getName()];
 		});
-		return new self($profiles);
+		return new self($profiles, $errors);
+	}
+
+	/**
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	public function getErrors() : array{ return $this->errors; }
+
+	/**
+	 * @internal for tests
+	 */
+	public static function reset() : void{
+		self::$default = null;
 	}
 
 	public function get(string $name) : ?PerformanceProfile{

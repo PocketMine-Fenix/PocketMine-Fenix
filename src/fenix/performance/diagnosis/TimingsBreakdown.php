@@ -88,13 +88,18 @@ final class TimingsBreakdown{
 
 	/**
 	 * @param array<int, array{parent: int|null, name: string, group: string, total: float, count: int, peak: int}> $records  id => record
-	 * @param array<int, array{total: float, count: int}>                                                           $baseline id => values when the sample started (empty if timings were just enabled)
+	 * @param array<int, array{total: float, count: int, peak: int}>                                                $baseline id => values when the sample started (empty if timings were just enabled)
 	 */
 	public function __construct(array $records, array $baseline = []){
 		$total = [];
+		$peak = [];
+		$count = [];
 		foreach($records as $id => $record){
 			$base = $baseline[$id] ?? null;
 			$total[$id] = max(0.0, $record["total"] - ($base !== null ? $base["total"] : 0.0));
+			$count[$id] = max(0, $record["count"] - ($base !== null ? $base["count"] : 0));
+			// a record's peak covers its whole life: it only belongs to this window if it grew during the window
+			$peak[$id] = $base === null || $record["peak"] > $base["peak"] ? $record["peak"] : 0;
 		}
 		$childNs = [];
 		foreach($records as $id => $record){
@@ -114,15 +119,15 @@ final class TimingsBreakdown{
 			}
 			$ownCategory = self::ruleFor($record["name"]);
 			if($ownCategory !== null){
-				$this->categoryPeakNs[$ownCategory] = max($this->categoryPeakNs[$ownCategory] ?? 0, $record["peak"]);
+				$this->categoryPeakNs[$ownCategory] = max($this->categoryPeakNs[$ownCategory] ?? 0, $peak[$id]);
 			}
 			$this->timerNs[$record["name"]] = ($this->timerNs[$record["name"]] ?? 0.0) + $total[$id];
 			if($record["name"] === self::TICK_CYCLE){
-				$this->fullTickCount += $record["count"] - ($baseline[$id]["count"] ?? 0);
+				$this->fullTickCount += $count[$id];
 			}
 			if($record["name"] === self::FULL_TICK){
 				$this->fullTickNs += $total[$id];
-				$this->fullTickPeakNs = max($this->fullTickPeakNs, $record["peak"]);
+				$this->fullTickPeakNs = max($this->fullTickPeakNs, $peak[$id]);
 			}
 		}
 		arsort($this->pluginNs);

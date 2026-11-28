@@ -1,7 +1,7 @@
 # PocketMine-Fenix performance profile: lobby
 # Select it with "performance-profile=lobby" in server.properties or "/perf profile lobby".
-# A value you changed by hand in pocketmine.yml or server.properties always wins over this file.
-# Every number below was measured with tools/fenix-bench on the "next" code (see PERFORMANCE.md).
+# A value you changed by hand in pocketmine.yml or server.properties wins over this file, and so does any key listed in
+# performance-profile-keep. Numbers: tools/fenix-bench on the "next" code, see PERFORMANCE.md (tick times are ±15%).
 
 description:
   eng: "Hub or lobby: a small pre-built map where players wait, chat and pick a game. Nothing needs to grow."
@@ -10,15 +10,15 @@ description:
 server.properties:
   view-distance:
     value: 6
-    eng: "6 chunks are enough to see a lobby: 55% fewer loaded chunks than 16 (2034 vs 4543 in the benchmark), so less memory and less data sent to each player."
-    spa: "6 chunks bastan para ver un lobby: un 55% menos de chunks cargados que con 16 (2034 frente a 4543 en el benchmark), así que menos memoria y menos datos enviados a cada jugador."
+    eng: "6 chunks are enough to see a lobby: 55% fewer loaded chunks than 16 in the benchmark (2034 vs 4543), so less memory and less data sent to each player."
+    spa: "6 chunks bastan para ver un lobby: un 55% menos de chunks cargados que con 16 en el benchmark (2034 frente a 4543), así que menos memoria y menos datos enviados a cada jugador."
 
 pocketmine.yml:
   chunk-ticking.tick-radius:
     value: 0
-    eng: "Turns off random block ticking (crops, grass, leaves, ice): the biggest cost measured, -59% tick time (7.0 -> 2.9 ms)."
-    spa: "Apaga el tick aleatorio de bloques (cultivos, césped, hojas, hielo): el mayor coste medido, -59% de tiempo de tick (7,0 -> 2,9 ms)."
+    eng: "Turns off random block ticking (crops, grass, leaves, ice), the biggest cost measured: on a 4-core machine the tick went from 7.7 to 4.1 ms and the main thread used 118 MB instead of 328 MB."
+    spa: "Apaga el tick aleatorio de bloques (cultivos, césped, hojas, hielo), el mayor coste medido: en una máquina de 4 núcleos el tick pasó de 7,7 a 4,1 ms y el hilo principal usó 118 MB en vez de 328 MB."
   settings.async-workers:
     value: 4
-    eng: "A lobby does not generate terrain, so 4 background workers are plenty; each worker uses about 85 MB (30 workers: 3.1 GB, 4 workers: 0.85 GB)."
-    spa: "Un lobby no genera terreno, así que 4 workers en segundo plano sobran; cada worker usa unos 85 MB (30 workers: 3,1 GB, 4 workers: 0,85 GB)."
+    eng: "At most 4 background workers (a lobby generates no terrain). Machines with 6 cores or fewer already get 4 or fewer, so nothing changes there; on a 32-thread PC memory went from 3.1 GB to 0.85 GB."
+    spa: "Como máximo 4 workers en segundo plano (un lobby no genera terreno). Las máquinas de 6 núcleos o menos ya tienen 4 o menos, así que ahí no cambia nada; en un PC de 32 hilos la memoria bajó de 3,1 GB a 0,85 GB."

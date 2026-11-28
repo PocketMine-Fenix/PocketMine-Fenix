@@ -8,7 +8,8 @@
 
 PocketMine-Fenix ships with **performance profiles** (ready-made sets of settings for common kinds of servers) and a
 **built-in performance check** that tells you, in plain words, where your server spends its time and what to change.
-Everything here was decided by measuring, not by guessing: the benchmark method and numbers are at the end.
+The profile values come from measurements; the method, the raw data and every number are at the end. Tick times
+vary by about ±15% between identical runs on a shared PC, so read small differences as "no difference".
 
 ### In three steps
 
@@ -24,179 +25,211 @@ Everything here was decided by measuring, not by guessing: the benchmark method 
 | `/perf check [seconds]` | Measures the server for 30 s (5-300) and prints a report. Also `/perf diagnose`. |
 | `/perf profiles` | Lists the profiles. The active one has a `*`. |
 | `/perf profile` | Shows the active profile and, for every setting, whether it is applied or your own value is kept. |
-| `/perf profile <name>` | Selects a profile (saved in `server.properties`, applied at the next start). |
+| `/perf profile <name>` | Selects a profile (one line in `server.properties`, applied at the next start). |
 | `/perf profile none` | Stops using a profile. |
 
-`/performance` is the long name of `/perf`. Permission: `pocketmine.command.performance` (operators).
+`/performance` is the long name of `/perf`. Permission: `pocketmine.command.performance` (operators). Every change of
+profile is announced to operators and written to the console log, with who made it.
 
 ### The profiles
 
 | Profile | For | Setting | Value | Why |
 |---|---|---|---|---|
-| **`lobby`** | Hub or lobby: a small pre-built map where players wait, chat and pick a game. Nothing needs to grow. | `server.properties` `view-distance` | `6` | 6 chunks are enough to see a lobby: 55% fewer loaded chunks than 16 (2034 vs 4543 in the benchmark), so less memory and less data sent to each player. |
-|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | `0` | Turns off random block ticking (crops, grass, leaves, ice): the biggest cost measured, -59% tick time (7.0 -> 2.9 ms). |
-|  |  | `pocketmine.yml` `settings.async-workers` | `4` | A lobby does not generate terrain, so 4 background workers are plenty; each worker uses about 85 MB (30 workers: 3.1 GB, 4 workers: 0.85 GB). |
-| **`minigames`** | Arenas and minigames (BedWars, SkyWars, duels, parkour): pre-built maps that are reset after each round. | `server.properties` `view-distance` | `8` | 8 chunks still show a whole arena; 44% fewer loaded chunks than 16 (2562 vs 4543), so less memory and less data per player. |
-|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | `0` | Arenas do not need crops to grow or leaves to decay; turning random block ticking off cut tick time by 59% (7.0 -> 2.9 ms). |
-|  |  | `pocketmine.yml` `settings.async-workers` | `4` | Pre-built arenas need no terrain generation, so 4 background workers are plenty; each worker uses about 85 MB of memory. |
-| **`survival`** | Open-world survival or creative: farms grow, players explore and new terrain keeps being generated. | `server.properties` `view-distance` | `10` | 10 chunks still give a wide view with about a third fewer loaded chunks than 16 (3079 vs 4543), so less memory and less data per player. |
-|  |  | `pocketmine.yml` `settings.async-workers` | `8` | 8 background workers instead of one per CPU thread: generating new terrain at 10 blocks/s ran just as fast as with 30 (6042 vs 6044 chunks), using 1.7 GB of memory instead of 3.3 GB. |
-| **`low-resources`** | Small VPS, Raspberry Pi, old PC or free host (1-2 CPU cores, 1-2 GB RAM): any game mode, as light as possible. | `server.properties` `view-distance` | `6` | 55% fewer loaded chunks than 16 (2034 vs 4543 in the benchmark): less memory and much less data to send on a slow connection. |
-|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | `2` | Crops and grass still grow near players, but in 158 instead of 358 chunks: -34% tick time (7.0 -> 4.6 ms). |
-|  |  | `pocketmine.yml` `settings.async-workers` | `2` | 2 background workers instead of one per core: each worker uses about 85 MB, and 2 workers measured no slower ticks (680 MB total vs 3.1 GB with 30). |
+| **`lobby`** | Hub or lobby: a small pre-built map where players wait, chat and pick a game. Nothing needs to grow. | `server.properties` `view-distance` | 6 | 6 chunks are enough to see a lobby: 55% fewer loaded chunks than 16 in the benchmark (2034 vs 4543), so less memory and less data sent to each player. |
+|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | 0 | Turns off random block ticking (crops, grass, leaves, ice), the biggest cost measured: on a 4-core machine the tick went from 7.7 to 4.1 ms and the main thread used 118 MB instead of 328 MB. |
+|  |  | `pocketmine.yml` `settings.async-workers` | at most 4 | At most 4 background workers (a lobby generates no terrain). Machines with 6 cores or fewer already get 4 or fewer, so nothing changes there; on a 32-thread PC memory went from 3.1 GB to 0.85 GB. |
+| **`minigames`** | Arenas and minigames (BedWars, SkyWars, duels, parkour): pre-built maps that are reset after each round. | `server.properties` `view-distance` | 8 | 8 chunks still show a whole arena: 44% fewer loaded chunks than 16 in the benchmark (2562 vs 4543), so less memory and less data per player. |
+|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | 0 | Arenas do not need crops to grow or leaves to decay; turning random block ticking off took the tick from 7.7 to 4.1 ms on a 4-core machine and the main thread from 328 to 118 MB. |
+|  |  | `pocketmine.yml` `settings.async-workers` | at most 4 | At most 4 background workers (pre-built arenas generate no terrain). Machines with 6 cores or fewer already get 4 or fewer; on bigger ones each worker saved is about 85 MB. |
+| **`survival`** | Open-world survival or creative: farms grow, players explore and new terrain keeps being generated. | `server.properties` `view-distance` | 10 | 10 chunks still give a wide view with about a third fewer loaded chunks than 16 in the benchmark (3079 vs 4543), so less memory and less data per player. |
+|  |  | `pocketmine.yml` `settings.async-workers` | at most 4 | At most 4 background workers: players exploring at 10 blocks/s got the same amount of new terrain with 2, 4, 8 or 30 workers (about 6040 chunks in 45 s). Machines with 6 cores or fewer already get 4 or fewer. |
+| **`low-resources`** | Small VPS, Raspberry Pi, old PC or free host (1-4 CPU cores, 1-2 GB RAM): any game mode, as light as possible while crops still grow. | `server.properties` `view-distance` | 6 | 55% fewer loaded chunks than 16 in the benchmark (2034 vs 4543): less memory and much less data to send on a slow connection. |
+|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | 2 | Crops and grass still grow near players, but in 158 instead of 358 chunks: together with view-distance 6 the tick went from 7.7 to 5.0 ms on a 4-core machine. |
 
-Settings a profile does not list keep your own value or the Fenix default. `survival` keeps random block ticking at the default on purpose: farms must keep growing.
+Settings a profile does not list keep your own value or the Fenix default. `survival` keeps random block ticking at the default on purpose: farms must keep growing, so on a small machine it saves memory but does not make the tick faster.
 
-### How a profile is applied (and why it is safe)
+### How a profile is applied, exactly
 
-- The choice is one line in `server.properties`: `performance-profile=survival`. You can also start the server with
-  `--performance-profile=survival`. The first-run wizard can set it for you.
-- The profile's values are applied **in memory** when the server starts. Fenix never writes them into your
-  `pocketmine.yml` or `server.properties`.
-- **Your own values always win.** If a setting in your files is different from the value Fenix ships, the profile
-  leaves it alone, and the console says so at startup:
-  `Kept your own values (the profile never overrides values you changed by hand): view-distance=12`.
-  A value given on the command line (`--view-distance=12`) also wins.
-- **Updates:** profiles are part of Fenix, so an update can bring better-tuned profiles without touching your files.
-- **Undo:** `/perf profile none` (or delete the line) and restart. Nothing else needs to be restored.
-- A profile changes only settings that already exist; every one of them is documented in `pocketmine.yml` or
-  `server.properties`, so you can always tune them by hand instead.
+The selection is one line in `server.properties`: `performance-profile=survival` (or start the server with
+`--performance-profile=survival`). `/perf profile <name>` changes **only that line** on disk: it re-reads the file and
+leaves every other line and comment as it is, so changes you make while the server runs (for example in a host panel's
+file editor) are kept.
+
+When the server starts, for every setting of the profile, in this order:
+
+1. A value given on the command line (`--view-distance=12`) wins.
+2. A setting listed in `performance-profile-keep` in `server.properties` is never touched, for example
+   `performance-profile-keep=view-distance,settings.async-workers`.
+3. A value in your file that is **different from the value Fenix ships** wins, and the console says so at startup:
+   `Kept your own values (changed by hand or listed in performance-profile-keep): view-distance=12`.
+4. Otherwise the profile value is used. This includes a value you set on purpose to the shipped default: for example
+   `view-distance=16` is the default, so the profile changes it. Use rule 2 to keep such a value.
+5. `settings.async-workers` is a **cap**: the server uses the smaller of the profile value and what `auto` gives on this
+   machine (CPU cores − 2, and 2 on machines with 4 cores or fewer). A profile never gives a machine more workers than
+   the default does.
+
+Values are applied in memory only; Fenix never writes them into your files. A `server.properties` value that a plugin
+changes while the server runs is used as is. Profiles can only change the settings listed in the code
+(`ProfileKeys`), within fixed ranges: view distance, random block ticking, chunk sending and generation queue,
+async workers and compression level; never anything about saving data, logins, network security or memory limits.
+Profiles are part of Fenix, so an update can bring better-tuned profiles; undo with `/perf profile none` (or delete the
+line) and restart.
+
+**First-run wizard:** offering a profile in the set-up wizard is planned but not part of this change. The wizard can do
+it with `PerformanceProfiles::recommend()` and `PerformanceProfiles::select()` (see "For developers").
 
 ### Reading `/perf check`
 
-Real output of `/perf check` on `next` under the benchmark load with 300 mobs and 1,200 dropped items, no profile (the simulated players are not real players, so the report shows 0 players):
+Real output of `/perf check` on `next` under the benchmark load with 300 mobs and 1,200 dropped items and no profile (the simulated players are not real players, so the report shows 0 players):
 
 ```
 === Performance report (30 s, 600 ticks) ===
-TPS 20.0/20 | average tick 15.3 ms of 50 ms (31% busy) | slowest tick 49.1 ms | 0 ticks over 50 ms
-Verdict: healthy. The server has plenty of spare time each tick.
+TPS 20.0/20 | average tick 19.5 ms of 50 ms (39% busy) | slowest tick 541.1 ms | 18 ticks over 50 ms
+Verdict: smooth on average but with lag spikes (players notice them as short freezes).
 Performance profile: none
 
 Where the tick time goes (ms per tick, share of the tick):
-10.6 ms   69%  Entities (mobs, items, projectiles)
-3.14 ms   20%  Random block ticking (crops, grass, leaves)
-0.86 ms    6%  Loading chunks from disk
-0.24 ms    2%  Plugins (tasks and events)
-0.14 ms    1%  Network (packets, compression)
+13.0 ms   64%  Entities (mobs, items, projectiles)
+4.70 ms   23%  Random block ticking (crops, grass, leaves)
+0.98 ms    5%  Plugins (tasks and events)
+0.93 ms    5%  Loading chunks from disk
+0.27 ms    1%  PHP garbage collector
+0.15 ms    1%  Network (packets, compression)
+0.13 ms    1%  Other server work
 0.12 ms    1%  Collecting async results
-0.11 ms    1%  PHP garbage collector
-0.08 ms    1%  Preparing chunks for players
-0.07 ms    0%  Other server work
+0.10 ms    0%  Preparing chunks for players
+0.05 ms    0%  World tick (blocks, light, chunk ticking)
 
 Worlds (memory is an estimate based on loaded chunks):
-world: 4207 chunks loaded (360 ticking), 1660 entities (1206 dropped items), 0 players, ~84 MB
-Memory: main thread 374 MB of 1024 MB hard limit; 30 async workers (each worker is a separate thread with its own memory)
+world: 3269 chunks loaded (360 ticking), 1453 entities (1153 dropped items), 0 players, ~65 MB
+Memory: main thread 298 MB of 1024 MB hard limit; 30 async workers (each worker is a separate thread with its own memory)
 
 Plugins (ms per tick):
-0.24 ms  FenixBench v1.0.0
+0.98 ms  FenixBench v1.0.0
 
 Suggestions:
-- Random block ticking takes 3.14 ms per tick. Lower chunk-ticking.tick-radius in pocketmine.yml (now 3) or chunk-ticking.blocks-per-subchunk-per-tick (now 3); on lobbies and minigames use the "lobby" or "minigames" profile, which turn it off.
-- Entities take 10.6 ms per tick and 1206 of them are dropped items in world "world" (each item costs about 0.002 ms per tick). Clear them with a clear-lag plugin or find the farm or machine that creates them.
-Full report saved to timings/performance_2026-11-28_12.28.38.txt
+- Random block ticking takes 4.70 ms per tick. Lower chunk-ticking.tick-radius in pocketmine.yml (now 3) or chunk-ticking.blocks-per-subchunk-per-tick (now 3); on lobbies and minigames use the "lobby" or "minigames" profile, which turn it off.
+- Entities take 13.0 ms per tick and 1153 of them are dropped items in world "world" (each item costs about 0.002 ms per tick). Clear them with a clear-lag plugin or find the farm or machine that creates them.
+- No performance profile is selected. If nothing on this server needs to grow (lobby, arenas), /perf profile lobby or /perf profile minigames switch random block ticking off; for an open world use /perf profile survival. See /perf profiles.
+Full report saved to timings/performance_2026-11-28_19.14.02.txt
 ```
 
 - **TPS / average tick**: a Minecraft server does its work 20 times per second, so each "tick" has 50 ms. The report
   shows how much of those 50 ms is used. Below 60% is comfortable.
-- **Where the tick time goes**: the built-in timings, grouped into a few plain categories. They add up to the whole tick.
+- **Where the tick time goes**: the built-in timings, grouped into a few plain categories that add up to the whole tick.
 - **Worlds**: loaded chunks, entities (dropped items separately) and players per world. Memory per world is an
-  estimate (loaded chunks × the memory per chunk measured by the benchmark).
+  estimate: loaded chunks × 0.02 MB, the main-thread memory per chunk measured by the benchmark.
 - **Plugins**: time spent in each plugin's tasks and event handlers.
-- **Suggestions**: each one names the exact setting or profile to change and why. When nothing stands out it says so.
+- **Suggestions**: each one names the exact setting or profile to change. When nothing stands out it says so. The check
+  cannot know what your server is for, so for the choice of profile it lists the options instead of guessing.
 
-Cost: when no check is running, nothing is added to the server. During a check the built-in timings are switched on
-(unless you already had them on, in which case they are left on and the report covers the time since you switched them
-on); timings cost a few percent of tick time while active.
+Cost and timings: nothing runs when no check is running. During a check the built-in timings are switched on and
+switched off again at the end; if they were already on, they stay on and only the measured seconds are counted. If
+someone switches timings off during the check, the check is cancelled; if someone resets them, the report says so and
+covers the time since the reset. (If you type `/timings on` while a check runs, timings are already on, so the check
+still switches them off at the end: type it again afterwards.)
 
-### Timings and timings.pmmp.io
+### Timings
 
 `/timings on`, `/timings report` and `/timings paste` work as in upstream. Checked on 2026-11-28:
 
-| Host | State |
+| `timings.host` | What happens |
 |---|---|
-| `timings.pmmp.io` (old default, still in `pocketmine.yml` of servers created with PocketMine-MP or Fenix 5.45-5.48) | **Dead.** The PocketMine-MP project is archived; the host only answers `301` to the viewer's archived source code, so uploads fail. |
-| `timings.axolotl-pm.org` (current default) | **Works.** A real report uploaded as private returned an id and access token, and the viewer page rendered it. |
+| `timings.axolotl-pm.org` (default) | **Works.** A real report uploaded as private returned an id and access token, and the viewer page rendered it. |
+| `timings.pmmp.io` (old default, still in `pocketmine.yml` of servers created with PocketMine-MP or Fenix 5.45-5.48) | **Dead**: the PocketMine-MP project is archived and the host only answers `301`. Fenix uploads to `timings.axolotl-pm.org` instead and says so. |
+| empty | **Uploads are disabled**: `/timings paste` saves the report in the `timings` folder, like `/timings report`. |
 
-When `timings.host` is `timings.pmmp.io` (or empty), Fenix uploads to `timings.axolotl-pm.org` instead and says so,
-so old configuration files do not need to be edited. `/perf check` gives a readable summary without uploading
-anything, and `/timings report` always saves the full report locally in the `timings` folder.
+`/perf check` gives a readable summary without uploading anything. Hosting: nothing to do now. If the default viewer
+ever goes away, the viewer (`pmmp/aikar-timings`, MIT, plain PHP) can be self-hosted; then add the old host to
+`TimingsHost::RETIRED_HOSTS` and point `DEFAULT_HOST` and `timings.host` at the new one.
 
-Hosting: nothing to do now. The default viewer is run by Axolotl-PM, the project Fenix's upstream follows. If it ever
-goes away, the viewer (`pmmp/aikar-timings`, MIT, plain PHP) can be self-hosted on any small PHP host; then add the old
-host to `TimingsHost::RETIRED_HOSTS` and point `DEFAULT_HOST` and `timings.host` at the new one.
+### Benchmark
 
-### Benchmark: how the numbers were measured
+**Where.** Branch `next` (PocketMine 5.51.2-dev, Bedrock 26.60) run from source with the axolotl-pm PHP 8.4.28 build
+(`ext-webrtc`, NetherNet on), on a Ryzen 9 9950X desktop (16 cores / 32 threads, 32 GB, Windows 11) shared with other
+work. The profiles were also measured as a **small machine**: the server process limited to its first 4 (or 2) CPUs, and
+`settings.async-workers` set to what `auto` gives there (2), which is also what the profiles' worker cap gives there.
+PocketMine reads the real core count, so that part cannot be faked; memory is the server's own, not a limit.
 
-**Where and what.** Branch `next` (NetherGames `stable` + Fenix, PocketMine 5.51.2-dev, Bedrock 26.60), run from
-source with the axolotl-pm PHP 8.4.28 build (with `ext-webrtc`, NetherNet on), on a Ryzen 9 9950X (16 cores / 32 threads,
-32 GB RAM, Windows 11). `settings.async-workers: auto` therefore means 30 workers on this machine.
+**Load.** `tools/fenix-bench/FenixBench.php` simulates players without a Minecraft client: each owns a chunk loader and a
+chunk ticker like a real `Player`, requests chunks at `chunk-sending.per-tick` in the same order, sends every chunk
+through the real `ChunkCache` (serialisation and compression on the async workers) and walks at 4.3 blocks/s. Default
+load: 10 players around spawn, client asking for 16 chunks, 60 mobs moving every half second, 300 dropped items. Fixed
+world (seed `20261128`, 10,882 chunks), copied fresh for every run; 20 s warm-up, 45 s measured. Tables show the median
+with the min-max of the runs. CPU is the whole process (100% = one core); RSS is the process memory; "main MB used" is
+the main thread's PHP memory actually in use.
 
-**Load.** `tools/fenix-bench/FenixBench.php` is a script plugin that simulates players without a Minecraft client:
-each simulated player owns a chunk loader and a chunk ticker exactly like a real `Player`, requests chunks at
-`chunk-sending.per-tick` in the same spiral order, sends every chunk through the real `ChunkCache` (serialisation and
-compression on the async workers, once per protocol) and walks at 4.3 blocks/s, so chunks keep loading and unloading.
-Default load: 10 players 160 blocks around spawn, client asking for 16 chunks, 60 mobs moved every half second, 300
-dropped items, 1 protocol. The world is fixed: seed `20261128`, generated once (10,882 chunks) and copied fresh for every
-run. Each run: 20 s warm-up, 45 s measured; every variant changes one thing and runs 3 times (generation: 2), the table
-shows the median. Tick time is the server's own per-tick measurement, CPU is the whole process (all threads, 100% = one
-core), RSS is the process working set, "main MB" is the main thread's PHP memory.
+**Limits.** No real client, so network sending (bandwidth, per-player packet encoding, encryption,
+`network.async-compression`) is not exercised. Tick times move by about ±15% between identical runs on this shared PC:
+treat smaller differences as noise. Memory and chunk counts are stable. The small-machine runs are interleaved (every
+variant once, then again...); the earlier 32-thread runs were grouped by variant.
 
-**What it cannot measure.** There is no real client, so network sending (bandwidth, packet encoding per player,
-encryption, `network.async-compression`, `network.batch-threshold`) is not exercised; compression is measured
-separately on real chunk data (below). Other programs were running on the same PC: between repeats the mean tick time
-moves by about ±15%, so differences smaller than that are noise. Memory, chunk counts and the large effects are stable. A first pass on the old `stable` branch (PHP 8.3, 23 runs) gave the same picture: defaults 7.2 ms, `tick-radius` 2 → 4.9 ms, 0 → 3.2 ms, 6 → 18.2 ms, view distance within noise.
+#### The profiles on a 4-core machine (3 runs each, interleaved, timings on)
 
-#### Settings (load: walking players on an already generated world)
-
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs no-profile | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs no-profile | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `defaults` | 3 | 7.00 | - | 13.5 | 69 | 20 | 3115 | 388 | 4543 | 358 | 0 |
-| `view-distance=8` | 3 | 6.93 | -1% | 13.9 | 41 | 25 | 3061 | 360 | 2562 | 358 | 0 |
-| `view-distance=6` | 3 | 6.14 | -12% | 11.9 | 38 | 21 | 3032 | 338 | 2034 | 358 | 0 |
-| `view-distance=12` | 3 | 6.16 | -12% | 12.3 | 35 | 22 | 3090 | 376 | 3559 | 358 | 0 |
-| `tick-radius=2` | 3 | 4.59 | -34% | 10.3 | 37 | 15 | 3066 | 342 | 4543 | 158 | 0 |
-| `tick-radius=0` | 3 | 2.86 | -59% | 8.0 | 41 | 8 | 2872 | 156 | 4543 | 0 | 0 |
-| `tick-radius=6` | 3 | 14.71 | +110% | 24.8 | 81 | 43 | 3214 | 492 | 4543 | 1317 | 0 |
-| `blocks-per-subchunk=1` | 3 | 5.22 | -25% | 10.8 | 43 | 17 | 3114 | 388 | 4543 | 358 | 0 |
-| `blocks-per-subchunk=10` | 3 | 10.00 | +43% | 17.1 | 57 | 27 | 3112 | 388 | 4543 | 358 | 0 |
-| `per-tick=4` | 3 | 7.07 | +1% | 11.8 | 53 | 19 | 3111 | 386 | 4531 | 358 | 0 |
-| `per-tick=16` | 3 | 7.57 | +8% | 17.4 | 62 | 27 | 3120 | 392 | 4543 | 358 | 0 |
-| `compression-level=1` | 3 | 6.83 | -2% | 12.9 | 48 | 23 | 3116 | 388 | 4543 | 358 | 0 |
-| `compression-level=7` | 3 | 6.55 | -6% | 11.7 | 48 | 21 | 3120 | 388 | 4543 | 358 | 0 |
-| `async-workers=2` | 3 | 6.38 | -9% | 11.6 | 45 | 21 | 680 | 386 | 4543 | 358 | 0 |
-| `async-workers=4` | 3 | 6.59 | -6% | 11.5 | 49 | 19 | 855 | 388 | 4543 | 358 | 0 |
-| `async-workers=8` | 3 | 6.70 | -4% | 12.0 | 55 | 21 | 1203 | 388 | 4543 | 358 | 0 |
-| `autosave-every-30s` | 3 | 6.73 | -4% | 12.0 | 102 | 20 | 3117 | 384 | 4543 | 358 | 0 |
-| `auto-save=off` | 3 | 6.45 | -8% | 11.8 | 48 | 22 | 3119 | 388 | 4543 | 358 | 0 |
-| `gc-period=1200` | 3 | 6.76 | -3% | 12.1 | 190 | 28 | 2980 | 368 | 4543 | 358 | 0 |
-| `no-entities` | 3 | 4.91 | -30% | 10.2 | 41 | 19 | 3115 | 386 | 4543 | 358 | 0 |
-| `mobs=300` | 3 | 12.06 | +72% | 19.4 | 58 | 34 | 3115 | 392 | 4543 | 358 | 0 |
-| `items=2000` | 3 | 10.60 | +51% | 17.7 | 82 | 31 | 3122 | 396 | 4543 | 358 | 0 |
-| `protocols=3` | 3 | 7.12 | +2% | 13.9 | 72 | 26 | 3525 | 416 | 4543 | 358 | 0 |
-| `players-standing` | 3 | 6.44 | -8% | 8.1 | 33 | 13 | 2898 | 198 | 2179 | 343 | 0 |
+| `no-profile` | 3 | 7.74 (7.48–8.90) | - | 14.5 | 59 | 24 | 678 (675–687) | - | 328 | 4543 | 358 |
+| `profile=lobby` | 3 | 3.58 (3.24–3.66) | -54% | 8.8 | 35 | 9 | 386 (385–386) | -43% | 84 | 2034 | 0 |
+| `profile=minigames` | 3 | 3.43 (3.11–3.97) | -56% | 9.3 | 40 | 8 | 400 (398–401) | -41% | 92 | 2562 | 0 |
+| `profile=survival` | 3 | 7.72 (6.30–8.12) | +0% | 14.7 | 50 | 20 | 644 (644–645) | -5% | 308 | 3079 | 358 |
+| `profile=low-resources` | 3 | 4.99 (4.41–5.73) | -36% | 10.9 | 42 | 14 | 559 (558–559) | -18% | 237 | 2034 | 158 |
+| `tick-radius=0` | 3 | 4.13 (3.29–6.68) | -47% | 10.2 | 46 | 10 | 446 (446–447) | -34% | 118 | 4543 | 0 |
 
-#### New terrain (players at 10 blocks/s on an empty world with the same seed)
+#### The profiles on a 2-core machine (3 runs each, interleaved, timings on)
 
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs no-profile | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs no-profile | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `gen-defaults` | 2 | 11.06 | - | 23.1 | 86 | 143 | 3291 | 691 | 9109 | 356 | 6044 |
-| `gen-population-queue=8` | 2 | 9.98 | -10% | 19.5 | 81 | 149 | 3580 | 689 | 9109 | 356 | 6044 |
-| `gen-population-queue=128` | 2 | 9.54 | -14% | 18.9 | 78 | 140 | 3623 | 689 | 9115 | 356 | 6044 |
-| `gen-async-workers=2` | 2 | 9.41 | -15% | 13.9 | 85 | 122 | 1123 | 691 | 9086 | 344 | 6136 |
-| `gen-async-workers=4` | 2 | 9.24 | -16% | 16.8 | 72 | 122 | 1304 | 688 | 9105 | 355 | 6037 |
-| `gen-async-workers=8` | 2 | 9.14 | -17% | 17.5 | 79 | 122 | 1666 | 689 | 9113 | 356 | 6042 |
-| `gen-view-distance=8` | 2 | 8.62 | -22% | 17.3 | 55 | 108 | 3442 | 588 | 5617 | 356 | 4204 |
+| `no-profile` | 3 | 13.17 (8.73–36.62) | - | 31.3 | 113 | 27 | 687 (678–688) | - | 328 | 4543 | 358 |
+| `profile=lobby` | 3 | 3.54 (3.36–3.89) | -73% | 9.4 | 34 | 8 | 386 (385–387) | -44% | 84 | 2034 | 0 |
+| `profile=minigames` | 3 | 3.76 (3.51–19.74) | -71% | 10.4 | 67 | 8 | 399 (399–399) | -42% | 92 | 2562 | 0 |
+| `profile=survival` | 3 | 15.20 (8.79–15.70) | +15% | 34.6 | 144 | 29 | 646 (644–647) | -6% | 307 | 3079 | 358 |
+| `profile=low-resources` | 3 | 8.72 (7.41–9.48) | -34% | 22.7 | 77 | 20 | 558 (558–560) | -19% | 237 | 2034 | 158 |
+| `tick-radius=0` | 3 | 5.40 (5.06–7.50) | -59% | 13.6 | 72 | 8 | 446 (445–449) | -35% | 118 | 4543 | 0 |
 
-#### Extra variants (same load as the settings table) / Variantes extra (misma carga que la tabla de ajustes)
+#### One setting at a time (32 threads, `auto` = 30 workers, 3 runs each)
 
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs defaults | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs defaults | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `defaults` | 3 | 7.00 | - | 13.5 | 69 | 20 | 3115 | 388 | 4543 | 358 | 0 |
-| `view-distance=10` | 2 | 6.24 | -11% | 11.5 | 41 | 20 | 3075 | 374 | 3079 | 358 | 0 |
-| `compression-level=6` | 2 | 6.21 | -11% | 11.2 | 48 | 21 | 3107 | 389 | 4543 | 358 | 0 |
-| `async-compression=false` | 2 | 6.23 | -11% | 11.6 | 51 | 25 | 3106 | 388 | 4543 | 358 | 0 |
+| `defaults` | 3 | 7.00 (6.65–7.78) | - | 13.5 | 69 | 20 | 3115 (3111–3115) | - | - | 4543 | 358 |
+| `view-distance=6` | 3 | 6.14 (6.06–6.62) | -12% | 11.9 | 38 | 21 | 3032 (3031–3033) | -3% | - | 2034 | 358 |
+| `view-distance=8` | 3 | 6.93 (6.85–7.08) | -1% | 13.9 | 41 | 25 | 3061 (3060–3062) | -2% | - | 2562 | 358 |
+| `view-distance=10` | 2 | 6.24 (5.92–6.57) | -11% | 11.5 | 41 | 20 | 3075 (3068–3083) | -1% | - | 3079 | 358 |
+| `view-distance=12` | 3 | 6.16 (6.02–6.21) | -12% | 12.3 | 35 | 22 | 3090 (3090–3090) | -1% | - | 3559 | 358 |
+| `tick-radius=0` | 3 | 2.86 (2.83–3.09) | -59% | 8.0 | 41 | 8 | 2872 (2871–2874) | -8% | - | 4543 | 0 |
+| `tick-radius=2` | 3 | 4.60 (4.56–4.64) | -34% | 10.3 | 37 | 15 | 3066 (3065–3067) | -2% | - | 4543 | 158 |
+| `tick-radius=6` | 3 | 14.71 (13.79–16.77) | +110% | 24.8 | 81 | 43 | 3214 (3213–3226) | +3% | - | 4543 | 1317 |
+| `blocks-per-subchunk=1` | 3 | 5.22 (5.17–5.73) | -25% | 10.8 | 43 | 17 | 3114 (3112–3124) | +0% | - | 4543 | 358 |
+| `blocks-per-subchunk=10` | 3 | 10.00 (9.80–11.01) | +43% | 17.1 | 57 | 27 | 3113 (3112–3113) | +0% | - | 4543 | 358 |
+| `disable-ticking=grass,leaves` | 3 | 6.38 (5.72–6.41) | -9% | 12.9 | 44 | 17 | 3113 (3112–3114) | +0% | - | 4543 | 358 |
+| `per-tick=4` | 3 | 7.07 (6.78–7.53) | +1% | 11.8 | 53 | 19 | 3111 (3110–3116) | +0% | - | 4531 | 358 |
+| `per-tick=16` | 3 | 7.57 (7.51–7.83) | +8% | 17.4 | 62 | 27 | 3120 (3092–3124) | +0% | - | 4543 | 358 |
+| `compression-level=1` | 3 | 6.83 (6.79–6.84) | -2% | 12.9 | 48 | 23 | 3116 (3115–3117) | +0% | - | 4543 | 358 |
+| `compression-level=6` | 2 | 6.21 (6.09–6.32) | -11% | 11.2 | 48 | 21 | 3107 (3106–3108) | +0% | - | 4543 | 358 |
+| `compression-level=7` | 3 | 6.55 (6.52–7.59) | -6% | 11.7 | 48 | 21 | 3120 (3118–3120) | +0% | - | 4543 | 358 |
+| `async-compression=false` | 2 | 6.23 (6.13–6.34) | -11% | 11.6 | 51 | 25 | 3106 (3106–3107) | +0% | - | 4543 | 358 |
+| `async-workers=2` | 3 | 6.38 (6.19–6.97) | -9% | 11.6 | 45 | 21 | 680 (679–680) | -78% | - | 4543 | 358 |
+| `async-workers=4` | 3 | 6.59 (6.32–6.61) | -6% | 11.5 | 49 | 19 | 855 (854–856) | -73% | - | 4543 | 358 |
+| `async-workers=8` | 3 | 6.70 (6.43–6.86) | -4% | 12.0 | 55 | 21 | 1203 (1203–1204) | -61% | - | 4543 | 358 |
+| `autosave-every-30s` | 3 | 6.73 (6.45–6.78) | -4% | 12.0 | 102 | 20 | 3117 (3116–3118) | +0% | - | 4543 | 358 |
+| `auto-save=off` | 3 | 6.45 (6.42–6.63) | -8% | 11.8 | 48 | 22 | 3119 (3118–3120) | +0% | - | 4543 | 358 |
+| `gc-period=1200` | 3 | 6.76 (6.47–7.08) | -3% | 12.1 | 190 | 28 | 2980 (2979–2981) | -4% | - | 4543 | 358 |
+| `no-entities` | 3 | 4.91 (4.68–5.68) | -30% | 10.2 | 41 | 19 | 3115 (3115–3116) | +0% | - | 4543 | 358 |
+| `mobs=300` | 3 | 12.06 (11.73–12.70) | +72% | 19.4 | 58 | 34 | 3115 (3015–3123) | +0% | - | 4543 | 358 |
+| `items=2000` | 3 | 10.60 (10.56–11.34) | +51% | 17.7 | 82 | 31 | 3122 (3122–3123) | +0% | - | 4543 | 358 |
+| `protocols=3` | 3 | 7.12 (7.03–7.81) | +2% | 13.9 | 72 | 26 | 3525 (3522–3530) | +13% | - | 4543 | 358 |
+| `players-standing` | 3 | 6.44 (6.28–6.76) | -8% | 8.1 | 33 | 13 | 2898 (2896–2900) | -7% | - | 2179 | 343 |
 
-These three ran an hour later, when the PC was quieter: all three are ~11% faster than `defaults` by the same amount, so that difference is drift, not an effect. / Estas tres se ejecutaron una hora después, con el PC más tranquilo: las tres salen ~11% más rápidas que `defaults` en la misma medida, así que esa diferencia es deriva, no un efecto.
+#### New terrain (32 threads; players at 10 blocks/s on an empty world with the same seed, 2 runs each)
+
+| Variant | Runs | ms/tick median (min–max) | vs gen-defaults | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs gen-defaults | main MB used | loaded chunks | ticking chunks |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `gen-defaults` | 2 | 11.06 (10.28–11.85) | - | 23.1 | 86 | 143 | 3291 (2989–3594) | - | - | 9109 | 356 |
+| `gen-population-queue=8` | 2 | 9.98 (9.75–10.22) | -10% | 19.5 | 81 | 149 | 3580 (3548–3612) | +9% | - | 9109 | 356 |
+| `gen-population-queue=128` | 2 | 9.54 (9.33–9.74) | -14% | 18.9 | 78 | 140 | 3623 (3623–3624) | +10% | - | 9115 | 356 |
+| `gen-async-workers=2` | 2 | 9.41 (9.39–9.42) | -15% | 13.9 | 85 | 122 | 1123 (1123–1123) | -66% | - | 9086 | 344 |
+| `gen-async-workers=4` | 2 | 9.24 (9.23–9.25) | -16% | 16.8 | 72 | 122 | 1304 (1303–1305) | -60% | - | 9105 | 355 |
+| `gen-async-workers=8` | 2 | 9.15 (9.14–9.15) | -17% | 17.5 | 79 | 122 | 1666 (1666–1666) | -49% | - | 9113 | 356 |
+| `gen-view-distance=8` | 2 | 8.62 (8.59–8.65) | -22% | 17.3 | 55 | 108 | 3442 (3442–3443) | +5% | - | 5617 | 356 |
 
 #### Compression of real chunk data (`network.compression-level`)
 
@@ -213,16 +246,6 @@ compressed with `libdeflate`, as `ZlibCompressor` does / 300 chunks del mundo de
 | 7 | 0.048 | 912 | 8.4% |
 | 9 | 0.126 | 902 | 8.3% |
 
-#### The profiles on the same load (timings on, so all numbers are a little higher)
-
-| Profile | ms/tick | vs no profile | p95 ms | worst ms | CPU % | RSS MB | vs no profile | loaded chunks | random ticking ms | entities ms | chunk loading ms |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| (none) | 6.67 | - | 11.7 | 47 | 25 | 3108 | - | 4543 | 3.13 | 2.07 | 0.85 |
-| `lobby` | 2.83 | -58% | 7.1 | 30 | 6 | 560 | -82% | 2034 | 0.00 | 1.99 | 0.53 |
-| `minigames` | 3.00 | -55% | 7.5 | 29 | 6 | 573 | -82% | 2562 | 0.00 | 2.05 | 0.62 |
-| `survival` | 6.32 | -5% | 11.1 | 42 | 21 | 1165 | -63% | 3079 | 3.13 | 2.10 | 0.68 |
-| `low-resources` | 4.62 | -31% | 9.1 | 37 | 14 | 558 | -82% | 2034 | 1.49 | 2.12 | 0.55 |
-
 #### Flying over new terrain: a limit no setting fixes
 
 With the 10 players moving at 40 blocks/s (elytra speed) over an empty world, the server ran out of main-thread
@@ -234,44 +257,38 @@ size changes the outcome, so no profile can prevent it. The simulated players ne
 on a real connection does, so this should be confirmed with real clients before changing code; meanwhile the advice
 for open worlds is the usual one: pre-generate the map or use a world border. This is listed as a follow-up in the PR.
 
-#### Re-check on the final base
+#### Re-check on the final base (32 threads, 2 runs each)
 
-`next` moved while the benchmark ran (updater, workflows, wizard, start-up hooks). Five key variants were run again
-(2 repeats each) on the exact code of this change; the results match the tables above within noise. The two profile
-rows have timings on, the other three do not.
-
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs defaults | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs defaults | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `defaults` | 2 | 6.09 | - | 11.1 | 51 | 22 | 3112 | 391 | 4543 | 358 | 0 |
-| `tick-radius=0` | 2 | 2.68 | -56% | 7.1 | 37 | 6 | 2869 | 156 | 4543 | 0 | 0 |
-| `async-workers=4` | 2 | 5.81 | -5% | 10.7 | 43 | 17 | 850 | 387 | 4543 | 358 | 0 |
-| `profile=lobby` | 2 | 2.85 | -53% | 7.2 | 46 | 7 | 559 | 128 | 2034 | 0 | 0 |
-| `profile=survival` | 2 | 6.28 | +3% | 11.0 | 41 | 20 | 1164 | 370 | 3079 | 358 | 0 |
+| `defaults` | 2 | 6.09 (5.98–6.20) | - | 11.1 | 51 | 22 | 3112 (3108–3117) | - | - | 4543 | 358 |
+| `tick-radius=0` | 2 | 2.68 (2.67–2.69) | -56% | 7.1 | 37 | 6 | 2869 (2868–2869) | -8% | - | 4543 | 0 |
+| `async-workers=4` | 2 | 5.81 (5.78–5.84) | -5% | 10.7 | 43 | 17 | 850 (849–851) | -73% | - | 4543 | 358 |
+| `profile=lobby` | 2 | 2.85 (2.84–2.86) | -53% | 7.2 | 46 | 7 | 559 (558–561) | -82% | - | 2034 | 0 |
+| `profile=survival` | 2 | 6.28 (6.26–6.30) | +3% | 11.0 | 41 | 20 | 1164 (1163–1164) | -63% | - | 3079 | 358 |
 
 #### What mattered and what did not
 
-- **Random block ticking is the biggest cost.** `chunk-ticking.tick-radius` 3 → 0 cut tick time by 59% and the main
-  thread's memory by 60%; 3 → 2 cut 34%; 6 more than doubled it. `blocks-per-subchunk-per-tick` 1 cut 25%, 10 added 43%.
-  This is why `lobby` and `minigames` turn it off and `low-resources` lowers it. Turning it off only for grass and
-  leaves (`disable-block-ticking`) moved less than the noise (−9%), so no profile uses it.
-- **Async workers cost memory, not speed.** Each worker that has done work holds ~85 MB: 30 workers 3.1 GB, 8 workers
-  1.2 GB, 4 workers 0.85 GB, 2 workers 0.68 GB, with no slower ticks. Even while generating new terrain for players
-  moving at 10 blocks/s, 2 workers kept up (same chunks generated, same TPS). An idle server uses 153 MB because workers
-  only start when needed.
-- **Entities cost what you would expect.** 60 moving mobs + 300 items took ~2 ms per tick; 240 extra moving mobs +5 ms
-  (≈0.02 ms per mob), 1,700 extra items +3.6 ms (≈0.002 ms per item). No existing setting limits them, so `/perf check`
-  names them instead.
-- **View distance changes memory and data sent, not tick time here.** 16 → 6 loaded 55% fewer chunks, used 50 MB less
-  main-thread memory (≈0.02 MB per chunk, the figure `/perf check` uses for "memory per world") and generated 30% fewer
-  new chunks, but the mean tick did not move beyond noise. The real gain is bandwidth and client load, which this
-  benchmark cannot see, so profiles lower it moderately.
-- **Serving three client versions at once** cost +410 MB and +6% CPU (every chunk is encoded once per protocol), with no
-  change in tick time.
-- **Did not matter (within noise):** `chunk-sending.per-tick` 4/8 (16 raised the 95th percentile tick from 13.5 to
-  17.4 ms), `network.compression-level` 1/6/7 for tick time (compression runs on the workers), `auto-save` on/off,
-  `ticks-per.autosave`, `memory.garbage-collection.period`, `chunk-generation.population-queue-size` 8/32/128.
-  Saving every 30 s or collecting garbage every minute only made the worst tick longer (102 ms and 190 ms), so the
-  defaults stay.
+- **Random block ticking is the biggest cost.** `chunk-ticking.tick-radius` 3 → 0: 7.7 → 4.1 ms per tick on 4 cores
+  (7.0 → 2.9 ms on 32 threads), and the main thread used 118 MB instead of 328 MB (checked with the memory actually in
+  use, not only what PHP reserved). 3 → 2: −34%; 3 → 6: more than double. `blocks-per-subchunk-per-tick` 1: −25%,
+  10: +43%. Turning it off only for grass and leaves (`disable-block-ticking`) moved less than the noise (−9%).
+- **Async workers cost memory, not speed, and only on big machines.** About 85 MB per worker that has done work: on
+  32 threads `auto` means 30 workers and 3.1 GB, 4 workers 0.85 GB, with no slower ticks; generation at 10 blocks/s was
+  the same with 2, 4, 8 or 30 workers. On 1-4 cores `auto` already gives 2, so a cap changes nothing there. An idle
+  server uses 153 MB because workers only start when needed.
+- **Entities:** ≈0.02 ms per moving mob and ≈0.002 ms per dropped item per tick. No existing setting limits them.
+- **View distance changes memory and the data sent, not tick time here.** 16 → 6 loaded 55% fewer chunks and generated
+  30% fewer new chunks; main-thread memory was ≈0.02 MB lower per chunk. The mean tick did not move beyond noise. The
+  real gain (bandwidth, client load) needs real clients to measure.
+- **Three client versions at once:** +410 MB and +6% CPU (every chunk is encoded once per protocol), same tick time.
+- **Within noise:** `chunk-sending.per-tick` 4/8 (16 raised the 95th percentile tick from 13.5 to 17.4 ms),
+  `network.compression-level` 1/6/7 for tick time, `auto-save` on/off, `ticks-per.autosave`,
+  `memory.garbage-collection.period`, `chunk-generation.population-queue-size` 8/32/128. Saving every 30 s or collecting
+  garbage every minute only made the worst tick longer (102 and 190 ms).
+- **What the profiles do on a small machine:** `lobby` and `minigames` roughly halve the tick and cut memory by about
+  40%; `low-resources` −36% tick and −18% memory while crops still grow; `survival` keeps farms growing, so its tick
+  time stays the same and it only saves the memory of the smaller view distance.
 
 #### Upstream defaults under review ("Operational defaults for small self-hosted servers")
 
@@ -283,38 +300,40 @@ rows have timings on, the other three do not.
 | `NetworkSession` / `StandardPacketBroadcaster` buffer reuse | Not exercised: packet encoding per player needs real sessions. | **No evidence.** Stays out. |
 | `GarbageCollectorManager` log level | Logging only; the GC itself is unchanged. `gc-period=1200` showed GC pauses up to 190 ms, so seeing slow GC runs in the log is useful, but that is not a performance change. | **Not a performance change.** Up to the owner. |
 
-#### New toggles
+#### New settings
 
-No new setting was added. The two real costs the benchmark found that no profile can fully fix:
+No new setting was added. Two real costs have no complete fix in a profile:
 
-1. **`settings.async-workers: auto` on big machines.** Upstream's formula is "CPU threads − 2", so a 32-thread PC gets
-   30 workers and ~3.1 GB of memory once they have all done work, while 2-8 workers kept up with everything measured
-   (including generation at 10 blocks/s; at 40 blocks/s every worker count crashed, see above). A setting already exists, which is why the profiles use it, but
-   the default stays expensive for owners who pick no profile. Proposal (not implemented, it needs a hook in
-   `Server.php` and a new `pocketmine.yml` key): cap `auto` at 8 workers. Saving: ~1.9 GB on this machine.
-2. **Entities.** ≈0.02 ms per moving mob and ≈0.002 ms per dropped item per tick, with no limit in core. A cap or a
-   shorter item despawn time changes gameplay, so it belongs in a plugin (clear-lag style); `/perf check` reports the
-   counts per world and names the dominant entity type instead.
+1. **`settings.async-workers: auto` on big machines.** "CPU threads − 2" gives a 32-thread PC 30 workers and ~3.1 GB
+   once they have all worked, with no measured gain over 4. The profiles cap it at 4, but owners who choose no profile
+   keep the expensive default. Proposal (not implemented: it needs a hook in `Server.php` and a new `pocketmine.yml`
+   key): cap `auto` itself at 8. It changes nothing on machines with 10 cores or fewer and saves ~1.9 GB on this one.
+2. **Entities** have no limit in core. A cap or a shorter item despawn time changes gameplay, so it belongs in a plugin
+   (clear-lag style); `/perf check` reports the counts per world and names the dominant entity type instead.
+
+The raw results of every run are in `tools/fenix-bench/results/` (`php tools/fenix-bench/table.php <file>` prints them).
 
 ### For developers
 
-- Code: `src/fenix/performance/` (profiles, overlay, command, diagnosis). Data: `resources/fenix/performance-profiles/*.yml`.
-  Texts: `resources/fenix-translations/{eng,spa}.ini` (`pocketmine.fenix.performance.*`).
-  Tests: `tests/phpunit/fenix/performance/`. Benchmark: `tools/fenix-bench/`.
-- Hooks into upstream-owned files (each one line, marked `//Fenix:`), to re-apply after merging upstream:
+- Code: `src/fenix/performance/` (profiles, allow-list, overlay, selection file, command, diagnosis). Data:
+  `resources/fenix/performance-profiles/*.yml`. Texts: `resources/fenix-translations/{eng,spa}.ini`
+  (`pocketmine.fenix.performance.*`). Tests: `tests/phpunit/fenix/performance/`. Benchmark: `tools/fenix-bench/`.
+- Hooks into upstream-owned files, each one line marked `//PocketMine-Fenix:`, to re-apply after merging upstream:
   - `src/ServerConfigGroup.php`: `getProperty()`, `getConfigString()`, `getConfigInt()`, `getConfigBool()` ask
     `ProfileOverlay` for the value (4 lines).
-  - `src/command/defaults/TimingsCommand.php`: the upload host goes through `TimingsHost::resolve()` (1 line).
-  - The command and its permission are registered in Fenix's own `src/fenix/FenixCommands.php`; no other upstream file
-    is touched.
-- The check gets its once-per-tick callback by registering itself as a `NetworkInterface` while it runs (public API,
-  no edit in `src/network`).
-- API for the first-run wizard (or plugins): `pocketmine\fenix\performance\PerformanceProfiles`:
-  `getAll()`, `get($name)`, `recommend(GameMode $gameMode, int $maxPlayers, ?int $totalRamMb, ?int $cores)`,
-  `select(Config $serverProperties, ?string $name)` (caller saves) and `getSelected(Config)`.
+  - `src/command/defaults/TimingsCommand.php`: `TimingsHost::filterMode()` on the mode and `TimingsHost::resolve()` on
+    the upload host (2 lines).
+  - The command and its permission are registered in `src/fenix/FenixCommands.php` and the check is driven from
+    `FenixHooks::onTick()`, both Fenix-owned files.
+- API for the first-run wizard (not wired yet) or plugins, `pocketmine\fenix\performance\PerformanceProfiles`:
+  `getAll()`, `get($name)`, `recommend(GameMode $gameMode, int $maxPlayers, ?int $totalRamMb, ?int $cores)` (memory and
+  cores are detected when null; memory only on Linux), `select(Config $serverProperties, ?string $name)` for a new
+  server (the caller saves), `selectInFile($path, $name)` for a server that is already set up, `getSelected()`.
   `ProfileOverlay::preview($dataPath, $name)` tells what a profile would change without writing anything.
-- Run the benchmark: `php tools/fenix-bench/run.php --work=<folder outside the repo> --suite=settings`
-  (suites: `settings`, `generation`, `profiles`, `idle`; `--list` shows the variants).
+- Run the benchmark: `php tools/fenix-bench/run.php --work=<new folder outside the repo> --suite=small --cores=4 --interleave`
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`; `--list` shows
+  the variants). `php tools/fenix-bench/table.php <results.json>` prints a table. The raw results behind this page are
+  in `tools/fenix-bench/results/`.
 
 ---
 
@@ -322,7 +341,9 @@ No new setting was added. The two real costs the benchmark found that no profile
 
 PocketMine-Fenix incluye **perfiles de rendimiento** (conjuntos de ajustes listos para los tipos de servidor más
 comunes) y una **revisión de rendimiento integrada** que te dice, con palabras sencillas, en qué gasta el tiempo tu
-servidor y qué cambiar. Todo se decidió midiendo, no adivinando: el método y los números del benchmark están al final.
+servidor y qué cambiar. Los valores de los perfiles salen de mediciones; el método, los datos en bruto y todos los
+números están al final. El tiempo de tick varía alrededor de ±15% entre ejecuciones idénticas en un PC compartido, así
+que diferencias pequeñas significan "sin diferencia".
 
 ### En tres pasos
 
@@ -338,185 +359,215 @@ servidor y qué cambiar. Todo se decidió midiendo, no adivinando: el método y 
 | `/perf check [segundos]` | Mide el servidor 30 s (de 5 a 300) y muestra un informe. También `/perf diagnose`. |
 | `/perf profiles` | Lista los perfiles. El activo lleva un `*`. |
 | `/perf profile` | Muestra el perfil activo y, para cada ajuste, si se aplica o se mantiene tu propio valor. |
-| `/perf profile <nombre>` | Elige un perfil (se guarda en `server.properties` y se aplica al siguiente arranque). |
+| `/perf profile <nombre>` | Elige un perfil (una línea en `server.properties`, se aplica al siguiente arranque). |
 | `/perf profile none` | Deja de usar un perfil. |
 
-`/performance` es el nombre largo de `/perf`. Permiso: `pocketmine.command.performance` (operadores).
+`/performance` es el nombre largo de `/perf`. Permiso: `pocketmine.command.performance` (operadores). Cada cambio de
+perfil se anuncia a los operadores y queda en el log de la consola, con quién lo hizo.
 
 ### Los perfiles
 
 | Perfil | Para qué | Ajuste | Valor | Por qué |
 |---|---|---|---|---|
-| **`lobby`** | Hub o lobby: un mapa pequeño ya construido donde los jugadores esperan, hablan y eligen juego. No hace falta que nada crezca. | `server.properties` `view-distance` | `6` | 6 chunks bastan para ver un lobby: un 55% menos de chunks cargados que con 16 (2034 frente a 4543 en el benchmark), así que menos memoria y menos datos enviados a cada jugador. |
-|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | `0` | Apaga el tick aleatorio de bloques (cultivos, césped, hojas, hielo): el mayor coste medido, -59% de tiempo de tick (7,0 -> 2,9 ms). |
-|  |  | `pocketmine.yml` `settings.async-workers` | `4` | Un lobby no genera terreno, así que 4 workers en segundo plano sobran; cada worker usa unos 85 MB (30 workers: 3,1 GB, 4 workers: 0,85 GB). |
-| **`minigames`** | Arenas y minijuegos (BedWars, SkyWars, duelos, parkour): mapas ya construidos que se reinician tras cada ronda. | `server.properties` `view-distance` | `8` | 8 chunks siguen mostrando una arena entera; un 44% menos de chunks cargados que con 16 (2562 frente a 4543), así que menos memoria y menos datos por jugador. |
-|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | `0` | Las arenas no necesitan que crezcan cultivos ni que caigan hojas; apagar el tick aleatorio de bloques bajó el tiempo de tick un 59% (7,0 -> 2,9 ms). |
-|  |  | `pocketmine.yml` `settings.async-workers` | `4` | Las arenas ya construidas no generan terreno, así que 4 workers en segundo plano sobran; cada worker usa unos 85 MB de memoria. |
-| **`survival`** | Supervivencia o creativo de mundo abierto: las granjas crecen, los jugadores exploran y se sigue generando terreno nuevo. | `server.properties` `view-distance` | `10` | 10 chunks siguen dando una vista amplia con un tercio menos de chunks cargados que con 16 (3079 frente a 4543), así que menos memoria y menos datos por jugador. |
-|  |  | `pocketmine.yml` `settings.async-workers` | `8` | 8 workers en segundo plano en vez de uno por hilo de CPU: generar terreno nuevo a 10 bloques/s fue igual de rápido que con 30 (6042 frente a 6044 chunks), usando 1,7 GB de memoria en vez de 3,3 GB. |
-| **`low-resources`** | VPS pequeño, Raspberry Pi, PC viejo o hosting gratis (1-2 núcleos, 1-2 GB de RAM): cualquier modo de juego, lo más ligero posible. | `server.properties` `view-distance` | `6` | Un 55% menos de chunks cargados que con 16 (2034 frente a 4543 en el benchmark): menos memoria y muchos menos datos que enviar por una conexión lenta. |
-|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | `2` | Cultivos y césped siguen creciendo cerca de los jugadores, pero en 158 chunks en vez de 358: -34% de tiempo de tick (7,0 -> 4,6 ms). |
-|  |  | `pocketmine.yml` `settings.async-workers` | `2` | 2 workers en segundo plano en vez de uno por núcleo: cada worker usa unos 85 MB, y con 2 los ticks no fueron más lentos (680 MB en total frente a 3,1 GB con 30). |
+| **`lobby`** | Hub o lobby: un mapa pequeño ya construido donde los jugadores esperan, hablan y eligen juego. No hace falta que nada crezca. | `server.properties` `view-distance` | 6 | 6 chunks bastan para ver un lobby: un 55% menos de chunks cargados que con 16 en el benchmark (2034 frente a 4543), así que menos memoria y menos datos enviados a cada jugador. |
+|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | 0 | Apaga el tick aleatorio de bloques (cultivos, césped, hojas, hielo), el mayor coste medido: en una máquina de 4 núcleos el tick pasó de 7,7 a 4,1 ms y el hilo principal usó 118 MB en vez de 328 MB. |
+|  |  | `pocketmine.yml` `settings.async-workers` | máx. 4 | Como máximo 4 workers en segundo plano (un lobby no genera terreno). Las máquinas de 6 núcleos o menos ya tienen 4 o menos, así que ahí no cambia nada; en un PC de 32 hilos la memoria bajó de 3,1 GB a 0,85 GB. |
+| **`minigames`** | Arenas y minijuegos (BedWars, SkyWars, duelos, parkour): mapas ya construidos que se reinician tras cada ronda. | `server.properties` `view-distance` | 8 | 8 chunks siguen mostrando una arena entera: un 44% menos de chunks cargados que con 16 en el benchmark (2562 frente a 4543), así que menos memoria y menos datos por jugador. |
+|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | 0 | Las arenas no necesitan que crezcan cultivos ni que caigan hojas; apagar el tick aleatorio de bloques bajó el tick de 7,7 a 4,1 ms en una máquina de 4 núcleos y el hilo principal de 328 a 118 MB. |
+|  |  | `pocketmine.yml` `settings.async-workers` | máx. 4 | Como máximo 4 workers en segundo plano (las arenas ya construidas no generan terreno). Las máquinas de 6 núcleos o menos ya tienen 4 o menos; en las más grandes cada worker de menos son unos 85 MB. |
+| **`survival`** | Supervivencia o creativo de mundo abierto: las granjas crecen, los jugadores exploran y se sigue generando terreno nuevo. | `server.properties` `view-distance` | 10 | 10 chunks siguen dando una vista amplia con un tercio menos de chunks cargados que con 16 en el benchmark (3079 frente a 4543), así que menos memoria y menos datos por jugador. |
+|  |  | `pocketmine.yml` `settings.async-workers` | máx. 4 | Como máximo 4 workers en segundo plano: con jugadores explorando a 10 bloques/s se generó el mismo terreno nuevo con 2, 4, 8 o 30 workers (unos 6040 chunks en 45 s). Las máquinas de 6 núcleos o menos ya tienen 4 o menos. |
+| **`low-resources`** | VPS pequeño, Raspberry Pi, PC viejo o hosting gratis (1-4 núcleos, 1-2 GB de RAM): cualquier modo de juego, lo más ligero posible sin que dejen de crecer los cultivos. | `server.properties` `view-distance` | 6 | Un 55% menos de chunks cargados que con 16 en el benchmark (2034 frente a 4543): menos memoria y muchos menos datos que enviar por una conexión lenta. |
+|  |  | `pocketmine.yml` `chunk-ticking.tick-radius` | 2 | Cultivos y césped siguen creciendo cerca de los jugadores, pero en 158 chunks en vez de 358: junto con view-distance 6 el tick pasó de 7,7 a 5,0 ms en una máquina de 4 núcleos. |
 
-Los ajustes que un perfil no lista mantienen tu valor o el de Fenix. `survival` deja a propósito el tick aleatorio de bloques por defecto: las granjas tienen que seguir creciendo.
+Los ajustes que un perfil no lista mantienen tu valor o el de Fenix. `survival` deja a propósito el tick aleatorio de bloques por defecto: las granjas tienen que seguir creciendo, así que en una máquina pequeña ahorra memoria pero no hace el tick más rápido.
 
-### Cómo se aplica un perfil (y por qué es seguro)
+### Cómo se aplica un perfil, exactamente
 
-- La elección es una línea en `server.properties`: `performance-profile=survival`. También puedes arrancar con
-  `--performance-profile=survival`. El asistente del primer arranque puede ponerla por ti.
-- Los valores del perfil se aplican **en memoria** al arrancar. Fenix nunca los escribe en tu `pocketmine.yml` ni en tu
-  `server.properties`.
-- **Tus valores siempre ganan.** Si un ajuste de tus archivos es distinto del valor que trae Fenix, el perfil no lo
-  toca, y la consola lo dice al arrancar:
-  `Se mantienen tus propios valores (el perfil nunca cambia lo que editaste a mano): view-distance=12`.
-  Un valor dado en la línea de comandos (`--view-distance=12`) también gana.
-- **Actualizaciones:** los perfiles son parte de Fenix, así que una actualización puede traer perfiles mejor ajustados
-  sin tocar tus archivos.
-- **Deshacer:** `/perf profile none` (o borra la línea) y reinicia. No hay nada más que restaurar.
-- Un perfil solo cambia ajustes que ya existen; todos están documentados en `pocketmine.yml` o `server.properties`, así
-  que siempre puedes ajustarlos a mano.
+La elección es una línea en `server.properties`: `performance-profile=survival` (o arranca con
+`--performance-profile=survival`). `/perf profile <nombre>` cambia **solo esa línea** en el disco: vuelve a leer el
+archivo y deja el resto de líneas y comentarios como están, así que se conservan los cambios que hagas con el servidor
+encendido (por ejemplo en el editor de archivos del panel del hosting).
+
+Al arrancar, para cada ajuste del perfil, en este orden:
+
+1. Un valor dado en la línea de comandos (`--view-distance=12`) gana.
+2. Un ajuste listado en `performance-profile-keep` en `server.properties` nunca se toca, por ejemplo
+   `performance-profile-keep=view-distance,settings.async-workers`.
+3. Un valor de tu archivo **distinto del que trae Fenix** gana, y la consola lo dice al arrancar:
+   `Se mantienen tus propios valores (cambiados a mano o listados en performance-profile-keep): view-distance=12`.
+4. Si no, se usa el valor del perfil. Esto incluye un valor que pusiste a propósito igual al de fábrica: por ejemplo
+   `view-distance=16` es el valor por defecto, así que el perfil lo cambia. Usa la regla 2 para conservarlo.
+5. `settings.async-workers` es un **tope**: el servidor usa el menor entre el valor del perfil y lo que da `auto` en esta
+   máquina (núcleos de CPU − 2, y 2 en máquinas de 4 núcleos o menos). Un perfil nunca da a una máquina más workers
+   que el valor por defecto.
+
+Los valores se aplican solo en memoria; Fenix nunca los escribe en tus archivos. Un valor de `server.properties` que un
+plugin cambia con el servidor encendido se usa tal cual. Los perfiles solo pueden cambiar los ajustes listados en el
+código (`ProfileKeys`) y dentro de rangos fijos: distancia de visión, tick aleatorio de bloques, envío de chunks y cola
+de generación, workers asíncronos y nivel de compresión; nunca nada sobre guardar datos, inicio de sesión, seguridad de
+red o límites de memoria. Los perfiles son parte de Fenix, así que una actualización puede traer perfiles mejor
+ajustados; se deshace con `/perf profile none` (o borrando la línea) y reiniciando.
+
+**Asistente del primer arranque:** ofrecer un perfil en el asistente está previsto pero no forma parte de este cambio.
+El asistente puede hacerlo con `PerformanceProfiles::recommend()` y `PerformanceProfiles::select()` (ver "Para
+desarrolladores").
 
 ### Cómo leer `/perf check`
 
-Salida real de `/perf check` en `next` con la carga del benchmark, 300 mobs y 1.200 objetos tirados, sin perfil (los jugadores simulados no son jugadores reales, por eso el informe muestra 0 jugadores):
+Salida real de `/perf check` en `next` con la carga del benchmark, 300 mobs y 1.200 objetos tirados y sin perfil (los jugadores simulados no son jugadores reales, por eso el informe muestra 0 jugadores):
 
 ```
 === Informe de rendimiento (30 s, 600 ticks) ===
-TPS 20.0/20 | tick medio 14.9 ms de 50 ms (30% ocupado) | tick más lento 46.9 ms | 0 ticks de más de 50 ms
+TPS 20.0/20 | tick medio 15.5 ms de 50 ms (31% ocupado) | tick más lento 61.2 ms | 2 ticks de más de 50 ms
 Veredicto: sano. Al servidor le sobra tiempo en cada tick.
 Perfil de rendimiento: ninguno
 
 En qué se va el tiempo de cada tick (ms por tick, parte del tick):
-10.2 ms   68%  Entidades (mobs, objetos, proyectiles)
-3.10 ms   21%  Tick aleatorio de bloques (cultivos, césped, hojas)
-0.86 ms    6%  Cargar chunks del disco
-0.24 ms    2%  Plugins (tareas y eventos)
-0.14 ms    1%  Red (paquetes, compresión)
-0.12 ms    1%  Recoger resultados asíncronos
-0.11 ms    1%  Recolector de basura de PHP
-0.08 ms    1%  Preparar chunks para los jugadores
-0.07 ms    0%  Otro trabajo del servidor
+10.7 ms   69%  Entidades (mobs, objetos, proyectiles)
+3.06 ms   20%  Tick aleatorio de bloques (cultivos, césped, hojas)
+0.96 ms    6%  Cargar chunks del disco
+0.25 ms    2%  Plugins (tareas y eventos)
+0.13 ms    1%  Recolector de basura de PHP
+0.13 ms    1%  Red (paquetes, compresión)
+0.13 ms    1%  Recoger resultados asíncronos
+0.09 ms    1%  Preparar chunks para los jugadores
+0.09 ms    1%  Otro trabajo del servidor
 
 Mundos (la memoria es una estimación según los chunks cargados):
-world: 4207 chunks cargados (360 con tick), 1655 entidades (1209 objetos tirados), 0 jugadores, ~84 MB
-Memoria: hilo principal 374 MB de 1024 MB de límite; 30 workers asíncronos (cada worker es un hilo aparte con su propia memoria)
+world: 4207 chunks cargados (360 con tick), 1633 entidades (1193 objetos tirados), 0 jugadores, ~84 MB
+Memoria: hilo principal 372 MB de 1024 MB de límite; 30 workers asíncronos (cada worker es un hilo aparte con su propia memoria)
 
 Plugins (ms por tick):
-0.24 ms  FenixBench v1.0.0
+0.25 ms  FenixBench v1.0.0
 
 Sugerencias:
-- El tick aleatorio de bloques gasta 3.10 ms por tick. Baja chunk-ticking.tick-radius en pocketmine.yml (ahora 3) o chunk-ticking.blocks-per-subchunk-per-tick (ahora 3); en lobbies y minijuegos usa el perfil "lobby" o "minigames", que lo apagan.
-- Las entidades gastan 10.2 ms por tick y 1209 de ellas son objetos tirados en el mundo "world" (cada objeto cuesta unos 0,002 ms por tick). Límpialos con un plugin de clear-lag o busca la granja o máquina que los genera.
-Informe completo guardado en timings/performance_2026-11-28_12.29.45.txt
+- El tick aleatorio de bloques gasta 3.06 ms por tick. Baja chunk-ticking.tick-radius en pocketmine.yml (ahora 3) o chunk-ticking.blocks-per-subchunk-per-tick (ahora 3); en lobbies y minijuegos usa el perfil "lobby" o "minigames", que lo apagan.
+- Las entidades gastan 10.7 ms por tick y 1193 de ellas son objetos tirados en el mundo "world" (cada objeto cuesta unos 0,002 ms por tick). Límpialos con un plugin de clear-lag o busca la granja o máquina que los genera.
+Informe completo guardado en timings/performance_2026-11-28_19.15.09.txt
 ```
 
 - **TPS / tick medio**: un servidor de Minecraft trabaja 20 veces por segundo, así que cada "tick" tiene 50 ms. El
   informe muestra cuánto de esos 50 ms se usa. Por debajo del 60% va holgado.
-- **En qué se va el tiempo**: los timings integrados, agrupados en pocas categorías sencillas. Suman el tick completo.
+- **En qué se va el tiempo**: los timings integrados, agrupados en pocas categorías sencillas que suman el tick completo.
 - **Mundos**: chunks cargados, entidades (los objetos tirados aparte) y jugadores por mundo. La memoria por mundo es una
-  estimación (chunks cargados × la memoria por chunk medida en el benchmark).
+  estimación: chunks cargados × 0,02 MB, la memoria del hilo principal por chunk medida en el benchmark.
 - **Plugins**: tiempo gastado en las tareas y eventos de cada plugin.
-- **Sugerencias**: cada una nombra el ajuste o perfil exacto que cambiar y por qué. Si nada destaca, lo dice.
+- **Sugerencias**: cada una nombra el ajuste o perfil exacto que cambiar. Si nada destaca, lo dice. La revisión no puede
+  saber para qué es tu servidor, así que para elegir perfil muestra las opciones en vez de adivinar.
 
-Coste: si no hay ninguna revisión en marcha, no se añade nada al servidor. Durante la revisión se encienden los timings
-integrados (salvo que ya estuvieran encendidos: entonces se dejan así y el informe cubre desde que los encendiste); los
-timings cuestan un pequeño porcentaje del tick mientras están activos.
+Coste y timings: no se ejecuta nada si no hay ninguna revisión en marcha. Durante la revisión se encienden los timings
+integrados y se apagan al final; si ya estaban encendidos, siguen así y solo se cuentan los segundos medidos. Si alguien
+apaga los timings durante la revisión, se cancela; si alguien los reinicia, el informe lo indica y cubre desde el
+reinicio. (Si escribes `/timings on` durante una revisión, los timings ya están encendidos, así que la revisión los
+apaga igualmente al final: vuelve a escribirlo después.)
 
-### Timings y timings.pmmp.io
+### Timings
 
 `/timings on`, `/timings report` y `/timings paste` funcionan como en upstream. Comprobado el 2026-11-28:
 
-| Host | Estado |
+| `timings.host` | Qué pasa |
 |---|---|
-| `timings.pmmp.io` (antiguo valor por defecto, sigue en el `pocketmine.yml` de servidores creados con PocketMine-MP o Fenix 5.45-5.48) | **Caído.** El proyecto PocketMine-MP está archivado; el host solo responde `301` hacia el código archivado del visor, así que las subidas fallan. |
-| `timings.axolotl-pm.org` (valor por defecto actual) | **Funciona.** Un informe real subido como privado devolvió un id y un token de acceso, y la página del visor lo mostró. |
+| `timings.axolotl-pm.org` (por defecto) | **Funciona.** Un informe real subido como privado devolvió un id y un token de acceso, y la página del visor lo mostró. |
+| `timings.pmmp.io` (antiguo valor por defecto, sigue en el `pocketmine.yml` de servidores creados con PocketMine-MP o Fenix 5.45-5.48) | **Caído**: el proyecto PocketMine-MP está archivado y el host solo responde `301`. Fenix sube a `timings.axolotl-pm.org` y lo avisa. |
+| vacío | **Subidas desactivadas**: `/timings paste` guarda el informe en la carpeta `timings`, como `/timings report`. |
 
-Si `timings.host` es `timings.pmmp.io` (o está vacío), Fenix sube a `timings.axolotl-pm.org` y lo avisa, así que no
-hace falta editar los archivos de configuración antiguos. `/perf check` da un resumen legible sin subir nada, y
-`/timings report` siempre guarda el informe completo en local, en la carpeta `timings`.
+`/perf check` da un resumen legible sin subir nada. Alojamiento: no hace falta hacer nada ahora. Si el visor por defecto
+desaparece, el visor (`pmmp/aikar-timings`, MIT, PHP simple) se puede alojar uno mismo; entonces añade el host viejo a
+`TimingsHost::RETIRED_HOSTS` y apunta `DEFAULT_HOST` y `timings.host` al nuevo.
 
-Alojamiento: no hace falta hacer nada ahora. El visor por defecto lo mantiene Axolotl-PM, el proyecto que sigue el
-upstream de Fenix. Si algún día desaparece, el visor (`pmmp/aikar-timings`, MIT, PHP simple) se puede alojar en
-cualquier hosting PHP pequeño; entonces añade el host viejo a `TimingsHost::RETIRED_HOSTS` y apunta `DEFAULT_HOST` y
-`timings.host` al nuevo.
+### Benchmark
 
-### Benchmark: cómo se midieron los números
+**Dónde.** Rama `next` (PocketMine 5.51.2-dev, Bedrock 26.60) ejecutada desde el código fuente con el PHP 8.4.28 de
+axolotl-pm (`ext-webrtc`, NetherNet activo), en un PC Ryzen 9 9950X (16 núcleos / 32 hilos, 32 GB, Windows 11)
+compartido con otros trabajos. Los perfiles también se midieron como **máquina pequeña**: el proceso del servidor
+limitado a sus primeras 4 (o 2) CPU, y `settings.async-workers` con lo que da `auto` ahí (2), que es también lo que da el
+tope de workers de los perfiles. PocketMine lee el número real de núcleos, así que esa parte no se puede simular; la
+memoria es la del propio servidor, no un límite.
 
-**Dónde y qué.** Rama `next` (NetherGames `stable` + Fenix, PocketMine 5.51.2-dev, Bedrock 26.60), ejecutada desde el
-código fuente con el PHP 8.4.28 de axolotl-pm (con `ext-webrtc`, NetherNet activo), en un Ryzen 9 9950X (16 núcleos /
-32 hilos, 32 GB de RAM, Windows 11). Por eso `settings.async-workers: auto` significa 30 workers en esta máquina.
+**Carga.** `tools/fenix-bench/FenixBench.php` simula jugadores sin cliente de Minecraft: cada uno tiene un cargador y un
+ticker de chunks como un `Player` real, pide chunks a `chunk-sending.per-tick` en el mismo orden, envía cada chunk por
+el `ChunkCache` real (serialización y compresión en los workers asíncronos) y camina a 4,3 bloques/s. Carga por
+defecto: 10 jugadores alrededor del spawn, el cliente pide 16 chunks, 60 mobs que se mueven cada medio segundo, 300
+objetos tirados. Mundo fijo (semilla `20261128`, 10.882 chunks), copiado de nuevo en cada ejecución; 20 s de
+calentamiento y 45 s medidos. Las tablas muestran la mediana con el mínimo y el máximo de las ejecuciones. La CPU es el
+proceso entero (100% = un núcleo); RSS es la memoria del proceso; "main MB used" es la memoria PHP del hilo principal
+realmente en uso.
 
-**Carga.** `tools/fenix-bench/FenixBench.php` es un plugin de script que simula jugadores sin cliente de Minecraft:
-cada jugador simulado tiene un cargador y un ticker de chunks igual que un `Player` real, pide chunks a
-`chunk-sending.per-tick` en el mismo orden en espiral, envía cada chunk por el `ChunkCache` real (serialización y
-compresión en los workers asíncronos, una vez por protocolo) y camina a 4,3 bloques/s, así que los chunks se cargan y
-descargan sin parar. Carga por defecto: 10 jugadores a 160 bloques del spawn, el cliente pide 16 chunks, 60 mobs que se
-mueven cada medio segundo, 300 objetos tirados, 1 protocolo. El mundo es fijo: semilla `20261128`, generado una vez
-(10.882 chunks) y copiado de nuevo en cada ejecución. Cada ejecución: 20 s de calentamiento y 45 s medidos; cada
-variante cambia una sola cosa y se ejecuta 3 veces (generación: 2); la tabla muestra la mediana. El tiempo de tick es la
-medición propia del servidor, la CPU es el proceso entero (todos los hilos, 100% = un núcleo), RSS es la memoria del
-proceso y "main MB" la memoria PHP del hilo principal.
+**Límites.** No hay cliente real, así que el envío por red (ancho de banda, codificación de paquetes por jugador,
+cifrado, `network.async-compression`) no se ejercita. El tiempo de tick varía alrededor de ±15% entre ejecuciones
+idénticas en este PC compartido: diferencias menores son ruido. La memoria y los recuentos de chunks son estables. Las
+ejecuciones de máquina pequeña van intercaladas (cada variante una vez, luego otra...); las de 32 hilos iban agrupadas
+por variante.
 
-**Lo que no puede medir.** No hay cliente real, así que el envío por red (ancho de banda, codificación de paquetes por
-jugador, cifrado, `network.async-compression`, `network.batch-threshold`) no se ejercita; la compresión se mide aparte
-con datos reales de chunks (abajo). En el mismo PC había otros programas: entre repeticiones el tick medio varía
-alrededor de ±15%, así que diferencias menores son ruido. La memoria, los recuentos de chunks y los efectos grandes son
-estables. Una primera pasada en la antigua rama `stable` (PHP 8.3, 23 ejecuciones) dio el mismo resultado: por defecto 7,2 ms, `tick-radius` 2 → 4,9 ms, 0 → 3,2 ms, 6 → 18,2 ms, distancia de visión dentro del ruido.
+Las tablas se dejan con los nombres en inglés de las variantes (son los nombres de los ajustes).
 
-#### Ajustes (carga: jugadores caminando por un mundo ya generado)
+#### Los perfiles en una máquina de 4 núcleos (3 ejecuciones cada uno, intercaladas, timings activos)
 
-La tabla es la misma que en la sección en inglés (los nombres de las variantes son los de los ajustes).
-
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs no-profile | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs no-profile | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `defaults` | 3 | 7.00 | - | 13.5 | 69 | 20 | 3115 | 388 | 4543 | 358 | 0 |
-| `view-distance=8` | 3 | 6.93 | -1% | 13.9 | 41 | 25 | 3061 | 360 | 2562 | 358 | 0 |
-| `view-distance=6` | 3 | 6.14 | -12% | 11.9 | 38 | 21 | 3032 | 338 | 2034 | 358 | 0 |
-| `view-distance=12` | 3 | 6.16 | -12% | 12.3 | 35 | 22 | 3090 | 376 | 3559 | 358 | 0 |
-| `tick-radius=2` | 3 | 4.59 | -34% | 10.3 | 37 | 15 | 3066 | 342 | 4543 | 158 | 0 |
-| `tick-radius=0` | 3 | 2.86 | -59% | 8.0 | 41 | 8 | 2872 | 156 | 4543 | 0 | 0 |
-| `tick-radius=6` | 3 | 14.71 | +110% | 24.8 | 81 | 43 | 3214 | 492 | 4543 | 1317 | 0 |
-| `blocks-per-subchunk=1` | 3 | 5.22 | -25% | 10.8 | 43 | 17 | 3114 | 388 | 4543 | 358 | 0 |
-| `blocks-per-subchunk=10` | 3 | 10.00 | +43% | 17.1 | 57 | 27 | 3112 | 388 | 4543 | 358 | 0 |
-| `per-tick=4` | 3 | 7.07 | +1% | 11.8 | 53 | 19 | 3111 | 386 | 4531 | 358 | 0 |
-| `per-tick=16` | 3 | 7.57 | +8% | 17.4 | 62 | 27 | 3120 | 392 | 4543 | 358 | 0 |
-| `compression-level=1` | 3 | 6.83 | -2% | 12.9 | 48 | 23 | 3116 | 388 | 4543 | 358 | 0 |
-| `compression-level=7` | 3 | 6.55 | -6% | 11.7 | 48 | 21 | 3120 | 388 | 4543 | 358 | 0 |
-| `async-workers=2` | 3 | 6.38 | -9% | 11.6 | 45 | 21 | 680 | 386 | 4543 | 358 | 0 |
-| `async-workers=4` | 3 | 6.59 | -6% | 11.5 | 49 | 19 | 855 | 388 | 4543 | 358 | 0 |
-| `async-workers=8` | 3 | 6.70 | -4% | 12.0 | 55 | 21 | 1203 | 388 | 4543 | 358 | 0 |
-| `autosave-every-30s` | 3 | 6.73 | -4% | 12.0 | 102 | 20 | 3117 | 384 | 4543 | 358 | 0 |
-| `auto-save=off` | 3 | 6.45 | -8% | 11.8 | 48 | 22 | 3119 | 388 | 4543 | 358 | 0 |
-| `gc-period=1200` | 3 | 6.76 | -3% | 12.1 | 190 | 28 | 2980 | 368 | 4543 | 358 | 0 |
-| `no-entities` | 3 | 4.91 | -30% | 10.2 | 41 | 19 | 3115 | 386 | 4543 | 358 | 0 |
-| `mobs=300` | 3 | 12.06 | +72% | 19.4 | 58 | 34 | 3115 | 392 | 4543 | 358 | 0 |
-| `items=2000` | 3 | 10.60 | +51% | 17.7 | 82 | 31 | 3122 | 396 | 4543 | 358 | 0 |
-| `protocols=3` | 3 | 7.12 | +2% | 13.9 | 72 | 26 | 3525 | 416 | 4543 | 358 | 0 |
-| `players-standing` | 3 | 6.44 | -8% | 8.1 | 33 | 13 | 2898 | 198 | 2179 | 343 | 0 |
+| `no-profile` | 3 | 7.74 (7.48–8.90) | - | 14.5 | 59 | 24 | 678 (675–687) | - | 328 | 4543 | 358 |
+| `profile=lobby` | 3 | 3.58 (3.24–3.66) | -54% | 8.8 | 35 | 9 | 386 (385–386) | -43% | 84 | 2034 | 0 |
+| `profile=minigames` | 3 | 3.43 (3.11–3.97) | -56% | 9.3 | 40 | 8 | 400 (398–401) | -41% | 92 | 2562 | 0 |
+| `profile=survival` | 3 | 7.72 (6.30–8.12) | +0% | 14.7 | 50 | 20 | 644 (644–645) | -5% | 308 | 3079 | 358 |
+| `profile=low-resources` | 3 | 4.99 (4.41–5.73) | -36% | 10.9 | 42 | 14 | 559 (558–559) | -18% | 237 | 2034 | 158 |
+| `tick-radius=0` | 3 | 4.13 (3.29–6.68) | -47% | 10.2 | 46 | 10 | 446 (446–447) | -34% | 118 | 4543 | 0 |
 
-#### Terreno nuevo (jugadores a 10 bloques/s en un mundo vacío con la misma semilla)
+#### Los perfiles en una máquina de 2 núcleos (3 ejecuciones cada uno, intercaladas, timings activos)
 
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs no-profile | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs no-profile | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `gen-defaults` | 2 | 11.06 | - | 23.1 | 86 | 143 | 3291 | 691 | 9109 | 356 | 6044 |
-| `gen-population-queue=8` | 2 | 9.98 | -10% | 19.5 | 81 | 149 | 3580 | 689 | 9109 | 356 | 6044 |
-| `gen-population-queue=128` | 2 | 9.54 | -14% | 18.9 | 78 | 140 | 3623 | 689 | 9115 | 356 | 6044 |
-| `gen-async-workers=2` | 2 | 9.41 | -15% | 13.9 | 85 | 122 | 1123 | 691 | 9086 | 344 | 6136 |
-| `gen-async-workers=4` | 2 | 9.24 | -16% | 16.8 | 72 | 122 | 1304 | 688 | 9105 | 355 | 6037 |
-| `gen-async-workers=8` | 2 | 9.14 | -17% | 17.5 | 79 | 122 | 1666 | 689 | 9113 | 356 | 6042 |
-| `gen-view-distance=8` | 2 | 8.62 | -22% | 17.3 | 55 | 108 | 3442 | 588 | 5617 | 356 | 4204 |
+| `no-profile` | 3 | 13.17 (8.73–36.62) | - | 31.3 | 113 | 27 | 687 (678–688) | - | 328 | 4543 | 358 |
+| `profile=lobby` | 3 | 3.54 (3.36–3.89) | -73% | 9.4 | 34 | 8 | 386 (385–387) | -44% | 84 | 2034 | 0 |
+| `profile=minigames` | 3 | 3.76 (3.51–19.74) | -71% | 10.4 | 67 | 8 | 399 (399–399) | -42% | 92 | 2562 | 0 |
+| `profile=survival` | 3 | 15.20 (8.79–15.70) | +15% | 34.6 | 144 | 29 | 646 (644–647) | -6% | 307 | 3079 | 358 |
+| `profile=low-resources` | 3 | 8.72 (7.41–9.48) | -34% | 22.7 | 77 | 20 | 558 (558–560) | -19% | 237 | 2034 | 158 |
+| `tick-radius=0` | 3 | 5.40 (5.06–7.50) | -59% | 13.6 | 72 | 8 | 446 (445–449) | -35% | 118 | 4543 | 0 |
 
-#### Extra variants (same load as the settings table) / Variantes extra (misma carga que la tabla de ajustes)
+#### Un ajuste cada vez (32 hilos, `auto` = 30 workers, 3 ejecuciones cada uno)
 
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs defaults | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs defaults | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `defaults` | 3 | 7.00 | - | 13.5 | 69 | 20 | 3115 | 388 | 4543 | 358 | 0 |
-| `view-distance=10` | 2 | 6.24 | -11% | 11.5 | 41 | 20 | 3075 | 374 | 3079 | 358 | 0 |
-| `compression-level=6` | 2 | 6.21 | -11% | 11.2 | 48 | 21 | 3107 | 389 | 4543 | 358 | 0 |
-| `async-compression=false` | 2 | 6.23 | -11% | 11.6 | 51 | 25 | 3106 | 388 | 4543 | 358 | 0 |
+| `defaults` | 3 | 7.00 (6.65–7.78) | - | 13.5 | 69 | 20 | 3115 (3111–3115) | - | - | 4543 | 358 |
+| `view-distance=6` | 3 | 6.14 (6.06–6.62) | -12% | 11.9 | 38 | 21 | 3032 (3031–3033) | -3% | - | 2034 | 358 |
+| `view-distance=8` | 3 | 6.93 (6.85–7.08) | -1% | 13.9 | 41 | 25 | 3061 (3060–3062) | -2% | - | 2562 | 358 |
+| `view-distance=10` | 2 | 6.24 (5.92–6.57) | -11% | 11.5 | 41 | 20 | 3075 (3068–3083) | -1% | - | 3079 | 358 |
+| `view-distance=12` | 3 | 6.16 (6.02–6.21) | -12% | 12.3 | 35 | 22 | 3090 (3090–3090) | -1% | - | 3559 | 358 |
+| `tick-radius=0` | 3 | 2.86 (2.83–3.09) | -59% | 8.0 | 41 | 8 | 2872 (2871–2874) | -8% | - | 4543 | 0 |
+| `tick-radius=2` | 3 | 4.60 (4.56–4.64) | -34% | 10.3 | 37 | 15 | 3066 (3065–3067) | -2% | - | 4543 | 158 |
+| `tick-radius=6` | 3 | 14.71 (13.79–16.77) | +110% | 24.8 | 81 | 43 | 3214 (3213–3226) | +3% | - | 4543 | 1317 |
+| `blocks-per-subchunk=1` | 3 | 5.22 (5.17–5.73) | -25% | 10.8 | 43 | 17 | 3114 (3112–3124) | +0% | - | 4543 | 358 |
+| `blocks-per-subchunk=10` | 3 | 10.00 (9.80–11.01) | +43% | 17.1 | 57 | 27 | 3113 (3112–3113) | +0% | - | 4543 | 358 |
+| `disable-ticking=grass,leaves` | 3 | 6.38 (5.72–6.41) | -9% | 12.9 | 44 | 17 | 3113 (3112–3114) | +0% | - | 4543 | 358 |
+| `per-tick=4` | 3 | 7.07 (6.78–7.53) | +1% | 11.8 | 53 | 19 | 3111 (3110–3116) | +0% | - | 4531 | 358 |
+| `per-tick=16` | 3 | 7.57 (7.51–7.83) | +8% | 17.4 | 62 | 27 | 3120 (3092–3124) | +0% | - | 4543 | 358 |
+| `compression-level=1` | 3 | 6.83 (6.79–6.84) | -2% | 12.9 | 48 | 23 | 3116 (3115–3117) | +0% | - | 4543 | 358 |
+| `compression-level=6` | 2 | 6.21 (6.09–6.32) | -11% | 11.2 | 48 | 21 | 3107 (3106–3108) | +0% | - | 4543 | 358 |
+| `compression-level=7` | 3 | 6.55 (6.52–7.59) | -6% | 11.7 | 48 | 21 | 3120 (3118–3120) | +0% | - | 4543 | 358 |
+| `async-compression=false` | 2 | 6.23 (6.13–6.34) | -11% | 11.6 | 51 | 25 | 3106 (3106–3107) | +0% | - | 4543 | 358 |
+| `async-workers=2` | 3 | 6.38 (6.19–6.97) | -9% | 11.6 | 45 | 21 | 680 (679–680) | -78% | - | 4543 | 358 |
+| `async-workers=4` | 3 | 6.59 (6.32–6.61) | -6% | 11.5 | 49 | 19 | 855 (854–856) | -73% | - | 4543 | 358 |
+| `async-workers=8` | 3 | 6.70 (6.43–6.86) | -4% | 12.0 | 55 | 21 | 1203 (1203–1204) | -61% | - | 4543 | 358 |
+| `autosave-every-30s` | 3 | 6.73 (6.45–6.78) | -4% | 12.0 | 102 | 20 | 3117 (3116–3118) | +0% | - | 4543 | 358 |
+| `auto-save=off` | 3 | 6.45 (6.42–6.63) | -8% | 11.8 | 48 | 22 | 3119 (3118–3120) | +0% | - | 4543 | 358 |
+| `gc-period=1200` | 3 | 6.76 (6.47–7.08) | -3% | 12.1 | 190 | 28 | 2980 (2979–2981) | -4% | - | 4543 | 358 |
+| `no-entities` | 3 | 4.91 (4.68–5.68) | -30% | 10.2 | 41 | 19 | 3115 (3115–3116) | +0% | - | 4543 | 358 |
+| `mobs=300` | 3 | 12.06 (11.73–12.70) | +72% | 19.4 | 58 | 34 | 3115 (3015–3123) | +0% | - | 4543 | 358 |
+| `items=2000` | 3 | 10.60 (10.56–11.34) | +51% | 17.7 | 82 | 31 | 3122 (3122–3123) | +0% | - | 4543 | 358 |
+| `protocols=3` | 3 | 7.12 (7.03–7.81) | +2% | 13.9 | 72 | 26 | 3525 (3522–3530) | +13% | - | 4543 | 358 |
+| `players-standing` | 3 | 6.44 (6.28–6.76) | -8% | 8.1 | 33 | 13 | 2898 (2896–2900) | -7% | - | 2179 | 343 |
 
-These three ran an hour later, when the PC was quieter: all three are ~11% faster than `defaults` by the same amount, so that difference is drift, not an effect. / Estas tres se ejecutaron una hora después, con el PC más tranquilo: las tres salen ~11% más rápidas que `defaults` en la misma medida, así que esa diferencia es deriva, no un efecto.
+#### Terreno nuevo (32 hilos; jugadores a 10 bloques/s en un mundo vacío con la misma semilla, 2 ejecuciones cada uno)
+
+| Variant | Runs | ms/tick median (min–max) | vs gen-defaults | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs gen-defaults | main MB used | loaded chunks | ticking chunks |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `gen-defaults` | 2 | 11.06 (10.28–11.85) | - | 23.1 | 86 | 143 | 3291 (2989–3594) | - | - | 9109 | 356 |
+| `gen-population-queue=8` | 2 | 9.98 (9.75–10.22) | -10% | 19.5 | 81 | 149 | 3580 (3548–3612) | +9% | - | 9109 | 356 |
+| `gen-population-queue=128` | 2 | 9.54 (9.33–9.74) | -14% | 18.9 | 78 | 140 | 3623 (3623–3624) | +10% | - | 9115 | 356 |
+| `gen-async-workers=2` | 2 | 9.41 (9.39–9.42) | -15% | 13.9 | 85 | 122 | 1123 (1123–1123) | -66% | - | 9086 | 344 |
+| `gen-async-workers=4` | 2 | 9.24 (9.23–9.25) | -16% | 16.8 | 72 | 122 | 1304 (1303–1305) | -60% | - | 9105 | 355 |
+| `gen-async-workers=8` | 2 | 9.15 (9.14–9.15) | -17% | 17.5 | 79 | 122 | 1666 (1666–1666) | -49% | - | 9113 | 356 |
+| `gen-view-distance=8` | 2 | 8.62 (8.59–8.65) | -22% | 17.3 | 55 | 108 | 3442 (3442–3443) | +5% | - | 5617 | 356 |
 
 #### Compresión de datos reales de chunks (`network.compression-level`)
 
@@ -533,16 +584,6 @@ compressed with `libdeflate`, as `ZlibCompressor` does / 300 chunks del mundo de
 | 7 | 0.048 | 912 | 8.4% |
 | 9 | 0.126 | 902 | 8.3% |
 
-#### Los perfiles con la misma carga (con timings activos, así que todo sale un poco más alto)
-
-| Profile | ms/tick | vs no profile | p95 ms | worst ms | CPU % | RSS MB | vs no profile | loaded chunks | random ticking ms | entities ms | chunk loading ms |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| (none) | 6.67 | - | 11.7 | 47 | 25 | 3108 | - | 4543 | 3.13 | 2.07 | 0.85 |
-| `lobby` | 2.83 | -58% | 7.1 | 30 | 6 | 560 | -82% | 2034 | 0.00 | 1.99 | 0.53 |
-| `minigames` | 3.00 | -55% | 7.5 | 29 | 6 | 573 | -82% | 2562 | 0.00 | 2.05 | 0.62 |
-| `survival` | 6.32 | -5% | 11.1 | 42 | 21 | 1165 | -63% | 3079 | 3.13 | 2.10 | 0.68 |
-| `low-resources` | 4.62 | -31% | 9.1 | 37 | 14 | 558 | -82% | 2034 | 1.49 | 2.12 | 0.55 |
-
 #### Volar sobre terreno nuevo: un límite que ningún ajuste arregla
 
 Con los 10 jugadores a 40 bloques/s (velocidad de élitros) sobre un mundo vacío, el servidor se quedó sin memoria en el
@@ -555,45 +596,43 @@ puede evitarlo. Los jugadores simulados nunca frenan como lo hace un cliente rea
 que confirmarlo con clientes reales antes de cambiar código; mientras tanto, el consejo para mundos abiertos es el de
 siempre: pre-generar el mapa o usar un borde de mundo. Queda como tarea pendiente en el PR.
 
-#### Comprobación sobre la base final
+#### Comprobación sobre la base final (32 hilos, 2 ejecuciones cada uno)
 
-`next` avanzó mientras corría el benchmark (actualizador, workflows, asistente, enganches de arranque). Se repitieron
-cinco variantes clave (2 veces cada una) sobre el código exacto de este cambio; los resultados coinciden con las tablas
-de arriba dentro del ruido. Las dos filas de perfiles tienen los timings activos, las otras tres no.
-
-| Variant | Runs | ms/tick (mean) | vs default | p95 ms | worst ms | CPU % | RSS MB | main MB | loaded chunks | ticking chunks | generated |
+| Variant | Runs | ms/tick median (min–max) | vs defaults | p95 ms | worst ms | CPU % | RSS MB (min–max) | vs defaults | main MB used | loaded chunks | ticking chunks |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `defaults` | 2 | 6.09 | - | 11.1 | 51 | 22 | 3112 | 391 | 4543 | 358 | 0 |
-| `tick-radius=0` | 2 | 2.68 | -56% | 7.1 | 37 | 6 | 2869 | 156 | 4543 | 0 | 0 |
-| `async-workers=4` | 2 | 5.81 | -5% | 10.7 | 43 | 17 | 850 | 387 | 4543 | 358 | 0 |
-| `profile=lobby` | 2 | 2.85 | -53% | 7.2 | 46 | 7 | 559 | 128 | 2034 | 0 | 0 |
-| `profile=survival` | 2 | 6.28 | +3% | 11.0 | 41 | 20 | 1164 | 370 | 3079 | 358 | 0 |
+| `defaults` | 2 | 6.09 (5.98–6.20) | - | 11.1 | 51 | 22 | 3112 (3108–3117) | - | - | 4543 | 358 |
+| `tick-radius=0` | 2 | 2.68 (2.67–2.69) | -56% | 7.1 | 37 | 6 | 2869 (2868–2869) | -8% | - | 4543 | 0 |
+| `async-workers=4` | 2 | 5.81 (5.78–5.84) | -5% | 10.7 | 43 | 17 | 850 (849–851) | -73% | - | 4543 | 358 |
+| `profile=lobby` | 2 | 2.85 (2.84–2.86) | -53% | 7.2 | 46 | 7 | 559 (558–561) | -82% | - | 2034 | 0 |
+| `profile=survival` | 2 | 6.28 (6.26–6.30) | +3% | 11.0 | 41 | 20 | 1164 (1163–1164) | -63% | - | 3079 | 358 |
 
 #### Qué importó y qué no
 
-- **El tick aleatorio de bloques es el mayor coste.** `chunk-ticking.tick-radius` de 3 a 0 bajó el tiempo de tick un
-  59% y la memoria del hilo principal un 60%; de 3 a 2, un 34%; con 6 lo duplicó con creces.
-  `blocks-per-subchunk-per-tick` en 1 bajó un 25%; en 10 subió un 43%. Por eso `lobby` y `minigames` lo apagan y
-  `low-resources` lo reduce. Apagarlo solo para césped y hojas (`disable-block-ticking`) movió menos que el ruido (−9%),
-  así que ningún perfil lo usa.
-- **Los workers asíncronos cuestan memoria, no velocidad.** Cada worker que ha trabajado ocupa ~85 MB: 30 workers
-  3,1 GB, 8 workers 1,2 GB, 4 workers 0,85 GB, 2 workers 0,68 GB, sin ticks más lentos. Incluso generando terreno nuevo
-  para jugadores a 10 bloques/s, 2 workers bastaron (mismos chunks generados, mismos TPS). Un servidor vacío usa 153 MB
-  porque los workers solo arrancan cuando hacen falta.
-- **Las entidades cuestan lo esperable.** 60 mobs en movimiento + 300 objetos costaron ~2 ms por tick; 240 mobs más,
-  +5 ms (≈0,02 ms por mob); 1.700 objetos más, +3,6 ms (≈0,002 ms por objeto). Ningún ajuste existente los limita, así
-  que `/perf check` los señala.
-- **La distancia de visión cambia la memoria y los datos enviados, no el tick aquí.** De 16 a 6 se cargaron un 55% menos
-  de chunks, el hilo principal usó 50 MB menos (≈0,02 MB por chunk, la cifra que usa `/perf check` para "memoria por
-  mundo") y se generó un 30% menos de terreno nuevo, pero el tick medio no se movió más allá del ruido. La ganancia real
-  es ancho de banda y carga del cliente, que este benchmark no ve, así que los perfiles la bajan con moderación.
-- **Servir tres versiones de cliente a la vez** costó +410 MB y +6% de CPU (cada chunk se codifica una vez por
-  protocolo), sin cambio en el tiempo de tick.
-- **No importó (dentro del ruido):** `chunk-sending.per-tick` 4/8 (con 16 el tick del percentil 95 subió de 13,5 a
-  17,4 ms), `network.compression-level` 1/6/7 para el tiempo de tick (la compresión va en los workers), `auto-save`
-  activado/desactivado, `ticks-per.autosave`, `memory.garbage-collection.period`,
-  `chunk-generation.population-queue-size` 8/32/128. Guardar cada 30 s o recolectar basura cada minuto solo alargó el
-  peor tick (102 ms y 190 ms), así que se mantienen los valores por defecto.
+- **El tick aleatorio de bloques es el mayor coste.** `chunk-ticking.tick-radius` de 3 a 0: de 7,7 a 4,1 ms por tick
+  con 4 núcleos (de 7,0 a 2,9 ms con 32 hilos), y el hilo principal usó 118 MB en vez de 328 MB (comprobado con la
+  memoria realmente en uso, no solo la que PHP reserva). De 3 a 2: −34%; de 3 a 6: más del doble.
+  `blocks-per-subchunk-per-tick` en 1: −25%; en 10: +43%. Apagarlo solo para césped y hojas (`disable-block-ticking`)
+  movió menos que el ruido (−9%).
+- **Los workers asíncronos cuestan memoria, no velocidad, y solo en máquinas grandes.** Unos 85 MB por worker que ha
+  trabajado: con 32 hilos `auto` son 30 workers y 3,1 GB, con 4 workers 0,85 GB, sin ticks más lentos; la generación a
+  10 bloques/s fue igual con 2, 4, 8 o 30 workers. Con 1-4 núcleos `auto` ya da 2, así que un tope no cambia nada ahí.
+  Un servidor vacío usa 153 MB porque los workers solo arrancan cuando hacen falta.
+- **Entidades:** ≈0,02 ms por mob en movimiento y ≈0,002 ms por objeto tirado en cada tick. Ningún ajuste existente las
+  limita.
+- **La distancia de visión cambia la memoria y los datos enviados, no el tick aquí.** De 16 a 6 se cargaron un 55%
+  menos de chunks y se generó un 30% menos de terreno nuevo; la memoria del hilo principal bajó ≈0,02 MB por chunk. El
+  tick medio no se movió más allá del ruido. La ganancia real (ancho de banda, carga del cliente) necesita clientes
+  reales para medirse.
+- **Tres versiones de cliente a la vez:** +410 MB y +6% de CPU (cada chunk se codifica una vez por protocolo), mismo
+  tiempo de tick.
+- **Dentro del ruido:** `chunk-sending.per-tick` 4/8 (con 16 el tick del percentil 95 subió de 13,5 a 17,4 ms),
+  `network.compression-level` 1/6/7 para el tiempo de tick, `auto-save` activado/desactivado, `ticks-per.autosave`,
+  `memory.garbage-collection.period`, `chunk-generation.population-queue-size` 8/32/128. Guardar cada 30 s o recolectar
+  basura cada minuto solo alargó el peor tick (102 y 190 ms).
+- **Qué hacen los perfiles en una máquina pequeña:** `lobby` y `minigames` reducen el tick más o menos a la mitad y la
+  memoria alrededor de un 40%; `low-resources` −36% de tick y −18% de memoria sin que dejen de crecer los cultivos;
+  `survival` mantiene las granjas creciendo, así que su tick no cambia y solo ahorra la memoria de la distancia de visión
+  menor.
 
 #### Valores por defecto de upstream en revisión ("Operational defaults for small self-hosted servers")
 
@@ -607,35 +646,39 @@ de arriba dentro del ruido. Las dos filas de perfiles tienen los timings activos
 
 #### Ajustes nuevos
 
-No se añadió ningún ajuste nuevo. Los dos costes reales que encontró el benchmark y que ningún perfil arregla del todo:
+No se añadió ningún ajuste nuevo. Dos costes reales no tienen arreglo completo con un perfil:
 
-1. **`settings.async-workers: auto` en máquinas grandes.** La fórmula de upstream es "hilos de CPU − 2", así que un PC de
-   32 hilos recibe 30 workers y ~3,1 GB de memoria en cuanto todos han trabajado, mientras que con 2-8 workers bastó
-   para todo lo medido (incluida la generación a 10 bloques/s; a 40 bloques/s todas las cantidades de workers se cayeron, ver arriba). El ajuste ya existe, por eso lo usan los
-   perfiles, pero el valor por defecto sigue siendo caro para quien no elige perfil. Propuesta (sin implementar,
-   necesita un enganche en `Server.php` y una clave nueva en `pocketmine.yml`): limitar `auto` a 8 workers. Ahorro:
-   ~1,9 GB en esta máquina.
-2. **Entidades.** ≈0,02 ms por mob en movimiento y ≈0,002 ms por objeto tirado en cada tick, sin límite en el núcleo.
-   Un límite o un tiempo de desaparición más corto cambian la jugabilidad, así que corresponden a un plugin (tipo
-   clear-lag); `/perf check` muestra los recuentos por mundo y nombra el tipo de entidad dominante.
+1. **`settings.async-workers: auto` en máquinas grandes.** "Hilos de CPU − 2" da a un PC de 32 hilos 30 workers y
+   ~3,1 GB en cuanto todos han trabajado, sin ganancia medida frente a 4. Los perfiles lo limitan a 4, pero quien no elige
+   perfil sigue con el valor caro. Propuesta (sin implementar: necesita un enganche en `Server.php` y una clave nueva en
+   `pocketmine.yml`): limitar el propio `auto` a 8. No cambia nada en máquinas de 10 núcleos o menos y ahorra ~1,9 GB en
+   esta.
+2. **Las entidades** no tienen límite en el núcleo. Un límite o un tiempo de desaparición más corto cambian la
+   jugabilidad, así que corresponden a un plugin (tipo clear-lag); `/perf check` muestra los recuentos por mundo y nombra
+   el tipo de entidad dominante.
+
+Los resultados en bruto de cada ejecución están en `tools/fenix-bench/results/` (`php tools/fenix-bench/table.php <archivo>`
+los imprime).
 
 ### Para desarrolladores
 
-- Código: `src/fenix/performance/` (perfiles, overlay, comando, diagnóstico). Datos:
-  `resources/fenix/performance-profiles/*.yml`. Textos: `resources/fenix-translations/{eng,spa}.ini`
+- Código: `src/fenix/performance/` (perfiles, lista permitida, overlay, archivo de selección, comando, diagnóstico).
+  Datos: `resources/fenix/performance-profiles/*.yml`. Textos: `resources/fenix-translations/{eng,spa}.ini`
   (`pocketmine.fenix.performance.*`). Tests: `tests/phpunit/fenix/performance/`. Benchmark: `tools/fenix-bench/`.
-- Enganches en archivos de upstream (una línea cada uno, marcados con `//Fenix:`), para volver a aplicar tras fusionar
-  upstream:
+- Enganches en archivos de upstream, una línea cada uno marcada con `//PocketMine-Fenix:`, para volver a aplicar tras
+  fusionar upstream:
   - `src/ServerConfigGroup.php`: `getProperty()`, `getConfigString()`, `getConfigInt()`, `getConfigBool()` piden el
     valor a `ProfileOverlay` (4 líneas).
-  - `src/command/defaults/TimingsCommand.php`: el host de subida pasa por `TimingsHost::resolve()` (1 línea).
-  - El comando y su permiso se registran en el archivo propio de Fenix `src/fenix/FenixCommands.php`; no se toca ningún
-    otro archivo de upstream.
-- La revisión obtiene su llamada en cada tick registrándose como `NetworkInterface` mientras dura (API pública, sin
-  editar `src/network`).
-- API para el asistente del primer arranque (o plugins): `pocketmine\fenix\performance\PerformanceProfiles`:
-  `getAll()`, `get($nombre)`, `recommend(GameMode $gameMode, int $maxPlayers, ?int $totalRamMb, ?int $cores)`,
-  `select(Config $serverProperties, ?string $nombre)` (quien llama guarda) y `getSelected(Config)`.
+  - `src/command/defaults/TimingsCommand.php`: `TimingsHost::filterMode()` en el modo y `TimingsHost::resolve()` en el
+    host de subida (2 líneas).
+  - El comando y su permiso se registran en `src/fenix/FenixCommands.php` y la revisión avanza desde
+    `FenixHooks::onTick()`, ambos archivos propios de Fenix.
+- API para el asistente del primer arranque (aún sin conectar) o plugins, `pocketmine\fenix\performance\PerformanceProfiles`:
+  `getAll()`, `get($nombre)`, `recommend(GameMode $gameMode, int $maxPlayers, ?int $totalRamMb, ?int $cores)` (memoria y
+  núcleos se detectan si son null; la memoria solo en Linux), `select(Config $serverProperties, ?string $nombre)` para un
+  servidor nuevo (quien llama guarda), `selectInFile($ruta, $nombre)` para un servidor ya configurado, `getSelected()`.
   `ProfileOverlay::preview($dataPath, $nombre)` dice qué cambiaría un perfil sin escribir nada.
-- Ejecutar el benchmark: `php tools/fenix-bench/run.php --work=<carpeta fuera del repo> --suite=settings`
-  (suites: `settings`, `generation`, `profiles`, `idle`; `--list` muestra las variantes).
+- Ejecutar el benchmark: `php tools/fenix-bench/run.php --work=<carpeta nueva fuera del repo> --suite=small --cores=4 --interleave`
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`; `--list` muestra
+  las variantes). `php tools/fenix-bench/table.php <results.json>` imprime una tabla. Los datos en bruto de esta página
+  están en `tools/fenix-bench/results/`.

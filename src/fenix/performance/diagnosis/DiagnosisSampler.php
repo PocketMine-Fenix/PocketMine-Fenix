@@ -22,10 +22,8 @@ namespace pocketmine\fenix\performance\diagnosis;
 use pocketmine\entity\object\ItemEntity;
 use pocketmine\fenix\performance\PerformanceProfiles;
 use pocketmine\fenix\performance\ProfileOverlay;
-use pocketmine\network\NetworkInterface;
 use pocketmine\player\Player;
 use pocketmine\Server;
-use pocketmine\ServerProperties;
 use pocketmine\timings\TimingsHandler;
 use pocketmine\utils\Process;
 use pocketmine\utils\Utils;
@@ -40,45 +38,75 @@ use function min;
 /**
  * Samples the running server for a few seconds and then builds a DiagnosisReport.
  *
- * It reuses the built-in timings (switching them on only for the sample, unless the owner already had them on) and
- * gets its once-per-tick callback by registering itself as a network interface, the only per-tick hook core offers
- * without touching upstream code. When no check is running nothing is registered, so the cost is zero.
+ * It reuses the built-in timings: they are switched on for the sample and off again afterwards, unless they were
+ * already on, in which case they are left alone and only the difference over the sample is counted. It is driven
+ * once per tick by FenixHooks::onTick(); when no check is running that call returns immediately.
  */
-final class DiagnosisSampler implements NetworkInterface{
+final class DiagnosisSampler{
 	public const MIN_SECONDS = 5;
 	public const MAX_SECONDS = 300;
 	public const DEFAULT_SECONDS = 30;
 
+	public const NOTE_ALREADY_ON = "diag.timingsNote";
+	public const NOTE_RESET = "diag.timingsReset";
+
 	private static ?self $running = null;
 
-	/** @var float[] */
+	/**
+	 * @var float[]
+	 * @phpstan-var list<float>
+	 */
 	private array $tickMs = [];
 	private int $lastTickNs = 0;
-	private int $startNs;
+	private int $startNs = 0;
 	private float $queuedSum = 0.0;
-	private bool $enabledTimings;
-	/** @var array<int, array{total: float, count: int}> */
+	private bool $enabledTimings = false;
+	private bool $wasReset = false;
+	private bool $aborted = false;
+	/** @var array<int, array{total: float, count: int, peak: int}> */
 	private array $baseline = [];
 	private int $targetTicks;
+	/** @phpstan-var (\Closure(bool) : void)|null */
+	private ?\Closure $toggleCallback = null;
+	/** @phpstan-var (\Closure() : void)|null */
+	private ?\Closure $reloadCallback = null;
 
 	/**
+	 * @internal use begin(); public for tests
+	 *
+	 * @phpstan-param \Closure() : float $tickUsage percentage of the previous tick's 50 ms that was used (Server::getTickUsage())
+	 * @phpstan-param \Closure() : int $queuedTasks async tasks waiting right now
+	 * @phpstan-param \Closure(TimingsBreakdown, list<float>, float, float, list<string>) : DiagnosisReport $build
 	 * @phpstan-param \Closure(DiagnosisReport) : void $onDone
+	 * @phpstan-param \Closure(string) : void $onFailed message key or error text
 	 */
-	private function __construct(
-		private Server $server,
+	public function __construct(
 		int $seconds,
-		private \Closure $onDone
+		private \Closure $tickUsage,
+		private \Closure $queuedTasks,
+		private \Closure $build,
+		private \Closure $onDone,
+		private \Closure $onFailed
 	){
-		$this->targetTicks = $seconds * Server::TARGET_TICKS_PER_SECOND;
-		$this->enabledTimings = !TimingsHandler::isEnabled();
-		if($this->enabledTimings){
-			TimingsHandler::setEnabled();
-		}else{
-			foreach(TimingsBreakdown::captureRecords() as $id => $record){
-				$this->baseline[$id] = ["total" => $record["total"], "count" => $record["count"]];
-			}
-		}
-		$this->startNs = hrtime(true);
+		$this->targetTicks = max(self::MIN_SECONDS, min(self::MAX_SECONDS, $seconds)) * Server::TARGET_TICKS_PER_SECOND;
+	}
+
+	/**
+	 * Starts a check on the running server. Returns false if one is already running.
+	 *
+	 * @phpstan-param \Closure(DiagnosisReport) : void $onDone   called on the main thread when the sample is complete
+	 * @phpstan-param \Closure(string) : void          $onFailed called instead if the check could not finish
+	 */
+	public static function begin(Server $server, int $seconds, \Closure $onDone, \Closure $onFailed) : bool{
+		$sampler = new self(
+			$seconds,
+			fn() : float => $server->getTickUsage(),
+			fn() : int => array_sum($server->getAsyncPool()->getTaskQueueSizes()),
+			fn(TimingsBreakdown $breakdown, array $tickMs, float $secs, float $queued, array $notes) : DiagnosisReport => self::buildReport($server, $breakdown, $tickMs, $secs, $queued, $notes),
+			$onDone,
+			$onFailed
+		);
+		return $sampler->start();
 	}
 
 	public static function isRunning() : bool{
@@ -86,74 +114,127 @@ final class DiagnosisSampler implements NetworkInterface{
 	}
 
 	/**
-	 * Starts a check. Returns false if one is already running.
-	 *
-	 * @phpstan-param \Closure(DiagnosisReport) : void $onDone called on the main thread when the sample is complete
+	 * Hook for FenixHooks::onTick().
 	 */
-	public static function begin(Server $server, int $seconds, \Closure $onDone) : bool{
+	public static function tickRunning() : void{
+		self::$running?->tick();
+	}
+
+	/**
+	 * @internal for tests: forget a running check without touching timings
+	 */
+	public static function reset() : void{
+		self::$running?->unregisterCallbacks();
+		self::$running = null;
+	}
+
+	public function start() : bool{
 		if(self::$running !== null){
 			return false;
 		}
-		$sampler = new self($server, max(self::MIN_SECONDS, min(self::MAX_SECONDS, $seconds)), $onDone);
-		if(!$server->getNetwork()->registerInterface($sampler)){
-			$sampler->restoreTimings();
-			return false;
+		$this->enabledTimings = !TimingsHandler::isEnabled();
+		if($this->enabledTimings){
+			TimingsHandler::setEnabled();
+		}else{
+			foreach(TimingsBreakdown::captureRecords() as $id => $record){
+				$this->baseline[$id] = ["total" => $record["total"], "count" => $record["count"], "peak" => $record["peak"]];
+			}
 		}
-		self::$running = $sampler;
+		// someone else switching timings off or resetting them during the check
+		$this->toggleCallback = function(bool $enable) : void{
+			if(!$enable){
+				$this->aborted = true;
+			}
+		};
+		$this->reloadCallback = function() : void{
+			$this->baseline = [];
+			$this->wasReset = true;
+		};
+		TimingsHandler::getToggleCallbacks()->add($this->toggleCallback);
+		TimingsHandler::getReloadCallbacks()->add($this->reloadCallback);
+		$this->startNs = hrtime(true);
+		self::$running = $this;
 		return true;
 	}
 
-	public function start() : void{
-		//NOOP: nothing to open
-	}
-
-	public function setName(string $name) : void{
-		//NOOP: not a real network interface
-	}
-
-	public function shutdown() : void{
-		if(self::$running === $this){
-			self::$running = null;
-			$this->restoreTimings();
+	private function unregisterCallbacks() : void{
+		if($this->toggleCallback !== null){
+			TimingsHandler::getToggleCallbacks()->remove($this->toggleCallback);
+			$this->toggleCallback = null;
+		}
+		if($this->reloadCallback !== null){
+			TimingsHandler::getReloadCallbacks()->remove($this->reloadCallback);
+			$this->reloadCallback = null;
 		}
 	}
 
 	public function tick() : void{
+		if($this->aborted){
+			$this->stop();
+			($this->onFailed)("diag.timingsOff");
+			return;
+		}
 		$now = hrtime(true);
 		if($this->lastTickNs !== 0){
 			// getTickUsage() is the previous tick's work as a share of 50 ms, capped at 100 %; when the server is
 			// overloaded, the time between two ticks is the real tick length.
-			$usage = $this->server->getTickUsage();
+			$usage = ($this->tickUsage)();
 			$this->tickMs[] = $usage < 100 ? $usage / 100 * DiagnosisReport::TICK_BUDGET_MS : ($now - $this->lastTickNs) / 1e6;
 		}
 		$this->lastTickNs = $now;
-		$this->queuedSum += array_sum($this->server->getAsyncPool()->getTaskQueueSizes());
+		$this->queuedSum += ($this->queuedTasks)();
 
 		if(count($this->tickMs) >= $this->targetTicks){
 			$this->finish($now);
 		}
 	}
 
-	private function restoreTimings() : void{
-		if($this->enabledTimings){
-			TimingsHandler::setEnabled(false);
-			$this->enabledTimings = false;
+	/** Ends the check: no longer running, callbacks removed, timings switched off again if this check switched them on. */
+	private function stop() : void{
+		if(self::$running === $this){
+			self::$running = null;
 		}
+		$this->unregisterCallbacks();
+		if($this->enabledTimings && !$this->aborted){
+			TimingsHandler::setEnabled(false);
+		}
+		$this->enabledTimings = false;
 	}
 
 	private function finish(int $now) : void{
-		$report = $this->buildReport(($now - $this->startNs) / 1e9);
-		self::$running = null;
-		$this->restoreTimings();
-		$this->server->getNetwork()->unregisterInterface($this);
-		($this->onDone)($report);
+		$report = null;
+		$error = null;
+		try{
+			$notes = [];
+			if(!$this->enabledTimings && !$this->wasReset){
+				$notes[] = self::NOTE_ALREADY_ON;
+			}
+			if($this->wasReset){
+				$notes[] = self::NOTE_RESET;
+			}
+			$breakdown = new TimingsBreakdown(TimingsBreakdown::captureRecords(), $this->baseline);
+			$queued = count($this->tickMs) > 0 ? $this->queuedSum / (count($this->tickMs) + 1) : 0.0;
+			$report = ($this->build)($breakdown, $this->tickMs, ($now - $this->startNs) / 1e9, $queued, $notes);
+		}catch(\Throwable $e){
+			$error = $e->getMessage();
+		}finally{
+			$this->stop();
+		}
+		if($report !== null){
+			($this->onDone)($report);
+		}else{
+			($this->onFailed)($error ?? "?");
+		}
 	}
 
-	private function buildReport(float $seconds) : DiagnosisReport{
-		$server = $this->server;
+	/**
+	 * @param float[]  $tickMs
+	 * @param string[] $notes
+	 * @phpstan-param list<float>  $tickMs
+	 * @phpstan-param list<string> $notes
+	 */
+	private static function buildReport(Server $server, TimingsBreakdown $breakdown, array $tickMs, float $seconds, float $queued, array $notes) : DiagnosisReport{
 		$cfg = $server->getConfigGroup();
-		$breakdown = new TimingsBreakdown(TimingsBreakdown::captureRecords(), $this->baseline);
-
 		$worlds = [];
 		foreach($server->getWorldManager()->getWorlds() as $world){
 			$items = 0;
@@ -188,7 +269,7 @@ final class DiagnosisSampler implements NetworkInterface{
 			"limit" => (float) $cfg->getPropertyInt(Yml::MEMORY_MAIN_HARD_LIMIT, 0),
 			"process" => $process,
 			"workers" => $workers,
-			"queued" => count($this->tickMs) > 0 ? $this->queuedSum / (count($this->tickMs) + 1) : 0.0,
+			"queued" => $queued,
 		];
 
 		$settings = [
@@ -205,14 +286,6 @@ final class DiagnosisSampler implements NetworkInterface{
 		];
 
 		$profile = ProfileOverlay::getActive()?->getProfile()?->getName();
-		$recommended = PerformanceProfiles::recommend(
-			$server->getGamemode(),
-			$cfg->getConfigInt(ServerProperties::MAX_PLAYERS, Server::DEFAULT_MAX_PLAYERS),
-			null,
-			Utils::getCoreCount()
-		);
-
-		$ticks = $this->tickMs;
-		return new DiagnosisReport($breakdown, $ticks, $seconds, $worlds, $memory, $settings, $profile, $recommended, !$this->enabledTimings && count($this->baseline) > 0);
+		return new DiagnosisReport($breakdown, $tickMs, $seconds, $worlds, $memory, $settings, $profile, PerformanceProfiles::isLowResourceMachine(), $notes);
 	}
 }

@@ -21,11 +21,14 @@ namespace pocketmine\fenix\performance;
 
 use PHPUnit\Framework\TestCase;
 use pocketmine\player\GameMode;
+use pocketmine\ServerConfigGroup;
 use pocketmine\utils\Config;
 use Symfony\Component\Filesystem\Path;
 use function bin2hex;
 use function copy;
 use function glob;
+use function is_dir;
+use function min;
 use function mkdir;
 use function random_bytes;
 use function rmdir;
@@ -36,17 +39,25 @@ class ProfileOverlayTest extends TestCase{
 	private string $dir;
 
 	protected function setUp() : void{
+		ProfileOverlay::reset();
+		PerformanceProfileRegistry::reset();
 		$this->dir = Path::join(sys_get_temp_dir(), "fenix-profile-test-" . bin2hex(random_bytes(4)));
 		mkdir($this->dir);
 		copy(Path::join(\pocketmine\RESOURCE_PATH, "pocketmine.yml"), Path::join($this->dir, "pocketmine.yml"));
 	}
 
 	protected function tearDown() : void{
-		$files = glob(Path::join($this->dir, "*"));
+		ProfileOverlay::reset();
+		PerformanceProfileRegistry::reset();
+		self::removeDir($this->dir);
+	}
+
+	private static function removeDir(string $dir) : void{
+		$files = glob(Path::join($dir, "*"));
 		foreach($files === false ? [] : $files as $file){
-			unlink($file);
+			is_dir($file) ? self::removeDir($file) : unlink($file);
 		}
-		rmdir($this->dir);
+		rmdir($dir);
 	}
 
 	private function registry() : PerformanceProfileRegistry{
@@ -55,6 +66,7 @@ class ProfileOverlayTest extends TestCase{
 			"pocketmine.yml" => [
 				"chunk-ticking.tick-radius" => ["value" => 1, "eng" => "less ticking", "spa" => "menos tick"],
 				"chunk-sending.per-tick" => ["value" => 2, "eng" => "fewer chunks", "spa" => "menos chunks"],
+				"settings.async-workers" => ["value" => 4, "eng" => "fewer workers", "spa" => "menos workers"],
 			],
 			"server.properties" => [
 				"view-distance" => ["value" => 6, "eng" => "smaller view", "spa" => "menos distancia"],
@@ -78,7 +90,7 @@ class ProfileOverlayTest extends TestCase{
 	}
 
 	public function testDefaultsFollowTheProfile() : void{
-		$overlay = ProfileOverlay::create($this->yml(), $this->props(["view-distance" => 16]), "test", $this->registry());
+		$overlay = ProfileOverlay::create($this->yml(), $this->props(["view-distance" => 16]), "test", $this->registry(), null, 32);
 		self::assertSame("test", $overlay->getProfile()?->getName());
 		foreach($overlay->getDecisions() as $decision){
 			self::assertSame(ProfileDecision::APPLIED, $decision->getStatus(), $decision->getSetting()->getId());
@@ -95,12 +107,26 @@ class ProfileOverlayTest extends TestCase{
 		self::assertSame(ProfileDecision::APPLIED, $decisions["pocketmine.yml:chunk-sending.per-tick"]->getStatus());
 	}
 
-	public function testMissingValuesFollowTheProfile() : void{
-		$yml = $this->yml();
-		$yml->removeNested("chunk-sending.per-tick");
-		$overlay = ProfileOverlay::create($yml, $this->props([]), "test", $this->registry());
-		self::assertTrue($overlay->getDecisions()["pocketmine.yml:chunk-sending.per-tick"]->isApplied());
+	public function testShippedDefaultCountsAsUntouchedUnlessListedInKeep() : void{
+		// view-distance=16 on purpose is the shipped default, so the profile changes it ...
+		$overlay = ProfileOverlay::create($this->yml(), $this->props(["view-distance" => 16]), "test", $this->registry());
 		self::assertTrue($overlay->getDecisions()["server.properties:view-distance"]->isApplied());
+		// ... unless the owner lists it in performance-profile-keep
+		$overlay = ProfileOverlay::create($this->yml(), $this->props(["view-distance" => 16, ProfileOverlay::KEEP_KEY => "view-distance, pocketmine.yml:chunk-sending.per-tick"]), "test", $this->registry());
+		self::assertSame(ProfileDecision::EXCLUDED, $overlay->getDecisions()["server.properties:view-distance"]->getStatus());
+		self::assertSame(ProfileDecision::EXCLUDED, $overlay->getDecisions()["pocketmine.yml:chunk-sending.per-tick"]->getStatus());
+		self::assertTrue($overlay->getDecisions()["pocketmine.yml:chunk-ticking.tick-radius"]->isApplied());
+	}
+
+	public function testWorkersAreACapNeverARaise() : void{
+		$small = ProfileOverlay::create($this->yml(), $this->props([]), "test", $this->registry(), null, 4);
+		// 4 cores: auto gives 2, so a cap of 4 keeps 2
+		self::assertSame(2, $small->getDecisions()["pocketmine.yml:settings.async-workers"]->getEffectiveValue());
+		$big = ProfileOverlay::create($this->yml(), $this->props([]), "test", $this->registry(), null, 32);
+		self::assertSame(4, $big->getDecisions()["pocketmine.yml:settings.async-workers"]->getEffectiveValue());
+		self::assertSame(2, ProfileKeys::autoWorkers(1));
+		self::assertSame(2, ProfileKeys::autoWorkers(4));
+		self::assertSame(30, ProfileKeys::autoWorkers(32));
 	}
 
 	public function testSelectionIsReadFromServerProperties() : void{
@@ -117,30 +143,31 @@ class ProfileOverlayTest extends TestCase{
 		self::assertSame("nope", $overlay->getRequestedName());
 	}
 
-	public function testHooksReturnEffectiveValues() : void{
-		$yml = $this->yml();
-		$props = $this->props([ProfileOverlay::SELECTION_KEY => "survival", "view-distance" => 16, "motd" => "hi"]);
-		$profile = PerformanceProfileRegistry::getDefault()->get("survival");
-		self::assertNotNull($profile);
-		$viewDistance = $profile->getSetting(ProfileSetting::FILE_SERVER_PROPERTIES, "view-distance");
-		self::assertNotNull($viewDistance);
+	public function testRealHookThroughServerConfigGroup() : void{
+		$props = $this->props([ProfileOverlay::SELECTION_KEY => "lobby", "view-distance" => 16, "motd" => "hi"]);
+		$group = new ServerConfigGroup($this->yml(), $props);
 
-		self::assertSame($viewDistance->getValue(), ProfileOverlay::serverProperty($yml, $props, "view-distance", 16));
-		self::assertSame("hi", ProfileOverlay::serverProperty($yml, $props, "motd", "x"));
-		self::assertSame("fallback", ProfileOverlay::serverProperty($yml, $props, "missing-key", "fallback"));
-		self::assertSame(20, ProfileOverlay::property($yml, $props, "memory.check-rate", 20));
+		self::assertSame(6, $group->getConfigInt("view-distance", 16));
+		self::assertSame("hi", $group->getConfigString("motd", "x"));
+		self::assertSame(0, $group->getPropertyInt("chunk-ticking.tick-radius", 3));
+		self::assertSame((string) min(ProfileKeys::autoWorkers(), 4), $group->getPropertyString("settings.async-workers", "auto"));
+		self::assertSame(20, $group->getPropertyInt("memory.check-rate", 1), "settings outside the profile are untouched");
+		self::assertSame("lobby", ProfileOverlay::getActive()?->getProfile()?->getName());
+
+		// a value set while the server runs (for example by a plugin) is used as is, not the profile's
+		$group->setConfigInt("view-distance", 9);
+		self::assertSame(9, $group->getConfigInt("view-distance", 16));
 	}
 
 	public function testPreviewDoesNotCreateFiles() : void{
 		$empty = Path::join($this->dir, "empty");
 		mkdir($empty);
 		$overlay = ProfileOverlay::preview($empty, "test", $this->registry());
-		self::assertCount(3, $overlay->getDecisions());
+		self::assertCount(4, $overlay->getDecisions());
 		self::assertSame([], glob(Path::join($empty, "*")));
-		rmdir($empty);
 	}
 
-	public function testSelectAndRevert() : void{
+	public function testSelectAndRevertInConfig() : void{
 		$props = $this->props(["view-distance" => 10]);
 		PerformanceProfiles::select($props, "lobby");
 		self::assertSame("lobby", PerformanceProfiles::getSelected($props));
@@ -153,11 +180,13 @@ class ProfileOverlayTest extends TestCase{
 	}
 
 	public function testRecommend() : void{
-		self::assertSame("survival", PerformanceProfiles::recommend(GameMode::SURVIVAL, 20));
-		self::assertSame("lobby", PerformanceProfiles::recommend(GameMode::ADVENTURE, 100));
-		self::assertSame("minigames", PerformanceProfiles::recommend(GameMode::ADVENTURE, 16));
+		self::assertSame("survival", PerformanceProfiles::recommend(GameMode::SURVIVAL, 20, 8192, 8));
+		self::assertSame("lobby", PerformanceProfiles::recommend(GameMode::ADVENTURE, 100, 8192, 8));
+		self::assertSame("minigames", PerformanceProfiles::recommend(GameMode::ADVENTURE, 16, 8192, 8));
 		self::assertSame("low-resources", PerformanceProfiles::recommend(GameMode::SURVIVAL, 20, 1024, 4));
-		self::assertSame("low-resources", PerformanceProfiles::recommend(GameMode::ADVENTURE, 100, null, 2));
+		self::assertSame("low-resources", PerformanceProfiles::recommend(GameMode::ADVENTURE, 100, 8192, 2));
+		self::assertTrue(PerformanceProfiles::isLowResourceMachine(2048, 8));
+		self::assertFalse(PerformanceProfiles::isLowResourceMachine(4096, 4));
 	}
 
 	public function testSameValue() : void{
@@ -167,5 +196,10 @@ class ProfileOverlayTest extends TestCase{
 		self::assertTrue(ProfileSetting::sameValue(null, ""));
 		self::assertFalse(ProfileSetting::sameValue(4, 5));
 		self::assertFalse(ProfileSetting::sameValue("auto", 4));
+	}
+
+	public function testParseKeepList() : void{
+		self::assertSame(["view-distance", "settings.async-workers"], ProfileOverlay::parseKeepList(" View-Distance ,, settings.async-workers "));
+		self::assertSame([], ProfileOverlay::parseKeepList(""));
 	}
 }

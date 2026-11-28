@@ -23,6 +23,7 @@ use pocketmine\fenix\lang\FenixLanguage;
 use function str_replace;
 use function str_starts_with;
 use function strtolower;
+use function strtr;
 use function trim;
 
 /**
@@ -56,10 +57,12 @@ final class Messages{
 
 	public static function get(string $lang, string $key, string ...$params) : string{
 		$text = str_replace("\\n", "\n", self::language($lang)->get(self::KEY_PREFIX . $key));
+		$map = [];
 		foreach($params as $i => $param){
-			$text = str_replace("{%$i}", $param, $text);
+			$map["{%$i}"] = $param;
 		}
-		return $text;
+		// one pass: a parameter that itself contains "{%1}" is not substituted again
+		return strtr($text, $map);
 	}
 
 	/** Whether the language file of $lang itself defines the text (not the English fallback). */

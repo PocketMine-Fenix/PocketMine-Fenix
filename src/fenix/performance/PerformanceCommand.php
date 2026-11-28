@@ -28,6 +28,7 @@ use pocketmine\Server;
 use pocketmine\utils\TextFormat;
 use Symfony\Component\Filesystem\Path;
 use function array_keys;
+use function count;
 use function ctype_digit;
 use function date;
 use function explode;
@@ -111,12 +112,7 @@ final class PerformanceCommand extends Command{
 			$seconds = (int) $secondsArg;
 		}
 		$server = $sender->getServer();
-		$started = DiagnosisSampler::begin($server, $seconds, function(DiagnosisReport $report) use ($sender, $lang, $server) : void{
-			$file = self::saveReport($server, $report);
-			$lines = $report->render($lang);
-			if($file !== null){
-				$lines[] = TextFormat::GRAY . Messages::get($lang, "diag.saved", $file);
-			}
+		$deliver = function(array $lines) use ($sender, $server) : void{
 			$online = !($sender instanceof Player) || $sender->isOnline();
 			foreach($lines as $line){
 				if($online){
@@ -125,6 +121,20 @@ final class PerformanceCommand extends Command{
 					$server->getLogger()->info($line);
 				}
 			}
+		};
+		$started = DiagnosisSampler::begin($server, $seconds, function(DiagnosisReport $report) use ($sender, $lang, $server, $deliver) : void{
+			$file = self::saveReport($server, $report);
+			$lines = $report->render($lang);
+			if($file !== null){
+				// players do not need to know where the server is installed
+				$shown = $sender instanceof Player ? Path::makeRelative($file, $server->getDataPath()) : $file;
+				$lines[] = TextFormat::GRAY . Messages::get($lang, "diag.saved", $shown);
+			}
+			$deliver($lines);
+		}, function(string $reason) use ($lang, $server, $deliver) : void{
+			$message = Messages::has(Messages::FALLBACK_LANG, $reason) ? Messages::get($lang, $reason) : Messages::get($lang, "diag.failed", $reason);
+			$server->getLogger()->warning($message);
+			$deliver([TextFormat::RED . $message]);
 		});
 		if(!$started){
 			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "diag.running"));
@@ -164,20 +174,30 @@ final class PerformanceCommand extends Command{
 			$sender->sendMessage(TextFormat::GOLD . Messages::get($lang, "cmd.profile.current", $profile->getName(), $profile->getDescription($lang)));
 		}
 		$selected = self::selectedOnDisk($sender->getServer());
-		if($selected !== ($profile?->getName())){
+		if($selected !== null && PerformanceProfiles::get($selected) === null){
+			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "cmd.profile.unknownOnDisk", $selected, implode(", ", array_keys(PerformanceProfiles::getAll()))));
+		}elseif($selected !== ($profile?->getName())){
 			$sender->sendMessage(TextFormat::YELLOW . Messages::get($lang, "cmd.profile.pending", $selected ?? Messages::get($lang, "diag.profileNone")));
+		}
+		$keep = ProfileOverlay::getActive()?->getKeepList() ?? [];
+		if(count($keep) > 0){
+			$sender->sendMessage(TextFormat::GRAY . Messages::get($lang, "cmd.profile.keepList", implode(", ", $keep)));
 		}
 	}
 
+	private static function propertiesFile(Server $server) : string{
+		return Path::join($server->getDataPath(), "server.properties");
+	}
+
+	/** The selection as it is in the file now (it may have been changed since the server started). */
 	private static function selectedOnDisk(Server $server) : ?string{
-		$value = strtolower(trim($server->getConfigGroup()->getConfigString(ProfileOverlay::SELECTION_KEY, "")));
-		return in_array($value, ProfileOverlay::NONE, true) ? null : $value;
+		return ProfileSelectionFile::read(self::propertiesFile($server));
 	}
 
 	private function showProfile(CommandSender $sender, string $lang) : void{
 		$this->showProfileLine($sender, $lang);
 		$selected = self::selectedOnDisk($sender->getServer());
-		$overlay = $selected !== null && $selected !== ProfileOverlay::getActive()?->getProfile()?->getName() ?
+		$overlay = $selected !== null && PerformanceProfiles::get($selected) !== null && $selected !== ProfileOverlay::getActive()?->getProfile()?->getName() ?
 			ProfileOverlay::preview($sender->getServer()->getDataPath(), $selected) :
 			ProfileOverlay::getActive();
 		if($overlay === null || $overlay->getProfile() === null){
@@ -199,9 +219,13 @@ final class PerformanceCommand extends Command{
 			$status = match($decision->getStatus()){
 				ProfileDecision::APPLIED => TextFormat::GREEN . Messages::get($lang, "cmd.profile.applied"),
 				ProfileDecision::KEPT => TextFormat::YELLOW . Messages::get($lang, "cmd.profile.kept", ProfileSetting::display($decision->getFileValue())),
+				ProfileDecision::EXCLUDED => TextFormat::YELLOW . Messages::get($lang, "cmd.profile.excluded", ProfileSetting::display($decision->getFileValue())),
 				default => TextFormat::YELLOW . Messages::get($lang, "cmd.profile.commandline"),
 			};
-			$lines[] = TextFormat::AQUA . $setting->getFile() . " " . $setting->getKey() . " = " . $setting->getDisplayValue() . TextFormat::RESET . " (" . $status . TextFormat::RESET . ")";
+			$value = ProfileKeys::isWorkersCap($setting->getFile(), $setting->getKey()) ?
+				Messages::get($lang, "cmd.profile.cap", $setting->getDisplayValue(), ProfileSetting::display($decision->getEffectiveValue())) :
+				$setting->getDisplayValue();
+			$lines[] = TextFormat::AQUA . $setting->getFile() . " " . $setting->getKey() . " = " . $value . TextFormat::RESET . " (" . $status . TextFormat::RESET . ")";
 			$lines[] = TextFormat::GRAY . "    " . $setting->getReason($lang);
 		}
 		return $lines;
@@ -209,19 +233,27 @@ final class PerformanceCommand extends Command{
 
 	private function selectProfile(CommandSender $sender, string $lang, string $name) : void{
 		$name = strtolower(trim($name));
-		$cfg = $sender->getServer()->getConfigGroup();
-		if(in_array($name, ProfileOverlay::NONE, true)){
-			$cfg->setConfigString(ProfileOverlay::SELECTION_KEY, "");
-			$cfg->save();
-			$sender->sendMessage(TextFormat::GREEN . Messages::get($lang, "cmd.profile.cleared"));
-			return;
-		}
-		if(PerformanceProfiles::get($name) === null){
+		$clear = in_array($name, ProfileOverlay::NONE, true);
+		if(!$clear && PerformanceProfiles::get($name) === null){
 			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "cmd.profile.unknown", $name, implode(", ", array_keys(PerformanceProfiles::getAll()))));
 			return;
 		}
-		$cfg->setConfigString(ProfileOverlay::SELECTION_KEY, $name);
-		$cfg->save();
+		$server = $sender->getServer();
+		$before = self::selectedOnDisk($server);
+		try{
+			// only the performance-profile line changes on disk; the rest of server.properties is left exactly as it is
+			PerformanceProfiles::selectInFile(self::propertiesFile($server), $clear ? null : $name);
+		}catch(\RuntimeException $e){
+			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "cmd.profile.writeFailed", $e->getMessage()));
+			return;
+		}
+		// audit trail: operators and the console log see who changed it
+		$serverLang = self::serverLang();
+		Command::broadcastCommandMessage($sender, Messages::get($serverLang, "cmd.profile.changed", $before ?? Messages::get($serverLang, "diag.profileNone"), $clear ? Messages::get($serverLang, "diag.profileNone") : $name));
+		if($clear){
+			$sender->sendMessage(TextFormat::GREEN . Messages::get($lang, "cmd.profile.cleared"));
+			return;
+		}
 		$sender->sendMessage(TextFormat::GREEN . Messages::get($lang, "cmd.profile.set", $name));
 		foreach(self::describeDecisions(ProfileOverlay::preview($sender->getServer()->getDataPath(), $name), $lang) as $line){
 			$sender->sendMessage($line);

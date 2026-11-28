@@ -34,7 +34,7 @@ declare(strict_types=1);
  */
 
 $root = dirname(__DIR__, 2);
-$opts = getopt("", ["work:", "suite::", "only::", "repeat::", "warmup::", "measure::", "list"]);
+$opts = getopt("", ["work:", "suite::", "only::", "repeat::", "warmup::", "measure::", "cores::", "interleave", "list"]);
 
 /**
  * @param array<string, mixed> $opts
@@ -50,6 +50,13 @@ $repeat = (int) option($opts, "repeat", "3");
 $warmup = option($opts, "warmup", "20");
 $measure = option($opts, "measure", "60");
 $only = isset($opts["only"]) ? explode(",", option($opts, "only", ""), 256) : null;
+// --cores=N: behave like a machine with N cores: the process may only use the first N CPUs, and every variant gets
+// settings.async-workers = what `auto` gives on N cores (PocketMine reads the real core count, which cannot be faked),
+// which is also exactly what a profile's worker cap ends up with there.
+$cores = (int) option($opts, "cores", "0");
+// --interleave: run every variant once, then every variant again..., so slow drift hits all variants alike
+$interleave = isset($opts["interleave"]);
+const WORK_MARKER = ".fenix-bench-work";
 
 const SEED = "20261128";
 
@@ -125,6 +132,15 @@ $suites = [
 	"compression" => [
 		"compression-microbench" => ["bench" => ["compressbench" => "1", "entities" => "0", "items" => "0"]],
 	],
+	// The profiles on a small machine: run with --cores=2 or --cores=4 (and --interleave). All with timings on.
+	"small" => [
+		"no-profile" => ["bench" => ["timings" => "1"]],
+		"profile=lobby" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "lobby"]],
+		"profile=minigames" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "minigames"]],
+		"profile=survival" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "survival"]],
+		"profile=low-resources" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "low-resources"]],
+		"tick-radius=0" => ["bench" => ["timings" => "1"], "yml" => ["chunk-ticking.tick-radius" => 0]],
+	],
 	"idle" => [
 		"idle-empty" => ["bench" => ["players" => "0", "entities" => "0", "items" => "0"]],
 	],
@@ -146,7 +162,13 @@ if($suite === null){
 	exit(1);
 }
 
+// refuse to write into (and later delete inside) a folder this script did not create
+if(is_dir($work) && count(entries($work)) > 0 && !is_file("$work/" . WORK_MARKER)){
+	fwrite(STDERR, "$work is not empty and was not created by run.php; use a new, dedicated folder\n");
+	exit(1);
+}
 @mkdir($work, 0777, true);
+@touch("$work/" . WORK_MARKER);
 $realWork = realpath($work);
 if($realWork === false){
 	fwrite(STDERR, "Cannot create $work\n");
@@ -175,6 +197,11 @@ function rrmdir(string $dir) : void{
 		return;
 	}
 	foreach(entries($dir) as $f){
+		// never follow a link out of the folder: remove the link itself
+		if(is_link("$dir/$f")){
+			is_dir("$dir/$f") ? @rmdir("$dir/$f") : @unlink("$dir/$f");
+			continue;
+		}
 		is_dir("$dir/$f") ? rrmdir("$dir/$f") : unlink("$dir/$f");
 	}
 	rmdir($dir);
@@ -208,6 +235,7 @@ function setNested(array $data, array $path, mixed $value) : array{
 function writeServer(string $root, string $dir, array $yml, array $props) : void{
 	@mkdir("$dir/plugins", 0777, true);
 	copy(__DIR__ . "/FenixBench.php", "$dir/plugins/FenixBench.php");
+	touch("$dir/fenix-bench.marker");
 	$config = yaml_parse_file("$root/resources/pocketmine.yml");
 	if(!is_array($config)){
 		throw new RuntimeException("Cannot read resources/pocketmine.yml");
@@ -233,7 +261,7 @@ function writeServer(string $root, string $dir, array $yml, array $props) : void
  * @param array<string, string> $bench
  * @return array<string, mixed>|null
  */
-function runServer(string $root, string $dir, array $bench, string $label) : ?array{
+function runServer(string $root, string $dir, array $bench, string $label, int $cores = 0) : ?array{
 	$out = "$dir/result.json";
 	@unlink($out);
 	$cmd = [PHP_BINARY, "$root/src/PocketMine.php", "--no-wizard", "--disable-ansi", "--disable-readline",
@@ -242,12 +270,24 @@ function runServer(string $root, string $dir, array $bench, string $label) : ?ar
 	foreach(array_keys($bench) as $k){
 		$cmd[] = "--fenixbench.$k=" . $bench[$k];
 	}
+	$env = null;
+	if($cores > 0){
+		if(PHP_OS_FAMILY !== "Windows"){
+			$cmd = array_merge(["taskset", "-c", "0-" . ($cores - 1)], $cmd);
+		}
+	}
 	$start = microtime(true);
-	$proc = proc_open($cmd, [0 => ["pipe", "r"], 1 => ["file", "$dir/stdout.log", "w"], 2 => ["file", "$dir/stderr.log", "w"]], $pipes, $root);
+	$proc = proc_open($cmd, [0 => ["pipe", "r"], 1 => ["file", "$dir/stdout.log", "w"], 2 => ["file", "$dir/stderr.log", "w"]], $pipes, $root, $env);
 	if(!is_resource($proc)){
 		return null;
 	}
 	fclose($pipes[0]);
+	if($cores > 0 && PHP_OS_FAMILY === "Windows"){
+		// Windows: restrict the whole process (every thread, including async workers started later) to the first N CPUs
+		$pid = proc_get_status($proc)["pid"];
+		$mask = (1 << $cores) - 1;
+		shell_exec("powershell -NoProfile -Command \"(Get-Process -Id $pid).ProcessorAffinity = $mask\"");
+	}
 	$limit = (float) ($bench["warmup"] ?? "0") + (float) ($bench["measure"] ?? "0") + 240;
 	while(proc_get_status($proc)["running"]){
 		if(microtime(true) - $start > $limit){
@@ -326,22 +366,41 @@ if(!is_dir("$template/worlds/world/db")){
 }
 
 $all = loadResults("$work/results.json");
-foreach(array_keys($suite) as $name){
-	$variant = $suite[$name];
-	if($only !== null && !in_array($name, $only, true)){
-		continue;
-	}
-	$bench = array_merge($base, $variant["bench"] ?? [], ["warmup" => $warmup, "measure" => $measure]);
+$names = array_values(array_filter(array_keys($suite), fn(string $n) : bool => $only === null || in_array($n, $only, true)));
+foreach($names as $name){
 	$all[$name] = [];
+}
+// grouped: a1 a2 a3 b1 b2 b3; interleaved: a1 b1 a2 b2 a3 b3
+$plan = [];
+if($interleave){
 	for($i = 1; $i <= $repeat; $i++){
+		foreach($names as $name){
+			$plan[] = [$name, $i];
+		}
+	}
+}else{
+	foreach($names as $name){
+		for($i = 1; $i <= $repeat; $i++){
+			$plan[] = [$name, $i];
+		}
+	}
+}
+foreach($plan as [$name, $i]){
+	$variant = $suite[$name] ?? [];
+	$bench = array_merge($base, $variant["bench"] ?? [], ["warmup" => $warmup, "measure" => $measure]);
+	{
 		$dir = "$work/run";
 		rrmdir($dir);
-		writeServer($root, $dir, $variant["yml"] ?? [], $variant["props"] ?? []);
+		$yml = $variant["yml"] ?? [];
+		if($cores > 0 && !isset($yml["settings.async-workers"])){
+			$yml["settings.async-workers"] = $cores - 2 > 0 ? $cores - 2 : 2;
+		}
+		writeServer($root, $dir, $yml, $variant["props"] ?? []);
 		if($bench["fresh"] !== "1"){
 			rcopy("$template/worlds", "$dir/worlds");
 		}
 		echo "[$name] run $i/$repeat... ";
-		$r = runServer($root, $dir, $bench, $name);
+		$r = runServer($root, $dir, $bench, $name, $cores);
 		if($r !== null){
 			$all[$name][] = $r;
 			printf("mspt mean %s p95 %s max %s tps %s cpu %s%% rss %s MB chunks %s gen %s\n",

@@ -19,7 +19,6 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\performance;
 
-use pocketmine\Server;
 use pocketmine\utils\Config;
 use pocketmine\utils\Utils;
 use Symfony\Component\Filesystem\Path;
@@ -32,8 +31,10 @@ use function implode;
 use function in_array;
 use function is_array;
 use function is_file;
+use function is_int;
 use function is_scalar;
 use function is_string;
+use function min;
 use function strtolower;
 use function trim;
 use function yaml_parse_file;
@@ -41,30 +42,26 @@ use function yaml_parse_file;
 /**
  * Applies the selected performance profile on top of pocketmine.yml and server.properties, in memory only.
  *
- * Rules, decided once per setting when the server first reads its configuration:
- *  1. A value given on the command line (--key=value) always wins.
- *  2. A value the owner changed by hand (different from the value Fenix ships) always wins.
- *  3. Otherwise (value missing or still the shipped default) the profile value is used.
+ * For every setting of the profile, decided once when the server first reads its configuration:
+ *  1. A value given on the command line (--key=value) wins.
+ *  2. A key listed in `performance-profile-keep` (server.properties, comma separated) is never touched.
+ *  3. A value in the owner's file that differs from the value Fenix ships wins ("changed by hand").
+ *  4. Otherwise (key missing, or exactly the shipped value) the profile value is used. Note that this means a value
+ *     set on purpose to the shipped default (for example view-distance=16) counts as untouched; rule 2 is the way to
+ *     keep it.
+ *  5. `settings.async-workers` is applied as a cap: min(what `auto` gives on this machine, the profile value).
+ * A server.properties value changed later while the server runs (for example by a plugin) is used as is.
  *
- * Nothing is ever written to the owner's files, so a profile survives updates (new releases bring improved profile
- * files), never overwrites hand-made changes, and is reverted by removing `performance-profile` from server.properties.
- *
- * Hooked from ServerConfigGroup (see PERFORMANCE.md, "Hooks into upstream files").
+ * Nothing is ever written to the owner's files. Hooked from ServerConfigGroup (see PERFORMANCE.md).
  */
 final class ProfileOverlay{
-	/** server.properties key (or --performance-profile=<name> command line option) holding the selected profile. */
+	/** server.properties key (or --performance-profile=<name>) holding the selected profile. */
 	public const SELECTION_KEY = "performance-profile";
+	/** server.properties key (or --performance-profile-keep=...) listing settings the profile must not touch. */
+	public const KEEP_KEY = "performance-profile-keep";
 
 	/** Words that mean "no profile". */
 	public const NONE = ["", "none", "off", "default", "false"];
-
-	/**
-	 * Defaults Server uses for the server.properties keys that profiles may change.
-	 * @var array<string, mixed>
-	 */
-	public const SERVER_PROPERTIES_DEFAULTS = [
-		"view-distance" => Server::DEFAULT_MAX_VIEW_DISTANCE,
-	];
 
 	/** @phpstan-var \WeakMap<Config, self>|null */
 	private static ?\WeakMap $instances = null;
@@ -80,15 +77,19 @@ final class ProfileOverlay{
 	private array $decisions = [];
 
 	/**
+	 * @param string[] $keep keys the owner excluded (with or without the "file:" prefix)
 	 * @phpstan-param \Closure(string) : mixed $ymlValue      value of a pocketmine.yml key in the owner's file, null if missing
 	 * @phpstan-param \Closure(string) : mixed $propertyValue value of a server.properties key in the owner's file, null if missing
+	 * @phpstan-param list<string> $keep
 	 */
 	private function __construct(
 		private ?PerformanceProfile $profile,
 		private string $requestedName,
 		\Closure $ymlValue,
 		\Closure $propertyValue,
-		private string $lang
+		private array $keep,
+		private string $lang,
+		?int $cores
 	){
 		if($profile === null){
 			return;
@@ -100,15 +101,22 @@ final class ProfileOverlay{
 				$default = self::getShippedYmlDefault($key);
 			}else{
 				$fileValue = $propertyValue($key);
-				$default = self::SERVER_PROPERTIES_DEFAULTS[$key] ?? null;
+				$default = ProfileKeys::serverPropertiesDefault($key);
 			}
-			$untouched = $fileValue === null || ProfileSetting::sameValue($fileValue, $default);
+			$effective = $setting->getValue();
+			if(ProfileKeys::isWorkersCap($setting->getFile(), $key) && is_int($effective)){
+				$effective = min(ProfileKeys::autoWorkers($cores), $effective);
+			}
 			if(self::commandLineValue($key) !== null){
 				$status = ProfileDecision::COMMAND_LINE;
+			}elseif(in_array($key, $keep, true) || in_array($id, $keep, true)){
+				$status = ProfileDecision::EXCLUDED;
+			}elseif($fileValue === null || ProfileSetting::sameValue($fileValue, $default)){
+				$status = ProfileDecision::APPLIED;
 			}else{
-				$status = $untouched ? ProfileDecision::APPLIED : ProfileDecision::KEPT;
+				$status = ProfileDecision::KEPT;
 			}
-			$this->decisions[$id] = new ProfileDecision($setting, $status, $fileValue, $default);
+			$this->decisions[$id] = new ProfileDecision($setting, $status, $fileValue, $default, $effective);
 		}
 	}
 
@@ -116,14 +124,16 @@ final class ProfileOverlay{
 	 * Builds the overlay for the given configuration files. Never throws: a broken or unknown profile only logs.
 	 *
 	 * @param string|null $selection profile name to use instead of the one selected in server.properties
+	 * @param int|null    $cores     CPU cores to compute the worker cap with (default: this machine)
 	 */
-	public static function create(Config $pocketmineYml, Config $serverProperties, ?string $selection = null, ?PerformanceProfileRegistry $registry = null, ?\Logger $logger = null) : self{
+	public static function create(Config $pocketmineYml, Config $serverProperties, ?string $selection = null, ?PerformanceProfileRegistry $registry = null, ?\Logger $logger = null, ?int $cores = null) : self{
 		return self::build(
 			fn(string $key) : mixed => $pocketmineYml->getNested($key),
 			fn(string $key) : mixed => $serverProperties->exists($key) ? $serverProperties->get($key) : null,
 			$selection,
 			$registry,
-			$logger
+			$logger,
+			$cores
 		);
 	}
 
@@ -135,44 +145,68 @@ final class ProfileOverlay{
 		$ymlFile = Path::join($dataPath, "pocketmine.yml");
 		$yml = is_file($ymlFile) ? @yaml_parse_file($ymlFile) : [];
 		$yml = is_array($yml) ? $yml : [];
-		$propsFile = Path::join($dataPath, "server.properties");
-		$propsContent = is_file($propsFile) ? @file_get_contents($propsFile) : "";
-		$props = Config::parseProperties(is_string($propsContent) ? $propsContent : "");
+		$props = self::readPropertiesFile(Path::join($dataPath, "server.properties"));
 		return self::build(
 			fn(string $key) : mixed => self::nested($yml, $key),
 			fn(string $key) : mixed => $props[$key] ?? null,
 			$profileName,
 			$registry,
+			null,
 			null
 		);
+	}
+
+	/**
+	 * @return string[]|int[]|float[]|bool[]
+	 * @phpstan-return array<int|string, string|int|float|bool>
+	 */
+	public static function readPropertiesFile(string $file) : array{
+		$content = is_file($file) ? @file_get_contents($file) : "";
+		return Config::parseProperties(is_string($content) ? $content : "");
 	}
 
 	/**
 	 * @phpstan-param \Closure(string) : mixed $ymlValue
 	 * @phpstan-param \Closure(string) : mixed $propertyValue
 	 */
-	private static function build(\Closure $ymlValue, \Closure $propertyValue, ?string $selection, ?PerformanceProfileRegistry $registry, ?\Logger $logger) : self{
+	private static function build(\Closure $ymlValue, \Closure $propertyValue, ?string $selection, ?PerformanceProfileRegistry $registry, ?\Logger $logger, ?int $cores) : self{
 		$language = $propertyValue("language");
 		$lang = Messages::langFromCode(is_string($language) ? $language : Messages::FALLBACK_LANG);
 		$selected = $propertyValue(self::SELECTION_KEY);
 		$requested = strtolower(trim($selection ?? self::commandLineValue(self::SELECTION_KEY) ?? (is_scalar($selected) ? (string) $selected : "")));
+		$keepValue = self::commandLineValue(self::KEEP_KEY) ?? $propertyValue(self::KEEP_KEY);
+		$keep = self::parseKeepList(is_scalar($keepValue) ? (string) $keepValue : "");
 		$profile = null;
 		if(!in_array($requested, self::NONE, true)){
-			try{
-				$registry ??= PerformanceProfileRegistry::getDefault();
-				$profile = $registry->get($requested);
-				if($profile === null){
-					$logger?->warning(Messages::get($lang, "profile.unknown", $requested, implode(", ", $registry->getNames())));
-				}
-			}catch(\InvalidArgumentException $e){
-				$logger?->error(Messages::get($lang, "profile.broken", $e->getMessage()));
+			$registry ??= PerformanceProfileRegistry::getDefault();
+			foreach($registry->getErrors() as $error){
+				$logger?->error(Messages::get($lang, "profile.broken", $error));
+			}
+			$profile = $registry->get($requested);
+			if($profile === null){
+				$logger?->warning(Messages::get($lang, "profile.unknown", $requested, implode(", ", $registry->getNames())));
 			}
 		}
-		$overlay = new self($profile, $requested, $ymlValue, $propertyValue, $lang);
+		$overlay = new self($profile, $requested, $ymlValue, $propertyValue, $keep, $lang, $cores);
 		if($logger !== null){
 			$overlay->logSummary($logger);
 		}
 		return $overlay;
+	}
+
+	/**
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	public static function parseKeepList(string $value) : array{
+		$result = [];
+		foreach(explode(",", $value, 64) as $item){
+			$item = strtolower(trim($item));
+			if($item !== ""){
+				$result[] = $item;
+			}
+		}
+		return $result;
 	}
 
 	private static function commandLineValue(string $key) : ?string{
@@ -197,18 +231,20 @@ final class ProfileOverlay{
 	 */
 	public static function property(Config $pocketmineYml, Config $serverProperties, string $key, mixed $fileValue) : mixed{
 		$decision = self::for($pocketmineYml, $serverProperties)->decisions[ProfileSetting::FILE_POCKETMINE_YML . ":" . $key] ?? null;
-		return $decision !== null && $decision->isApplied() ? $decision->getSetting()->getValue() : $fileValue;
+		return $decision !== null && $decision->isApplied() ? $decision->getEffectiveValue() : $fileValue;
 	}
 
 	/**
 	 * Hook for ServerConfigGroup::getConfig*(): the value the server should use for a server.properties key.
 	 */
 	public static function serverProperty(Config $pocketmineYml, Config $serverProperties, string $key, mixed $defaultValue) : mixed{
+		$current = $serverProperties->exists($key) ? $serverProperties->get($key) : null;
 		$decision = self::for($pocketmineYml, $serverProperties)->decisions[ProfileSetting::FILE_SERVER_PROPERTIES . ":" . $key] ?? null;
-		if($decision !== null && $decision->isApplied()){
-			return $decision->getSetting()->getValue();
+		// a value set after startup (e.g. setConfigInt() from a plugin) is used as is
+		if($decision !== null && $decision->isApplied() && ProfileSetting::sameValue($current, $decision->getFileValue())){
+			return $decision->getEffectiveValue();
 		}
-		return $serverProperties->exists($key) ? $serverProperties->get($key) : $defaultValue;
+		return $current ?? $defaultValue;
 	}
 
 	/** The overlay of the running server, once its configuration has been read. */
@@ -216,10 +252,25 @@ final class ProfileOverlay{
 		return self::$active?->get();
 	}
 
+	/**
+	 * @internal for tests: forget every overlay and the cached shipped defaults
+	 */
+	public static function reset() : void{
+		self::$instances = null;
+		self::$active = null;
+		self::$shippedYml = null;
+	}
+
 	public function getProfile() : ?PerformanceProfile{ return $this->profile; }
 
 	/** Profile name as written by the owner ("" when none was chosen). */
 	public function getRequestedName() : string{ return $this->requestedName; }
+
+	/**
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	public function getKeepList() : array{ return $this->keep; }
 
 	/**
 	 * @return ProfileDecision[]
@@ -231,16 +282,17 @@ final class ProfileOverlay{
 		if($this->profile === null){
 			return;
 		}
-		$applied = 0;
+		$applied = [];
 		$kept = [];
 		foreach($this->decisions as $decision){
+			$key = $decision->getSetting()->getKey();
 			if($decision->isApplied()){
-				$applied++;
-			}elseif($decision->getStatus() === ProfileDecision::KEPT){
-				$kept[] = $decision->getSetting()->getKey() . "=" . ProfileSetting::display($decision->getFileValue());
+				$applied[] = $key . "=" . ProfileSetting::display($decision->getEffectiveValue());
+			}elseif($decision->getStatus() === ProfileDecision::KEPT || $decision->getStatus() === ProfileDecision::EXCLUDED){
+				$kept[] = $key . "=" . ProfileSetting::display($decision->getFileValue());
 			}
 		}
-		$logger->info(Messages::get($this->lang, "profile.active", $this->profile->getName(), (string) $applied, (string) count($this->decisions)));
+		$logger->info(Messages::get($this->lang, "profile.active", $this->profile->getName(), (string) count($applied), (string) count($this->decisions), implode(", ", $applied)));
 		if(count($kept) > 0){
 			$logger->info(Messages::get($this->lang, "profile.kept", implode(", ", $kept)));
 		}
@@ -248,7 +300,11 @@ final class ProfileOverlay{
 
 	private static function getShippedYmlDefault(string $key) : mixed{
 		if(self::$shippedYml === null){
-			$parsed = @yaml_parse_file(Path::join(\pocketmine\RESOURCE_PATH, "pocketmine.yml"));
+			try{
+				$parsed = @yaml_parse_file(Path::join(\pocketmine\RESOURCE_PATH, "pocketmine.yml"));
+			}catch(\ErrorException){
+				$parsed = null;
+			}
 			self::$shippedYml = is_array($parsed) ? $parsed : [];
 		}
 		return self::nested(self::$shippedYml, $key);

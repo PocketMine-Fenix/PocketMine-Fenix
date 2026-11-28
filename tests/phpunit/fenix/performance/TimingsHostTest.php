@@ -26,9 +26,13 @@ class TimingsHostTest extends TestCase{
 	public function testRetiredHostsAreReplaced() : void{
 		self::assertTrue(TimingsHost::isRetired("timings.pmmp.io"));
 		self::assertTrue(TimingsHost::isRetired(" Timings.PMMP.io "));
-		self::assertTrue(TimingsHost::isRetired(""));
 		self::assertSame(TimingsHost::DEFAULT_HOST, TimingsHost::resolve("timings.pmmp.io"));
-		self::assertSame(TimingsHost::DEFAULT_HOST, TimingsHost::resolve(""));
+	}
+
+	public function testEmptyHostMeansUploadsDisabled() : void{
+		self::assertFalse(TimingsHost::isRetired(""));
+		self::assertTrue(TimingsHost::isDisabled(" "));
+		self::assertSame("", TimingsHost::resolve(""), "an empty host is never replaced by a default");
 	}
 
 	public function testWorkingHostsAreKept() : void{

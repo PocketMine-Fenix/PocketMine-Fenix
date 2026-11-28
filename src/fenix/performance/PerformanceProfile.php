@@ -95,6 +95,7 @@ final class PerformanceProfile{
 				}
 				$value = $entry["value"];
 				unset($entry["value"]);
+				ProfileKeys::validate($file, (string) $key, $value);
 				$settings[] = new ProfileSetting($file, (string) $key, $value, self::stringMap($entry, "$name: $file:$key"));
 			}
 		}

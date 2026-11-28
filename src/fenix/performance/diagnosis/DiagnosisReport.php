@@ -71,10 +71,13 @@ final class DiagnosisReport{
 	private int $tickCount;
 
 	/**
-	 * @param float[]                                                                                                                  $tickMs   duration of every sampled tick
+	 * @param float[]                                                                                                                  $tickMs       duration of every sampled tick
 	 * @param list<array{name: string, chunks: int, ticking: int, entities: int, items: int, players: int, types: array<string, int>}> $worlds
-	 * @param array{main: float, limit: float, process: float|null, workers: int, queued: float}                                       $memory   MB, async workers, mean async tasks waiting
-	 * @param array<string, int|bool|string>                                                                                           $settings effective values of the settings the suggestions mention
+	 * @param array{main: float, limit: float, process: float|null, workers: int, queued: float}                                       $memory       MB, async workers, mean async tasks waiting
+	 * @param array<string, int|bool|string>                                                                                           $settings     effective values of the settings the suggestions mention
+	 * @param bool                                                                                                                     $lowResources the machine has at most 2 cores or (when known) at most 2 GB of memory
+	 * @param string[]                                                                                                                 $timingsNotes message keys explaining how timings were used (already on, reset during the check)
+	 * @phpstan-param list<string> $timingsNotes
 	 */
 	public function __construct(
 		private T $timings,
@@ -84,8 +87,8 @@ final class DiagnosisReport{
 		private array $memory,
 		private array $settings,
 		private ?string $profile,
-		private string $recommendedProfile,
-		private bool $timingsWereOn = false
+		private bool $lowResources = false,
+		private array $timingsNotes = []
 	){
 		$count = $this->tickCount = count($tickMs);
 		$this->tps = $seconds > 0 ? min(20.0, $count / $seconds) : 0.0;
@@ -181,7 +184,9 @@ final class DiagnosisReport{
 			$this->suggest("sug.workers", (string) round($this->memory["queued"]), (string) $this->memory["workers"]);
 		}
 		if($this->profile === null && $this->verdict !== self::VERDICT_HEALTHY){
-			$this->suggest("sug.profile", $this->recommendedProfile);
+			// the profile depends on what the server is for, which the server cannot know: offer the choice the
+			// measurements support instead of guessing from the game mode
+			$this->suggest($this->lowResources ? "sug.profileLow" : "sug.profileChoice");
 		}
 	}
 
@@ -218,8 +223,8 @@ final class DiagnosisReport{
 		);
 		$lines[] = $m("diag.verdict." . $this->verdict);
 		$lines[] = $m("diag.profile", $this->profile ?? $m("diag.profileNone"));
-		if($this->timingsWereOn){
-			$lines[] = $m("diag.timingsNote");
+		foreach($this->timingsNotes as $note){
+			$lines[] = $m($note);
 		}
 
 		$lines[] = "";

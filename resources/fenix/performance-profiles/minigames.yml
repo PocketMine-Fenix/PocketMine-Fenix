@@ -1,7 +1,7 @@
 # PocketMine-Fenix performance profile: minigames
 # Select it with "performance-profile=minigames" in server.properties or "/perf profile minigames".
-# A value you changed by hand in pocketmine.yml or server.properties always wins over this file.
-# Every number below was measured with tools/fenix-bench on the "next" code (see PERFORMANCE.md).
+# A value you changed by hand in pocketmine.yml or server.properties wins over this file, and so does any key listed in
+# performance-profile-keep. Numbers: tools/fenix-bench on the "next" code, see PERFORMANCE.md (tick times are ±15%).
 
 description:
   eng: "Arenas and minigames (BedWars, SkyWars, duels, parkour): pre-built maps that are reset after each round."
@@ -10,15 +10,15 @@ description:
 server.properties:
   view-distance:
     value: 8
-    eng: "8 chunks still show a whole arena; 44% fewer loaded chunks than 16 (2562 vs 4543), so less memory and less data per player."
-    spa: "8 chunks siguen mostrando una arena entera; un 44% menos de chunks cargados que con 16 (2562 frente a 4543), así que menos memoria y menos datos por jugador."
+    eng: "8 chunks still show a whole arena: 44% fewer loaded chunks than 16 in the benchmark (2562 vs 4543), so less memory and less data per player."
+    spa: "8 chunks siguen mostrando una arena entera: un 44% menos de chunks cargados que con 16 en el benchmark (2562 frente a 4543), así que menos memoria y menos datos por jugador."
 
 pocketmine.yml:
   chunk-ticking.tick-radius:
     value: 0
-    eng: "Arenas do not need crops to grow or leaves to decay; turning random block ticking off cut tick time by 59% (7.0 -> 2.9 ms)."
-    spa: "Las arenas no necesitan que crezcan cultivos ni que caigan hojas; apagar el tick aleatorio de bloques bajó el tiempo de tick un 59% (7,0 -> 2,9 ms)."
+    eng: "Arenas do not need crops to grow or leaves to decay; turning random block ticking off took the tick from 7.7 to 4.1 ms on a 4-core machine and the main thread from 328 to 118 MB."
+    spa: "Las arenas no necesitan que crezcan cultivos ni que caigan hojas; apagar el tick aleatorio de bloques bajó el tick de 7,7 a 4,1 ms en una máquina de 4 núcleos y el hilo principal de 328 a 118 MB."
   settings.async-workers:
     value: 4
-    eng: "Pre-built arenas need no terrain generation, so 4 background workers are plenty; each worker uses about 85 MB of memory."
-    spa: "Las arenas ya construidas no generan terreno, así que 4 workers en segundo plano sobran; cada worker usa unos 85 MB de memoria."
+    eng: "At most 4 background workers (pre-built arenas generate no terrain). Machines with 6 cores or fewer already get 4 or fewer; on bigger ones each worker saved is about 85 MB."
+    spa: "Como máximo 4 workers en segundo plano (las arenas ya construidas no generan terreno). Las máquinas de 6 núcleos o menos ya tienen 4 o menos; en las más grandes cada worker de menos son unos 85 MB."

@@ -60,6 +60,7 @@ use function getmypid;
 use function getrusage;
 use function hrtime;
 use function intdiv;
+use function is_file;
 use function is_numeric;
 use function is_scalar;
 use function is_string;
@@ -103,6 +104,9 @@ use const ZLIB_ENCODING_RAW;
  * @api 5.0.0
  */
 class Main extends PluginBase implements Listener{
+	/** File run.php puts in every server folder it creates. */
+	public const MARKER = "fenix-bench.marker";
+
 	/** @var SimPlayer[] */
 	private array $players = [];
 	/** @var TypeConverter[] */
@@ -129,6 +133,13 @@ class Main extends PluginBase implements Listener{
 
 	protected function onEnable() : void{
 		$server = $this->getServer();
+		// This plugin stops world time, walks fake players through the world, generates terrain and shuts the server
+		// down: it only runs in a server folder that tools/fenix-bench/run.php created for it.
+		if(!is_file($server->getDataPath() . self::MARKER) || $this->opt("out", "") === ""){
+			$this->getLogger()->warning("FenixBench is a benchmark tool for tools/fenix-bench/run.php and does nothing on a normal server. Remove it from the plugins folder.");
+			$server->getPluginManager()->disablePlugin($this);
+			return;
+		}
 		$world = $server->getWorldManager()->getDefaultWorld() ?? throw new \RuntimeException("no default world");
 		$world->setTime(6000);
 		$world->stopTime();
@@ -341,6 +352,8 @@ class Main extends PluginBase implements Listener{
 			"cpu_pct" => round($cpu / max(0.001, $wall) * 100, 1),
 			"mem_main_mb" => round(memory_get_usage(true) / 1048576, 1),
 			"mem_main_peak_mb" => round(memory_get_peak_usage(true) / 1048576, 1),
+			// memory PHP objects really use, without what the allocator keeps reserved
+			"mem_main_used_mb" => round(memory_get_usage(false) / 1048576, 1),
 			"rss_mb" => ($ws = self::workingSetBytes()) !== null ? round($ws / 1048576, 1) : null,
 			"chunks_loaded_now" => count($world->getLoadedChunks()),
 			"ticking_chunks" => count($world->getTickingChunks()),

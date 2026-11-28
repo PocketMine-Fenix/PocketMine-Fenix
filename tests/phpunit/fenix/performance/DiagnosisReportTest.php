@@ -23,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 use pocketmine\fenix\performance\diagnosis\DiagnosisReport;
 use pocketmine\fenix\performance\diagnosis\TimingsBreakdown;
 use function array_fill;
+use function array_replace;
 use function array_sum;
 use function count;
 use function implode;
@@ -72,10 +73,16 @@ class DiagnosisReportTest extends TestCase{
 	public function testBaselineIsSubtracted() : void{
 		$baseline = [];
 		foreach(self::records() as $id => $record){
-			$baseline[$id] = ["total" => $record["total"] / 2, "count" => intdiv($record["count"], 2)];
+			$baseline[$id] = ["total" => $record["total"] / 2, "count" => intdiv($record["count"], 2), "peak" => $record["peak"]];
 		}
-		$b = new TimingsBreakdown(self::records(), $baseline);
+		$b = new TimingsBreakdown(self::records(savePeakMs: 250), array_replace($baseline, [11 => ["total" => 0.0, "count" => 0, "peak" => 250 * self::MS]]));
 		self::assertSame(50, $b->getTicks());
+		self::assertSame(0.0, $b->getCategoryPeakMs(TimingsBreakdown::CAT_SAVE), "a peak from before the check is not part of it");
+		$after = new TimingsBreakdown(self::records(savePeakMs: 300), [11 => ["total" => 0.0, "count" => 0, "peak" => 250 * self::MS]]);
+		self::assertSame(300.0, $after->getCategoryPeakMs(TimingsBreakdown::CAT_SAVE));
+		// counts never go below zero, e.g. after /timings reset
+		$reset = new TimingsBreakdown(self::records(), [2 => ["total" => 1e12, "count" => 1000, "peak" => 0]]);
+		self::assertSame(0, $reset->getTicks());
 		self::assertEqualsWithDelta(10.0, $b->getAverageTickMs(), 0.001);
 	}
 
@@ -92,7 +99,7 @@ class DiagnosisReportTest extends TestCase{
 			["main" => 300.0, "limit" => 1024.0, "process" => null, "workers" => 4, "queued" => 0.0],
 			$settings + ["view-distance" => 16, "chunk-ticking.tick-radius" => 3, "chunk-ticking.blocks-per-subchunk-per-tick" => 3, "ticks-per.autosave" => 6000, "network.async-compression" => true, "network.compression-level" => 4],
 			$profile,
-			"survival"
+			false
 		);
 	}
 
@@ -111,18 +118,20 @@ class DiagnosisReportTest extends TestCase{
 		self::assertContains("sug.plugin", $keys);
 		self::assertContains("sug.save", $keys);
 		self::assertContains("sug.items", $keys);
-		self::assertContains("sug.profile", $keys);
+		self::assertContains("sug.profileChoice", $keys);
 		$text = implode("\n", $report->render("eng"));
 		self::assertStringContainsString("Lagger v1.0.0", $text);
 		self::assertStringContainsString("ticks-per.autosave", $text);
 		self::assertStringContainsString("/perf profile survival", $text);
+		self::assertStringContainsString("/perf profile lobby", $text);
 		$spanish = implode("\n", $report->render("spa"));
 		self::assertStringContainsString("Sugerencias", $spanish);
 	}
 
 	public function testLaggingServer() : void{
 		$report = self::report(new TimingsBreakdown(self::records()), array_fill(0, 500, 70.0));
-		$report2 = new DiagnosisReport(new TimingsBreakdown(self::records()), array_fill(0, 500, 70.0), 35.0, [], ["main" => 1.0, "limit" => 0.0, "process" => null, "workers" => 1, "queued" => 0.0], [], null, "survival");
+		$report2 = new DiagnosisReport(new TimingsBreakdown(self::records()), array_fill(0, 500, 70.0), 35.0, [], ["main" => 1.0, "limit" => 0.0, "process" => null, "workers" => 1, "queued" => 0.0], [], null, true);
+		self::assertContains("sug.profileLow", $report2->getSuggestionKeys());
 		self::assertSame(DiagnosisReport::VERDICT_LAGGING, $report2->getVerdict());
 		self::assertSame(DiagnosisReport::VERDICT_BUSY, $report->getVerdict());
 	}
