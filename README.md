@@ -109,7 +109,7 @@ The details, including which files are Fenix's own, are in [UPSTREAM.md](UPSTREA
 6. In Minecraft, add a server with your computer's IP address and port **19132**.
 
 To update later, type `updatepm` in the console and restart. More in [UPDATING.md](UPDATING.md).
-Servers on **5.48.0 or older** must replace `PocketMine-Fenix.phar` by hand once: the self-updater in releases 5.45–5.48 never replaced the installed file. `updatepm` works from 5.51 onward.
+Servers on **5.48.0 or older** must replace `PocketMine-Fenix.phar` by hand once: the self-updater in releases 5.45–5.48 never replaced the installed file. `updatepm` works from Fenix release 5.49.0 onward.
 </details>
 
 ## Supported Minecraft versions
@@ -187,6 +187,8 @@ Players on older versions may see a few newer blocks or items as placeholders, b
 | `status` | Console or in-game | TPS, memory, connected client versions and worlds |
 | `version` | Console or in-game | Server version and supported protocols |
 
+**Two version numbers.** The Fenix release number (5.49.0 and up) is what releases and `updatepm` use; the upstream PocketMine-MP version it is based on (5.51.x) is what plugin API compatibility follows. `/version` shows both, for example `PocketMine-Fenix release 5.49.0, based on NetherGamesMC/PocketMine-MP 5.51.2`.
+
 ## Good to know
 
 PocketMine-Fenix, like PocketMine-MP, is **not a vanilla server**: vanilla world generation, redstone and mob AI are
@@ -250,7 +252,7 @@ More in [UPSTREAM.md](UPSTREAM.md#nethernet-raknet-and-php-binaries).
 Wait for a Fenix release that supports it, then type `updatepm` in the console (or in-game as an OP) and restart.
 New versions arrive through upstream: once NetherGames supports a version, Fenix's automated upstream sync brings it in.
 Until then, players on the brand-new version see "outdated server" while everyone else keeps playing.
-Servers on **5.48.0 or older** must replace `PocketMine-Fenix.phar` by hand once: the self-updater in releases 5.45–5.48 never replaced the installed file. `updatepm` works from 5.51 onward. See [UPDATING.md](UPDATING.md).
+Servers on **5.48.0 or older** must replace `PocketMine-Fenix.phar` by hand once: the self-updater in releases 5.45–5.48 never replaced the installed file. `updatepm` works from Fenix release 5.49.0 onward. See [UPDATING.md](UPDATING.md).
 </details>
 
 <details>
