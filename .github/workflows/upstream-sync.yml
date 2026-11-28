@@ -1,0 +1,154 @@
+#PocketMine-Fenix: merges new NetherGamesMC/PocketMine-MP releases into a branch and opens a pull request,
+#so CI runs on the result. It never pushes to stable or next directly and never creates tags or releases.
+#See UPSTREAM.md for the manual procedure this automates.
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: "17 6 * * *" #daily
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Open a sync PR even if the upstream version did not change"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: https://github.com/NetherGamesMC/PocketMine-MP.git
+  UPSTREAM_BRANCH: stable
+  #branch that collects Fenix development on top of upstream
+  BASE_BRANCH: next
+
+jobs:
+  sync:
+    name: Merge upstream into a sync branch
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BASE_BRANCH }}
+          fetch-depth: 0
+          #a token with "contents" and "pull_requests" permissions; GITHUB_TOKEN works but cannot trigger CI on its own
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream "$UPSTREAM_REPO"
+          git fetch --no-tags upstream "$UPSTREAM_BRANCH"
+
+      - name: Decide whether a sync is needed
+        id: check
+        run: |
+          upstream_sha=$(git rev-parse "upstream/$UPSTREAM_BRANCH")
+          version_of() { git show "$1:src/VersionInfo.php" | sed -n 's/.*BASE_VERSION = "\([^"]*\)".*/\1/p'; }
+          upstream_version=$(version_of "upstream/$UPSTREAM_BRANCH")
+          #the newest upstream commit already merged into the base branch
+          merged_sha=$(git merge-base HEAD "upstream/$UPSTREAM_BRANCH")
+          merged_version=$(version_of "$merged_sha")
+          echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
+          echo "upstream_version=$upstream_version" >> "$GITHUB_OUTPUT"
+          echo "branch=upstream-sync/$upstream_version-${upstream_sha:0:9}" >> "$GITHUB_OUTPUT"
+          echo "Upstream: $upstream_version ($upstream_sha); merged so far: $merged_version ($merged_sha)"
+
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            echo "Upstream is already merged."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          elif [ "$upstream_version" = "$merged_version" ] && [ "${{ inputs.force }}" != "true" ]; then
+            echo "Upstream has new commits but no new version yet; waiting for its next release."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin "upstream-sync/$upstream_version-${upstream_sha:0:9}" > /dev/null; then
+            echo "A sync branch for this upstream commit already exists."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup PHP
+        if: steps.check.outputs.needed == 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+
+      - name: Merge upstream
+        if: steps.check.outputs.needed == 'true'
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${{ steps.check.outputs.branch }}"
+
+          if git merge --no-ff --no-edit "upstream/$UPSTREAM_BRANCH" -m "Merge upstream ${{ steps.check.outputs.upstream_version }} (${{ steps.check.outputs.upstream_sha }})"; then
+            echo "conflicts=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          #Known resolutions (UPSTREAM.md, "Resolving conflicts"):
+          #1. workflows Fenix deleted stay deleted
+          for f in $(git diff --name-only --diff-filter=U); do
+            case "$f" in
+              .github/workflows/branch-sync-cron-trigger.yml|.github/workflows/crowdin-download-cron-trigger.yml|\
+              .github/workflows/discord-release-embed.php|.github/workflows/discord-release-notify.yml|\
+              .github/workflows/docker-image-publish.yml|.github/workflows/team-pr-auto-approve.yml|\
+              .github/workflows/update-updater-api.yml|.github/FUNDING.yml|.github/dependabot.yml)
+                git rm -q --ignore-unmatch "$f" ;;
+            esac
+          done
+          #2. composer.lock: take upstream's lock and refresh only the content hash for Fenix's composer.json
+          if git diff --name-only --diff-filter=U | grep -qx composer.lock; then
+            if ! git diff --name-only --diff-filter=U | grep -qx composer.json; then
+              git checkout --theirs composer.lock
+              composer update --lock --no-install --no-interaction --ignore-platform-reqs
+              git add composer.lock
+            fi
+          fi
+
+          conflicts=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
+          echo "conflicts=$conflicts" >> "$GITHUB_OUTPUT"
+          #commit even with conflict markers left in place, so a maintainer can resolve them on the PR branch;
+          #CI fails until they are resolved
+          git add -A
+          git commit --no-edit -m "Merge upstream ${{ steps.check.outputs.upstream_version }} (${{ steps.check.outputs.upstream_sha }})" -m "Unresolved conflicts: $conflicts"
+
+      - name: Push sync branch and open a pull request
+        if: steps.check.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          BRANCH: ${{ steps.check.outputs.branch }}
+          CONFLICTS: ${{ steps.merge.outputs.conflicts }}
+          UPSTREAM_VERSION: ${{ steps.check.outputs.upstream_version }}
+          UPSTREAM_SHA: ${{ steps.check.outputs.upstream_sha }}
+        run: |
+          git push origin "$BRANCH"
+          title="Merge upstream NetherGamesMC/PocketMine-MP $UPSTREAM_VERSION"
+          if [ -n "$CONFLICTS" ]; then
+            title="[conflicts] $title"
+          fi
+          {
+            echo "Automated merge of [NetherGamesMC/PocketMine-MP@${UPSTREAM_SHA:0:9}](https://github.com/NetherGamesMC/PocketMine-MP/commit/$UPSTREAM_SHA) ($UPSTREAM_VERSION) into \`$BASE_BRANCH\`."
+            echo
+            if [ -n "$CONFLICTS" ]; then
+              echo "**These files still contain conflict markers and must be fixed on this branch before merging:**"
+              for f in $CONFLICTS; do echo "- \`$f\`"; done
+              echo
+            fi
+            echo "Before merging, follow the checklist in UPSTREAM.md (composer install, composer update-codegen, gates, boot test)."
+            echo "This workflow never merges, tags or releases anything."
+          } > pr-body.md
+          gh pr create --draft --base "$BASE_BRANCH" --head "$BRANCH" --title "$title" --body-file pr-body.md
+
+      - name: Run CI on the sync branch
+        #pull requests opened with GITHUB_TOKEN do not trigger workflows; dispatching does
+        if: steps.check.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run main.yml --ref "${{ steps.check.outputs.branch }}"

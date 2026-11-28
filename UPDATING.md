@@ -1,0 +1,126 @@
+# Keeping PocketMine-Fenix up to date
+
+This guide is written for **three audiences**. Pick yours:
+
+| You are... | Read |
+|------------|------|
+| 🎮 A server owner (no programming) | [Section A](#a-for-server-owners-no-programming-needed) |
+| 👨‍💻 A developer adding a new Minecraft version | [Section B](#b-for-developers-the-update-pattern) |
+| 🤖 An AI agent / automation | [Section C](#c-for-ai-agents-executable-checklist) |
+
+---
+
+## A. For server owners (no programming needed)
+
+### How do I know which Minecraft versions my server accepts?
+
+Run this in your server folder:
+
+```
+php PocketMine-Fenix.phar --version
+```
+
+You will see something like:
+
+```
+Multi-version support: accepting client protocols from 589 up to 2225 (32 versions supported)
+```
+
+Everything between those protocol numbers can join your server.
+Protocol → game version mapping: https://minecraft.wiki/w/Protocol_version
+
+### A new Minecraft version just came out. What do I do?
+
+**Option 1 — automatic (recommended):** type this in the server console or as an OP in-game:
+
+```
+updatepm
+```
+
+It checks GitHub for the newest release, downloads it and swaps it into place.
+Then **restart the server** to apply. You can also let the server warn you
+automatically (`auto-updater.enabled` in `pocketmine.yml`, on by default).
+
+**Option 2 — manual:**
+
+1. Download `PocketMine-Fenix.phar` from the latest release.
+2. Stop your server, replace the old `.phar` file with the new one.
+3. Start the server. Done — old and new clients can both join.
+
+**Do not delete** your `worlds/`, `players/`, `plugins/` or `pocketmine.yml` folders when updating.
+
+### My players see "Outdated client" / "Outdated server"
+
+| Message | Meaning |
+|---------|---------|
+| "Outdated client" | The player's Minecraft is too old for this server. Update the game, or lower the accepted versions in `pocketmine.yml`. |
+| "Outdated server" | The server doesn't know the player's brand-new version yet. A newer PocketMine-Fenix release is needed — check the Releases page. |
+
+---
+
+## B. For developers: adding a new Minecraft version
+
+PocketMine-Fenix gets new Minecraft versions from its upstream,
+[NetherGamesMC/PocketMine-MP](https://github.com/NetherGamesMC/PocketMine-MP), whose protocol and
+data libraries (`nethergamesmc/bedrock-protocol`, `nethergamesmc/bedrock-data`) are installed by
+Composer. There are no hand-ported protocol tables in this repository any more.
+
+1. **Find the protocol number** of the new client: tag `vX.Y.Z` of
+   [Mojang/bedrock-protocol-docs](https://github.com/Mojang/bedrock-protocol-docs) has it as
+   `x-protocol-version` in every `json/*.json` file; the Minecraft Wiki page of the version shows
+   it in the infobox. Hotfixes often keep the protocol (26.60 to 26.66 all use 2225).
+2. **Check whether upstream already accepts it**:
+   `php src/PocketMine.php --version` prints the accepted range, and
+   `vendor/nethergamesmc/bedrock-protocol/src/ProtocolInfo.php` lists `ACCEPTED_PROTOCOL`.
+3. **If not, sync upstream** once NetherGamesMC has released it: follow
+   [UPSTREAM.md](UPSTREAM.md) ("Syncing a new upstream release"), or run the *Upstream sync*
+   workflow, which opens the pull request for you.
+4. **Run the gates** listed in UPSTREAM.md (phpstan, phpunit, php-cs-fixer, `composer update-codegen`
+   with no diff), boot a server and join with the new client.
+5. **Release**: add `changelogs/fenix/<version>.md`, then let the draft-release workflow build
+   `PocketMine-Fenix.phar` from a tag pushed by a maintainer.
+
+If the version is urgent and upstream has not released it, see "A new Minecraft version" in
+UPSTREAM.md: the change belongs in the protocol library (pull request to NetherGamesMC, or a
+temporary fork), never in hand-written tables in Fenix's `src/`.
+
+---
+
+## C. For AI agents: executable checklist
+
+```
+[ ] 1. Read UPSTREAM.md. Fenix code lives in src/fenix/; upstream files only get hook lines.
+[ ] 2. CONFIRM the client's protocol from Mojang/bedrock-protocol-docs (x-protocol-version).
+[ ] 3. CHECK vendor/nethergamesmc/bedrock-protocol/src/ProtocolInfo.php. Already accepted? Stop.
+[ ] 4. git fetch upstream stable; branch from next; git merge --no-ff upstream/stable.
+[ ] 5. RESOLVE conflicts with the rules in UPSTREAM.md ("Resolving conflicts").
+[ ] 6. RUN composer install, then composer update-codegen (must produce no diff).
+[ ] 7. GATE vendor/bin/phpstan analyze --no-progress --memory-limit=2G
+[ ] 8. GATE vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit
+[ ] 9. GATE php-cs-fixer fix --dry-run --diff
+[ ] 10. BOOT php src/PocketMine.php --no-wizard --settings.enable-dev-builds=1, then
+        php tools/ping-server.php 127.0.0.1 <port>; the reply carries the new protocol.
+[ ] 11. PUSH the branch and open a pull request against next. Do not push to stable or next,
+        do not tag, do not publish releases.
+```
+
+Rules of engagement:
+
+- Never edit `LICENSE` files or source file LGPL headers.
+- Never copy protocol libraries into this repository; change them upstream.
+- If a step fails, fix it before going on; never comment out failing code to pass a gate.
+
+---
+
+## Resumen rápido en español
+
+**¿Dueño de un servidor?** Cuando salga una versión nueva de Minecraft: espera a que aparezca una
+release aquí, descarga el `PocketMine-Fenix.phar` nuevo, reemplaza el archivo viejo y reinicia.
+Tus mundos y plugins no se tocan. Con `php PocketMine-Fenix.phar --version` ves qué versiones
+acepta tu servidor.
+
+**¿Desarrollador?** Las versiones nuevas de Minecraft llegan desde upstream
+(NetherGamesMC/PocketMine-MP) al fusionar su rama `stable`; no hay tablas de protocolo que portar a
+mano. Sigue [UPSTREAM.md](UPSTREAM.md): fusiona upstream, resuelve conflictos con las reglas
+indicadas, ejecuta `composer install` y `composer update-codegen`, y pasa phpstan, phpunit y
+php-cs-fixer antes de abrir el pull request.
