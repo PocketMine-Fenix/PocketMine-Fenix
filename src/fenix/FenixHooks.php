@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix;
 
+use pocketmine\fenix\console\StartupBanner;
 use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\fenix\network\NetherNetCheck;
@@ -28,6 +29,7 @@ use pocketmine\Server;
 use pocketmine\updater\UpdateChecker;
 use pocketmine\world\format\io\WorldProviderManager;
 use pocketmine\YmlServerProperties;
+use function microtime;
 
 /**
  * PocketMine-Fenix: every call that upstream's Server makes into Fenix code. Keeping them here means src/Server.php
@@ -73,10 +75,11 @@ final class FenixHooks{
 	}
 
 	/**
-	 * After the network transports were started.
+	 * After the network transports were started (worlds and plugins are loaded by then).
 	 */
 	public static function onNetworkStarted(Server $server) : void{
 		NetherNetCheck::warnIfUnavailable($server);
+		StartupBanner::logReadySummary($server, microtime(true) - $server->getStartTime());
 	}
 
 	public static function onTick(Server $server) : void{

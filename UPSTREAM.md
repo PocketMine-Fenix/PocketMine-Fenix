@@ -56,6 +56,11 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task |
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixHooks.php` | every call `src/Server.php` makes into Fenix code |
+| `src/fenix/console/StartupBanner.php` | startup banner (from `PocketMine.php`) and the "ready" summary (from `FenixHooks::onNetworkStarted()`) |
+| `src/fenix/network/SupportedVersions.php` | Minecraft version names (e.g. `1.20.0 - 1.26.60`) for protocol numbers |
+| `src/fenix/wizard/FenixSetupWizard.php` | first-run set-up wizard (replaces upstream's `SetupWizard`, which stays untouched) |
+| `src/fenix/lang/FenixLanguage.php`, `resources/fenix-translations/*.ini` | Fenix-only console strings (English and Spanish), kept out of `resources/translations/` |
+| `install.ps1`, `install.sh`, `INSTALL.md` | one-line installers (latest release + PHP pinned by SHA-256, staged and tested before anything is replaced) and installation guide |
 | `src/fenix/FenixCommands.php` | registers the Fenix permissions and commands |
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
 | `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds |
@@ -77,7 +82,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
-| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines; `PocketMine.php` also points to live php-leveldb/install links |
+| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
 | `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:`) |
 | `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
@@ -85,7 +90,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `.github/workflows/pr-remove-waiting-label.yml` | explicit `issues`/`pull-requests: write` permissions (this repository's default workflow token is read-only) |
 | `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()` |
 | `build/server-phar-stub.php`, `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
-| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs |
+| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning |
 | `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
 | `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header) |
 | `.github/workflows/support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix links |
