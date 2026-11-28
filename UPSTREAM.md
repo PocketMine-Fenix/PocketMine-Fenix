@@ -87,7 +87,6 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:`) |
 | `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
-| `.github/workflows/pr-remove-waiting-label.yml` | explicit `issues`/`pull-requests: write` permissions (this repository's default workflow token is read-only) |
 | `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()` |
 | `build/server-phar-stub.php`, `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
 | `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning |
@@ -105,7 +104,8 @@ upstream keep theirs.
 (`draft-release.yml`, `draft-release-pr-check.yml`, replaced by `fenix-release.yml`) and the workflows that need upstream
 infrastructure secrets: `branch-sync-cron-trigger.yml`, `crowdin-download-cron-trigger.yml`,
 `discord-release-embed.php`, `discord-release-notify.yml`, `docker-image-publish.yml`,
-`team-pr-auto-approve.yml`, `update-updater-api.yml`.
+`team-pr-auto-approve.yml`, `update-updater-api.yml`. Also `pr-remove-waiting-label.yml`: Fenix does not use
+upstream's "Waiting on Author"/"Stale" label flow, and the workflow failed on every pull request here.
 
 ## Syncing upstream (manual procedure)
 

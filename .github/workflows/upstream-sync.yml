@@ -117,7 +117,7 @@ jobs:
                 .github/workflows/docker-image-publish.yml|.github/workflows/team-pr-auto-approve.yml|\
                 .github/workflows/update-updater-api.yml|.github/workflows/draft-release.yml|\
                 .github/workflows/draft-release-pr-check.yml|.github/FUNDING.yml|.github/dependabot.yml|\
-                .github/CODEOWNERS)
+                .github/CODEOWNERS|.github/workflows/pr-remove-waiting-label.yml)
                   git rm -q --ignore-unmatch -- "$f" ;;
               esac
             done
