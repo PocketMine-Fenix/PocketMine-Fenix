@@ -171,7 +171,7 @@ final class DiagnosisSampler{
 	public function tick() : void{
 		if($this->aborted){
 			$this->stop();
-			($this->onFailed)("diag.timingsOff");
+			self::safely(fn() => ($this->onFailed)("diag.timingsOff"));
 			return;
 		}
 		$now = hrtime(true);
@@ -221,9 +221,22 @@ final class DiagnosisSampler{
 			$this->stop();
 		}
 		if($report !== null){
-			($this->onDone)($report);
+			self::safely(fn() => ($this->onDone)($report));
 		}else{
-			($this->onFailed)($error ?? "?");
+			self::safely(fn() => ($this->onFailed)($error ?? "?"));
+		}
+	}
+
+	/**
+	 * Runs a report callback; whatever it throws is logged and never reaches Server::tick().
+	 *
+	 * @phpstan-param \Closure() : void $callback
+	 */
+	private static function safely(\Closure $callback) : void{
+		try{
+			$callback();
+		}catch(\Throwable $e){
+			\GlobalLogger::get()->logException($e);
 		}
 	}
 

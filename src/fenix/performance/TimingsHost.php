@@ -27,14 +27,16 @@ use function strtolower;
 use function trim;
 
 /**
- * Where `/timings paste` uploads to (timings.host in pocketmine.yml):
- *  - empty: uploads are disabled; `/timings paste` saves the report locally like `/timings report`;
- *  - `timings.pmmp.io` (still in old pocketmine.yml files): that host belonged to the archived PocketMine-MP project
- *    and only answers with a redirect since 2026, so the current default viewer (run by Axolotl-PM) is used instead;
- *  - anything else: used as written.
+ * What `/timings paste` does with timings.host (pocketmine.yml):
+ *  - empty (`host: ""` or `host:` with nothing after it): uploads are disabled and the report is saved locally, like
+ *    `/timings report`;
+ *  - `timings.pmmp.io` (still in old pocketmine.yml files): that host belonged to the archived PocketMine-MP project and
+ *    only answers with a redirect since 2026. Nothing is uploaded anywhere else without the owner choosing it: the
+ *    report is saved locally and the owner is told how to set a working host;
+ *  - anything else: uploaded as upstream does.
  */
 final class TimingsHost{
-	/** Viewer used instead of a retired host; the same default as resources/pocketmine.yml. */
+	/** The default viewer in resources/pocketmine.yml, run by Axolotl-PM; suggested to owners of a retired host. */
 	public const DEFAULT_HOST = "timings.axolotl-pm.org";
 	/** Hosts known to be offline. */
 	public const RETIRED_HOSTS = ["timings.pmmp.io"];
@@ -51,32 +53,24 @@ final class TimingsHost{
 		return trim($host) === "";
 	}
 
-	private static function configuredHost(CommandSender $sender) : string{
-		return $sender->getServer()->getConfigGroup()->getPropertyString(YmlServerProperties::TIMINGS_HOST, self::DEFAULT_HOST);
-	}
-
 	/**
-	 * Hook for TimingsCommand (mode): "paste" becomes "report" when uploads are disabled.
+	 * Hook for TimingsCommand: the /timings mode to run. "paste" becomes "report" when uploads are disabled or the
+	 * configured host is retired.
 	 */
 	public static function filterMode(string $mode, CommandSender $sender) : string{
-		if($mode === "paste" && self::isDisabled(self::configuredHost($sender))){
-			$sender->sendMessage(TextFormat::YELLOW . Messages::get(Messages::langFromCode($sender->getLanguage()->getLang()), "timings.uploadsDisabled"));
+		if($mode !== "paste"){
+			return $mode;
+		}
+		$host = $sender->getServer()->getConfigGroup()->getPropertyString(YmlServerProperties::TIMINGS_HOST, self::DEFAULT_HOST);
+		$lang = Messages::langFromCode($sender->getLanguage()->getLang());
+		if(self::isDisabled($host)){
+			$sender->sendMessage(TextFormat::YELLOW . Messages::get($lang, "timings.uploadsDisabled"));
+			return "report";
+		}
+		if(self::isRetired($host)){
+			$sender->sendMessage(TextFormat::YELLOW . Messages::get($lang, "timings.hostRetired", trim($host), self::DEFAULT_HOST));
 			return "report";
 		}
 		return $mode;
-	}
-
-	/**
-	 * Hook for TimingsCommand (upload): the host to upload to.
-	 */
-	public static function resolve(string $host, ?CommandSender $sender = null) : string{
-		if(!self::isRetired($host)){
-			return $host;
-		}
-		if($sender !== null){
-			$lang = Messages::langFromCode($sender->getLanguage()->getLang());
-			$sender->sendMessage(TextFormat::YELLOW . Messages::get($lang, "timings.hostMoved", trim($host), self::DEFAULT_HOST));
-		}
-		return self::DEFAULT_HOST;
 	}
 }

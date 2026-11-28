@@ -84,7 +84,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
 | `src/ServerConfigGroup.php` | 4 one-line hooks: settings are read through `ProfileOverlay` (performance profiles) |
-| `src/command/defaults/TimingsCommand.php` | 2 lines: `TimingsHost::filterMode()` (an empty `timings.host` disables uploads) and `TimingsHost::resolve()` (replaces the retired `timings.pmmp.io`) |
+| `src/command/defaults/TimingsCommand.php` | 1 line: `TimingsHost::filterMode()`: no upload when `timings.host` is empty or the retired `timings.pmmp.io` |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |

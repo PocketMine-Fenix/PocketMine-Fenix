@@ -67,7 +67,7 @@ class TimingsCommand extends VanillaCommand{
 			throw new InvalidCommandSyntaxException();
 		}
 
-		$mode = \pocketmine\fenix\performance\TimingsHost::filterMode(strtolower($args[0]), $sender); //PocketMine-Fenix: an empty timings.host disables uploads
+		$mode = \pocketmine\fenix\performance\TimingsHost::filterMode(strtolower($args[0]), $sender); //PocketMine-Fenix: no upload when timings.host is empty or retired
 
 		if($mode === "on"){
 			if(TimingsHandler::isEnabled()){
@@ -129,7 +129,7 @@ class TimingsCommand extends VanillaCommand{
 			"private" => "true"
 		];
 
-		$host = \pocketmine\fenix\performance\TimingsHost::resolve($sender->getServer()->getConfigGroup()->getPropertyString(YmlServerProperties::TIMINGS_HOST, "timings.axolotl-pm.org"), $sender); //PocketMine-Fenix: replace the retired timings.pmmp.io
+		$host = $sender->getServer()->getConfigGroup()->getPropertyString(YmlServerProperties::TIMINGS_HOST, "timings.axolotl-pm.org");
 
 		$sender->getServer()->getAsyncPool()->submitTask(new BulkCurlTask(
 			[new BulkCurlTaskOperation(

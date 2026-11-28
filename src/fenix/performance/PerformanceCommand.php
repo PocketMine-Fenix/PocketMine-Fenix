@@ -126,15 +126,14 @@ final class PerformanceCommand extends Command{
 			$file = self::saveReport($server, $report);
 			$lines = $report->render($lang);
 			if($file !== null){
-				// players do not need to know where the server is installed
-				$shown = $sender instanceof Player ? Path::makeRelative($file, $server->getDataPath()) : $file;
-				$lines[] = TextFormat::GRAY . Messages::get($lang, "diag.saved", $shown);
+				$lines[] = TextFormat::GRAY . Messages::get($lang, "diag.saved", self::shownPath($file, $server->getDataPath(), $sender instanceof Player));
 			}
 			$deliver($lines);
-		}, function(string $reason) use ($lang, $server, $deliver) : void{
-			$message = Messages::has(Messages::FALLBACK_LANG, $reason) ? Messages::get($lang, $reason) : Messages::get($lang, "diag.failed", $reason);
-			$server->getLogger()->warning($message);
-			$deliver([TextFormat::RED . $message]);
+		}, function(string $reason) use ($sender, $lang, $server, $deliver) : void{
+			$known = Messages::has(Messages::FALLBACK_LANG, $reason);
+			// the full reason (it may contain file paths) goes to the console only
+			$server->getLogger()->warning($known ? Messages::get(self::serverLang(), $reason) : Messages::get(self::serverLang(), "diag.failed", $reason));
+			$deliver([TextFormat::RED . ($known ? Messages::get($lang, $reason) : ($sender instanceof Player ? Messages::get($lang, "diag.failedSeeConsole") : Messages::get($lang, "diag.failed", $reason)))]);
 		});
 		if(!$started){
 			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "diag.running"));
@@ -167,22 +166,59 @@ final class PerformanceCommand extends Command{
 	}
 
 	private function showProfileLine(CommandSender $sender, string $lang) : void{
-		$profile = ProfileOverlay::getActive()?->getProfile();
+		foreach(self::statusLines(ProfileOverlay::getActive(), self::selectedOnDisk($sender->getServer()), $lang) as $line){
+			$sender->sendMessage($line);
+		}
+	}
+
+	/**
+	 * What /perf says about the profile: the active one, and what server.properties selects now if that differs.
+	 *
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	public static function statusLines(?ProfileOverlay $overlay, ?string $onDisk, string $lang) : array{
+		$lines = [];
+		$profile = $overlay?->getProfile();
 		if($profile === null){
-			$sender->sendMessage(TextFormat::GOLD . Messages::get($lang, "cmd.profile.none"));
+			$lines[] = TextFormat::GOLD . Messages::get($lang, "cmd.profile.none");
 		}else{
-			$sender->sendMessage(TextFormat::GOLD . Messages::get($lang, "cmd.profile.current", $profile->getName(), $profile->getDescription($lang)));
+			$lines[] = TextFormat::GOLD . Messages::get($lang, "cmd.profile.current", $profile->getName(), $profile->getDescription($lang));
 		}
-		$selected = self::selectedOnDisk($sender->getServer());
-		if($selected !== null && PerformanceProfiles::get($selected) === null){
-			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "cmd.profile.unknownOnDisk", $selected, implode(", ", array_keys(PerformanceProfiles::getAll()))));
-		}elseif($selected !== ($profile?->getName())){
-			$sender->sendMessage(TextFormat::YELLOW . Messages::get($lang, "cmd.profile.pending", $selected ?? Messages::get($lang, "diag.profileNone")));
+		if($overlay !== null && $overlay->isSelectedOnCommandLine()){
+			// --performance-profile wins over the file, so there is nothing "pending"
+			$lines[] = TextFormat::GRAY . Messages::get($lang, "cmd.profile.fromCommandLine");
+		}elseif($onDisk !== null && PerformanceProfiles::get($onDisk) === null){
+			$lines[] = TextFormat::RED . Messages::get($lang, "cmd.profile.unknownOnDisk", $onDisk, implode(", ", array_keys(PerformanceProfiles::getAll())));
+		}elseif($onDisk !== ($profile?->getName())){
+			$lines[] = TextFormat::YELLOW . Messages::get($lang, "cmd.profile.pending", $onDisk ?? Messages::get($lang, "diag.profileNone"));
 		}
-		$keep = ProfileOverlay::getActive()?->getKeepList() ?? [];
+		$keep = $overlay?->getKeepList() ?? [];
 		if(count($keep) > 0){
-			$sender->sendMessage(TextFormat::GRAY . Messages::get($lang, "cmd.profile.keepList", implode(", ", $keep)));
+			$lines[] = TextFormat::GRAY . Messages::get($lang, "cmd.profile.keepList", implode(", ", $keep));
 		}
+		return $lines;
+	}
+
+	/** Path of a saved report as shown to a sender: players see it relative to the server folder. */
+	public static function shownPath(string $file, string $dataPath, bool $toPlayer) : string{
+		return $toPlayer ? Path::makeRelative($file, $dataPath) : $file;
+	}
+
+	/**
+	 * Selects a profile (null = none) for the server in $dataPath: changes only the performance-profile line of its
+	 * server.properties and the running server's in-memory copy (without marking it changed). Returns the selection
+	 * that was on disk before.
+	 *
+	 * @throws \InvalidArgumentException unknown profile
+	 * @throws \RuntimeException         the file cannot be written
+	 */
+	public static function applySelection(string $dataPath, ?string $name) : ?string{
+		$file = Path::join($dataPath, "server.properties");
+		$before = ProfileSelectionFile::read($file);
+		PerformanceProfiles::selectInFile($file, $name);
+		ProfileOverlay::syncSelection($name === null || in_array(strtolower(trim($name)), ProfileOverlay::NONE, true) ? null : strtolower(trim($name)));
+		return $before;
 	}
 
 	private static function propertiesFile(Server $server) : string{
@@ -239,12 +275,12 @@ final class PerformanceCommand extends Command{
 			return;
 		}
 		$server = $sender->getServer();
-		$before = self::selectedOnDisk($server);
 		try{
-			// only the performance-profile line changes on disk; the rest of server.properties is left exactly as it is
-			PerformanceProfiles::selectInFile(self::propertiesFile($server), $clear ? null : $name);
+			// only the performance-profile line changes on disk, and the server's in-memory copy follows
+			$before = self::applySelection($server->getDataPath(), $clear ? null : $name);
 		}catch(\RuntimeException $e){
-			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "cmd.profile.writeFailed", $e->getMessage()));
+			$server->getLogger()->warning(Messages::get(self::serverLang(), "cmd.profile.writeFailed", $e->getMessage()));
+			$sender->sendMessage(TextFormat::RED . Messages::get($lang, "cmd.profile.writeFailed", $sender instanceof Player ? Messages::get($lang, "diag.seeConsole") : $e->getMessage()));
 			return;
 		}
 		// audit trail: operators and the console log see who changed it

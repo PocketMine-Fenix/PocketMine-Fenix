@@ -50,7 +50,8 @@ use function yaml_parse_file;
  *     set on purpose to the shipped default (for example view-distance=16) counts as untouched; rule 2 is the way to
  *     keep it.
  *  5. `settings.async-workers` is applied as a cap: min(what `auto` gives on this machine, the profile value).
- * A server.properties value changed later while the server runs (for example by a plugin) is used as is.
+ * A server.properties value changed later while the server runs (for example by a plugin) is used as is; a plugin
+ * that sets exactly the value the file had at startup cannot be told apart from no change, so the profile value stays.
  *
  * Nothing is ever written to the owner's files. Hooked from ServerConfigGroup (see PERFORMANCE.md).
  */
@@ -70,11 +71,17 @@ final class ProfileOverlay{
 	/** @phpstan-var array<mixed>|null */
 	private static ?array $shippedYml = null;
 
+	/** pocketmine.yml keys whose existing-but-empty value means "" rather than "use the default" */
+	public const EMPTY_MEANS_EMPTY = ["timings.host"];
+
 	/**
 	 * @var ProfileDecision[]
 	 * @phpstan-var array<string, ProfileDecision>
 	 */
 	private array $decisions = [];
+	/** @phpstan-var \WeakReference<Config>|null the server's own in-memory server.properties */
+	private ?\WeakReference $serverPropertiesConfig = null;
+	private bool $selectedOnCommandLine = false;
 
 	/**
 	 * @param string[] $keep keys the owner excluded (with or without the "file:" prefix)
@@ -173,7 +180,8 @@ final class ProfileOverlay{
 		$language = $propertyValue("language");
 		$lang = Messages::langFromCode(is_string($language) ? $language : Messages::FALLBACK_LANG);
 		$selected = $propertyValue(self::SELECTION_KEY);
-		$requested = strtolower(trim($selection ?? self::commandLineValue(self::SELECTION_KEY) ?? (is_scalar($selected) ? (string) $selected : "")));
+		$fromCommandLine = $selection === null ? self::commandLineValue(self::SELECTION_KEY) : null;
+		$requested = strtolower(trim($selection ?? $fromCommandLine ?? (is_scalar($selected) ? (string) $selected : "")));
 		$keepValue = self::commandLineValue(self::KEEP_KEY) ?? $propertyValue(self::KEEP_KEY);
 		$keep = self::parseKeepList(is_scalar($keepValue) ? (string) $keepValue : "");
 		$profile = null;
@@ -188,6 +196,7 @@ final class ProfileOverlay{
 			}
 		}
 		$overlay = new self($profile, $requested, $ymlValue, $propertyValue, $keep, $lang, $cores);
+		$overlay->selectedOnCommandLine = $fromCommandLine !== null;
 		if($logger !== null){
 			$overlay->logSummary($logger);
 		}
@@ -220,6 +229,7 @@ final class ProfileOverlay{
 		$overlay = $instances[$serverProperties] ?? null;
 		if($overlay === null){
 			$overlay = self::create($pocketmineYml, $serverProperties, null, null, \GlobalLogger::get());
+			$overlay->serverPropertiesConfig = \WeakReference::create($serverProperties);
 			$instances[$serverProperties] = $overlay;
 			self::$active = \WeakReference::create($overlay);
 		}
@@ -231,7 +241,14 @@ final class ProfileOverlay{
 	 */
 	public static function property(Config $pocketmineYml, Config $serverProperties, string $key, mixed $fileValue) : mixed{
 		$decision = self::for($pocketmineYml, $serverProperties)->decisions[ProfileSetting::FILE_POCKETMINE_YML . ":" . $key] ?? null;
-		return $decision !== null && $decision->isApplied() ? $decision->getEffectiveValue() : $fileValue;
+		if($decision !== null && $decision->isApplied()){
+			return $decision->getEffectiveValue();
+		}
+		// `host:` with nothing after it is null in YAML, which would otherwise mean "use the default"
+		if($fileValue === null && in_array($key, self::EMPTY_MEANS_EMPTY, true) && self::hasNested($pocketmineYml->getAll(), $key)){
+			return "";
+		}
+		return $fileValue;
 	}
 
 	/**
@@ -262,6 +279,29 @@ final class ProfileOverlay{
 	}
 
 	public function getProfile() : ?PerformanceProfile{ return $this->profile; }
+
+	/** Whether the profile was chosen with --performance-profile on the command line. */
+	public function isSelectedOnCommandLine() : bool{ return $this->selectedOnCommandLine; }
+
+	/**
+	 * Writes a new selection into the server's in-memory server.properties WITHOUT marking it as changed. Upstream
+	 * saves that copy over the file at shutdown whenever something else changed it (/whitelist, /difficulty, a plugin
+	 * calling setConfig*()); keeping it in sync means such a save writes the new selection instead of the old one,
+	 * while a server where nothing else changed still does not rewrite the file.
+	 */
+	public static function syncSelection(?string $name) : void{
+		$config = self::getActive()?->serverPropertiesConfig?->get();
+		if($config === null){
+			return;
+		}
+		$changed = $config->hasChanged();
+		if($name === null){
+			$config->remove(self::SELECTION_KEY);
+		}else{
+			$config->set(self::SELECTION_KEY, $name);
+		}
+		$config->setChanged($changed);
+	}
 
 	/** Profile name as written by the owner ("" when none was chosen). */
 	public function getRequestedName() : string{ return $this->requestedName; }
@@ -308,6 +348,20 @@ final class ProfileOverlay{
 			self::$shippedYml = is_array($parsed) ? $parsed : [];
 		}
 		return self::nested(self::$shippedYml, $key);
+	}
+
+	/**
+	 * @phpstan-param array<mixed> $data
+	 */
+	private static function hasNested(array $data, string $key) : bool{
+		$value = $data;
+		foreach(explode(".", $key, 16) as $part){
+			if(!is_array($value) || !array_key_exists($part, $value)){
+				return false;
+			}
+			$value = $value[$part];
+		}
+		return true;
 	}
 
 	/**

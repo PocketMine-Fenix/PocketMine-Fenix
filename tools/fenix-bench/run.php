@@ -199,7 +199,10 @@ function rrmdir(string $dir) : void{
 	foreach(entries($dir) as $f){
 		// never follow a link out of the folder: remove the link itself
 		if(is_link("$dir/$f")){
-			is_dir("$dir/$f") ? @rmdir("$dir/$f") : @unlink("$dir/$f");
+			// Linux removes a link to a directory with unlink(), Windows needs rmdir() for a directory junction
+			if(!@unlink("$dir/$f")){
+				@rmdir("$dir/$f");
+			}
 			continue;
 		}
 		is_dir("$dir/$f") ? rrmdir("$dir/$f") : unlink("$dir/$f");

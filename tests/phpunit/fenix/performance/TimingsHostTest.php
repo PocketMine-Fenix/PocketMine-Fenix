@@ -23,20 +23,22 @@ use PHPUnit\Framework\TestCase;
 
 class TimingsHostTest extends TestCase{
 
-	public function testRetiredHostsAreReplaced() : void{
+	public function testRetiredHosts() : void{
 		self::assertTrue(TimingsHost::isRetired("timings.pmmp.io"));
 		self::assertTrue(TimingsHost::isRetired(" Timings.PMMP.io "));
-		self::assertSame(TimingsHost::DEFAULT_HOST, TimingsHost::resolve("timings.pmmp.io"));
+		self::assertFalse(TimingsHost::isRetired(TimingsHost::DEFAULT_HOST));
+		self::assertFalse(TimingsHost::isRetired("timings.example.org"));
 	}
 
 	public function testEmptyHostMeansUploadsDisabled() : void{
-		self::assertFalse(TimingsHost::isRetired(""));
+		self::assertTrue(TimingsHost::isDisabled(""));
 		self::assertTrue(TimingsHost::isDisabled(" "));
-		self::assertSame("", TimingsHost::resolve(""), "an empty host is never replaced by a default");
+		self::assertFalse(TimingsHost::isDisabled(TimingsHost::DEFAULT_HOST));
 	}
 
-	public function testWorkingHostsAreKept() : void{
-		self::assertFalse(TimingsHost::isRetired(TimingsHost::DEFAULT_HOST));
-		self::assertSame("timings.example.org", TimingsHost::resolve("timings.example.org"));
+	public function testRetiredHostMessageSaysHowToFixIt() : void{
+		$text = Messages::get("eng", "timings.hostRetired", "timings.pmmp.io", TimingsHost::DEFAULT_HOST);
+		self::assertStringContainsString("nothing was uploaded", $text);
+		self::assertStringContainsString("set timings.host to " . TimingsHost::DEFAULT_HOST, $text);
 	}
 }

@@ -58,7 +58,9 @@ foreach(array_keys($data) as $name){
 }
 
 $baseName = $argv[2] ?? array_key_first($all) ?? "";
-$names = isset($argv[3]) ? explode("|", $argv[3], 256) : array_keys($all);
+$names = isset($argv[3]) && $argv[3] !== "" ? explode("|", $argv[3], 256) : array_keys($all);
+// "noratio": print no tick-time percentage (for runs too noisy to compare medians)
+$noRatio = ($argv[4] ?? "") === "noratio";
 
 /**
  * @param array<string, mixed>[] $runs
@@ -118,7 +120,7 @@ foreach($names as $name){
 		$name,
 		count($runs),
 		spread($ms, 2),
-		$name === $baseName || $base <= 0 ? "-" : sprintf("%+d%%", round((median($ms) - $base) / $base * 100)),
+		$name === $baseName || $base <= 0 || $noRatio ? "-" : sprintf("%+d%%", round((median($ms) - $base) / $base * 100)),
 		median(values($runs, "mspt_p95")),
 		median(values($runs, "mspt_max")),
 		median(values($runs, "cpu_pct")),

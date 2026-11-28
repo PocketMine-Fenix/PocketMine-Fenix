@@ -108,6 +108,21 @@ class DiagnosisSamplerTest extends TestCase{
 		self::assertCount(1, $this->failed, "it must not retry every tick");
 	}
 
+	public function testThrowingCallbackDoesNotReachTheServerTick() : void{
+		$sampler = new DiagnosisSampler(
+			DiagnosisSampler::MIN_SECONDS,
+			fn() : float => 20.0,
+			fn() : int => 0,
+			fn(TimingsBreakdown $b, array $tickMs, float $seconds, float $queued, array $notes) : DiagnosisReport => new DiagnosisReport($b, $tickMs, $seconds, [], ["main" => 1.0, "limit" => 0.0, "process" => null, "workers" => 1, "queued" => $queued], [], null),
+			function(DiagnosisReport $report) : void{ throw new \RuntimeException("sender went away"); },
+			function(string $reason) : void{ throw new \RuntimeException("also broken"); }
+		);
+		self::assertTrue($sampler->start());
+		self::runTicks(DiagnosisSampler::MIN_SECONDS * 20 + 1); // must not throw
+		self::assertFalse(DiagnosisSampler::isRunning());
+		self::assertFalse(TimingsHandler::isEnabled());
+	}
+
 	public function testTimingsSwitchedOffByAnOperatorCancelsTheCheck() : void{
 		self::assertTrue($this->sampler()->start());
 		self::runTicks(5);

@@ -98,7 +98,9 @@ final class TimingsBreakdown{
 			$base = $baseline[$id] ?? null;
 			$total[$id] = max(0.0, $record["total"] - ($base !== null ? $base["total"] : 0.0));
 			$count[$id] = max(0, $record["count"] - ($base !== null ? $base["count"] : 0));
-			// a record's peak covers its whole life: it only belongs to this window if it grew during the window
+			// a record's peak covers its whole life: it only belongs to this window if it grew during the window. When
+			// timings were already on, a spike inside the window that is smaller than an earlier one is therefore not
+			// visible here (the report's "slowest tick", measured by the sampler itself, still shows it).
 			$peak[$id] = $base === null || $record["peak"] > $base["peak"] ? $record["peak"] : 0;
 		}
 		$childNs = [];
