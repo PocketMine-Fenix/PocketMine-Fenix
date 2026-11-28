@@ -68,9 +68,11 @@ network:
   #Set to 0 to compress everything, -1 to disable.
   batch-threshold: 256
   #Compression level used when sending batched packets. Higher = more CPU, less bandwidth usage
-  compression-level: 6
+  #PocketMine-Fenix: level 4 gives ~95% of the compression of level 6 at ~60% of the CPU cost.
+  compression-level: 4
   #Use AsyncTasks for compression during the main game session. Increases latency, but may reduce main thread load
-  async-compression: false
+  #PocketMine-Fenix: enabled by default, which frees the main thread on multi-core systems.
+  async-compression: true
   #Threshold for async compression, in bytes. Only packets larger than this will be compressed asynchronously
   #Due to large overhead of AsyncTask, async compression isn't worth it except for large packets
   async-compression-threshold: 10000
@@ -199,7 +201,8 @@ level-settings:
 chunk-sending:
   #To change server normal render distance, change view-distance in server.properties.
   #Amount of chunks sent to players per tick
-  per-tick: 4
+  #PocketMine-Fenix: 8 (160 chunks/sec at 20 TPS) instead of 4.
+  per-tick: 8
   #Radius of chunks that need to be sent before spawning the player
   spawn-radius: 4
 
@@ -224,7 +227,9 @@ ticks-per:
 
 auto-report:
   #Send crash reports for processing
-  enabled: true
+  #PocketMine-Fenix: off by default, because the default archive belongs to the upstream project.
+  #Crash dumps are always saved locally in crashdumps/.
+  enabled: false
   send-code: true
   send-settings: true
   send-phpinfo: false

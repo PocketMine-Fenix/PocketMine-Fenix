@@ -46,6 +46,10 @@ final class GarbageCollectorManager{
 	private const GC_THRESHOLD_MAX = 1_000_000_000;
 	private const GC_THRESHOLD_DEFAULT = 10_001;
 	private const GC_THRESHOLD_STEP = 10_000;
+	/**
+	 * PocketMine-Fenix: normal GC runs are not logged; runs slower than this (possible lag spikes) produce a warning.
+	 */
+	private const LOG_SLOW_RUN_MS = 50.0;
 
 	private int $threshold = self::GC_THRESHOLD_DEFAULT;
 	private int $collectionTimeTotalNs = 0;
@@ -99,15 +103,16 @@ final class GarbageCollectorManager{
 		$time = $end - $start;
 		$this->collectionTimeTotalNs += $time;
 		$this->runs++;
-		$this->logger->info(sprintf(
-			"Run #%d took %s ms (%s -> %s roots, %s cycles collected) - cumulative GC time: %s ms",
-			$this->runs,
-			number_format($time / 1_000_000, 2),
-			$rootsBefore,
-			$rootsAfter,
-			$cycles,
-			number_format($this->collectionTimeTotalNs / 1_000_000, 2)
-		));
+		if($time / 1_000_000 >= self::LOG_SLOW_RUN_MS){
+			$this->logger->warning(sprintf(
+				"Slow GC run #%d took %s ms (%s -> %s roots, %s cycles collected)",
+				$this->runs,
+				number_format($time / 1_000_000, 2),
+				$rootsBefore,
+				$rootsAfter,
+				$cycles
+			));
+		}
 
 		return $cycles;
 	}
