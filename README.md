@@ -82,6 +82,12 @@ The details, including which files are Fenix's own, are in [UPSTREAM.md](UPSTREA
 > [!TIP]
 > **Easiest way:** follow **[INSTALL.md](INSTALL.md)**. One command sets up a ready-to-run server folder.
 
+> [!IMPORTANT]
+> **PHP needs the `webrtc` extension.** Current Minecraft clients connect over NetherNet, not RakNet, and NetherNet
+> needs `webrtc`. Use a build from [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases)
+> and open port **19132 for both UDP and TCP**. Without `webrtc` the server still shows up in the list, but players on
+> current versions can't join.
+
 <details>
 <summary><b>Manual install (Windows, Linux, macOS)</b></summary>
 

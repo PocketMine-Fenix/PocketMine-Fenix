@@ -82,6 +82,12 @@ sincronización la trae. Los detalles, incluido qué archivos son propios de Fen
 > [!TIP]
 > **La forma más fácil:** sigue **[INSTALL.md](INSTALL.md)**. Un solo comando prepara una carpeta de servidor lista para usar.
 
+> [!IMPORTANT]
+> **PHP necesita la extensión `webrtc`.** Los clientes actuales de Minecraft se conectan por NetherNet, no por RakNet, y
+> NetherNet necesita `webrtc`. Usa una compilación de [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases)
+> y abre el puerto **19132 en UDP y en TCP**. Sin `webrtc` el servidor aparece en la lista, pero los jugadores con versiones
+> actuales no pueden entrar.
+
 <details>
 <summary><b>Instalación manual (Windows, Linux, macOS)</b></summary>
 
