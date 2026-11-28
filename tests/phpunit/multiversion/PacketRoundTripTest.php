@@ -1,0 +1,131 @@
+<?php
+
+/*
+ *
+ *  ____            _        _   __  __ _                  __  __ ____
+ * |  _ \ ___   ___| | _____| |_|  \/  (_)_ __   ___      |  \/  |  _ \
+ * | |_) / _ \ / __| |/ / _ \ __| |\/| | | '_ \ / _ \_____| |\/| | |_) |
+ * |  __/ (_) | (__|   <  __/ |_| |  | | | | | |  __/_____| |  | |  __/
+ * |_|   \___/ \___|_|\_\___|\__|_|  |_|_|_| |_|\___|     |_|  |_|_|
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * @author PocketMine Team
+ * @link http://www.pocketmine.net/
+ *
+ *
+ */
+
+declare(strict_types=1);
+
+namespace pocketmine\multiversion;
+
+use PHPUnit\Framework\TestCase;
+use pocketmine\multiversion\fixture\RoundTripRunner;
+use pocketmine\network\mcpe\protocol\DataPacket;
+use pocketmine\network\mcpe\protocol\ProtocolInfo;
+use pocketmine\utils\Utils;
+use function count;
+use function getenv;
+use function implode;
+use function in_array;
+
+/**
+ * For every packet in the pool and every protocol in ProtocolInfo::ACCEPTED_PROTOCOL: build representative
+ * instances (see {@see fixture\PacketFixtures}), encode for that protocol, decode with the same protocol,
+ * re-encode, and require identical bytes and a fully consumed buffer.
+ *
+ * One test per packet x protocol; each runs every case (zero / sample / rich, times every polymorphic variant).
+ * Protocols added to ACCEPTED_PROTOCOL later are covered automatically.
+ */
+final class PacketRoundTripTest extends TestCase{
+
+	/**
+	 * Packets that cannot be covered yet, with the reason. Kept visible on purpose: every entry is a hole in
+	 * the safety net. Each one is reported as "skipped" for every protocol.
+	 *
+	 * @return string[] short class name => reason
+	 * @phpstan-return array<string, string>
+	 */
+	public static function skippedPackets() : array{
+		return [
+			//currently empty: every packet in the pool builds and round-trips (modulo KnownPacketBugs)
+		];
+	}
+
+	/**
+	 * @phpstan-return \Generator<string, array{class-string<DataPacket>, int}, void, void>
+	 */
+	public static function packetProtocolProvider() : \Generator{
+		foreach(RoundTripRunner::poolPackets() as $class){
+			foreach(ProtocolInfo::ACCEPTED_PROTOCOL as $protocolId){
+				yield RoundTripRunner::shortName($class) . "@" . $protocolId => [$class, $protocolId];
+			}
+		}
+	}
+
+	/**
+	 * @dataProvider packetProtocolProvider
+	 * @phpstan-param class-string<DataPacket> $class
+	 */
+	public function testRoundTrip(string $class, int $protocolId) : void{
+		$shortName = RoundTripRunner::shortName($class);
+		$skipped = self::skippedPackets();
+		if(isset($skipped[$shortName])){
+			self::markTestSkipped("$shortName is on the skip list: " . $skipped[$shortName]);
+		}
+
+		$failures = [];
+		$known = [];
+		$stale = [];
+		foreach(Utils::stringifyKeys(RoundTripRunner::casesFor($class)) as $caseLabel => $modeName){
+			$failure = RoundTripRunner::run($class, $protocolId, $caseLabel);
+			$bug = KnownPacketBugs::find($shortName, $modeName, $protocolId);
+			if($failure === null){
+				if($bug !== null && !in_array($modeName, $stale, true)){
+					$stale[] = $modeName;
+				}
+				continue;
+			}
+			if($bug !== null){
+				$known[$bug][] = "[$caseLabel] $failure";
+			}else{
+				$failures[] = "[$caseLabel] $failure";
+			}
+		}
+
+		self::assertSame([], $failures, "$shortName round trip failed for protocol $protocolId:\n" . implode("\n", $failures));
+
+		if(count($known) > 0){
+			$lines = [];
+			foreach(Utils::stringifyKeys($known) as $reason => $cases){
+				$lines[] = "KNOWN BUG: $reason\n  " . implode("\n  ", $cases);
+			}
+			self::markTestIncomplete("$shortName@$protocolId:\n" . implode("\n", $lines));
+		}
+		if(count($stale) > 0 && getenv("MULTIVERSION_STRICT_KNOWN_BUGS") === "1"){
+			self::fail("$shortName@$protocolId: KnownPacketBugs entry no longer reproduces for mode(s) " . implode(", ", $stale) . "; remove or narrow it");
+		}
+	}
+
+	public function testEveryAcceptedProtocolIsCovered() : void{
+		self::assertContains(ProtocolInfo::CURRENT_PROTOCOL, ProtocolInfo::ACCEPTED_PROTOCOL);
+		self::assertGreaterThan(100, count(RoundTripRunner::poolPackets()), "packet pool unexpectedly small");
+	}
+
+	public function testSkipListOnlyNamesPoolPackets() : void{
+		$names = [];
+		foreach(RoundTripRunner::poolPackets() as $class){
+			$names[] = RoundTripRunner::shortName($class);
+		}
+		foreach(Utils::stringifyKeys(self::skippedPackets()) as $name => $reason){
+			self::assertContains($name, $names, "SKIPPED_PACKETS lists $name, which is not in the packet pool");
+		}
+		foreach(KnownPacketBugs::all() as $bug){
+			self::assertContains($bug["packet"], $names, "KnownPacketBugs lists {$bug["packet"]}, which is not in the packet pool");
+		}
+	}
+}
