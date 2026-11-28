@@ -20,19 +20,33 @@ declare(strict_types=1);
 namespace pocketmine\fenix\updater;
 
 use function basename;
+use function bin2hex;
 use function dirname;
+use function fclose;
+use function fopen;
+use function glob;
 use function hash_equals;
 use function hash_file;
 use function is_file;
+use function random_bytes;
 use function rename;
+use function stream_copy_to_stream;
 use function unlink;
 use const DIRECTORY_SEPARATOR;
+use const GLOB_NOSORT;
 
 /**
- * PocketMine-Fenix: a verified release phar waiting next to the installed one (PocketMine-Fenix.phar.new),
- * written by the background pre-download or by /updatepm, and swapped in by /updatepm.
+ * PocketMine-Fenix: the files around the installed phar.
+ *
+ * - PocketMine-Fenix.phar.new: a verified release waiting to be installed (background download or /updatepm);
+ * - PocketMine-Fenix.phar.old: a copy of the version that was installed before the last update. It is never deleted
+ *   automatically; the next successful update replaces it. Rolling back means putting it back in place by hand.
  */
 final class PendingUpdate{
+	public const INSTALLED = "installed";
+	public const ALREADY_INSTALLED = "already-installed";
+
+	private const REPLACED_SUFFIX = ".replaced-";
 
 	public function __construct(
 		private string $installedPhar
@@ -55,6 +69,13 @@ final class PendingUpdate{
 	}
 
 	/**
+	 * The Fenix release in the installed file, which may be newer than the running server after /updatepm.
+	 */
+	public function installedRelease() : ?string{
+		return ReleaseDownloader::readRelease($this->installedPhar);
+	}
+
+	/**
 	 * Whether the pending file is exactly the given release (digest and embedded release number match).
 	 */
 	public function isPendingRelease(GitHubRelease $release) : bool{
@@ -66,8 +87,9 @@ final class PendingUpdate{
 		if($hash === false || !hash_equals($release->pharSha256, $hash)){
 			return false;
 		}
+		//the bytes are the release's (digest checked); only its metadata needs reading, without the phar cache
 		try{
-			ReleaseDownloader::verifyPhar($pending, $release->tag);
+			ReleaseDownloader::checkMetadata(ReleaseDownloader::readMetadata($pending), $release->tag);
 		}catch(UpdateException){
 			return false;
 		}
@@ -88,53 +110,127 @@ final class PendingUpdate{
 	}
 
 	/**
-	 * Background pre-download: makes the pending file the verified phar of $release, holding the update lock.
+	 * Background download: makes the pending file the verified phar of $release, holding the update lock. Does nothing
+	 * if that release is already installed.
 	 *
 	 * @throws UpdateException
 	 */
 	public function predownload(ReleaseDownloader $downloader, GitHubRelease $release) : void{
-		UpdateLock::run($this->installedPhar, fn() => $this->prepare($downloader, $release));
-	}
-
-	/**
-	 * /updatepm: downloads (or reuses) the verified phar of $release and swaps it in, holding the update lock.
-	 *
-	 * @throws UpdateException
-	 */
-	public function install(ReleaseDownloader $downloader, GitHubRelease $release) : void{
 		UpdateLock::run($this->installedPhar, function() use ($downloader, $release) : void{
-			$this->prepare($downloader, $release);
-			$this->swap();
+			if($this->installedRelease() !== $release->tag){
+				$this->prepare($downloader, $release);
+			}
 		});
 	}
 
 	/**
-	 * Called once the server has started successfully: the previous version kept by swap() is no longer needed.
-	 * Returns whether a backup was removed.
+	 * /updatepm: installs $release, holding the update lock. If the installed file already is that release (an
+	 * earlier /updatepm without a restart), nothing is touched, so the backup of the previous version survives.
+	 *
+	 * @return string self::INSTALLED or self::ALREADY_INSTALLED
+	 * @throws UpdateException
 	 */
-	public function removePreviousAfterSuccessfulStart() : bool{
-		$previous = $this->previousPath();
-		return is_file($previous) && @unlink($previous);
+	public function install(ReleaseDownloader $downloader, GitHubRelease $release) : string{
+		return UpdateLock::run($this->installedPhar, function() use ($downloader, $release) : string{
+			if($this->installedRelease() === $release->tag){
+				return self::ALREADY_INSTALLED;
+			}
+			$this->prepare($downloader, $release);
+			$this->swap();
+			return self::INSTALLED;
+		});
 	}
 
 	/**
-	 * Replaces the installed phar with the pending one, keeping the installed one as .old until the next successful
-	 * start (see removePreviousAfterSuccessfulStart()). Call with the update lock held.
+	 * Replaces the installed phar with the pending one. Call with the update lock held.
+	 *
+	 * 1. The installed phar is copied (not moved) to a temporary file, flushed, and renamed to .old, replacing the
+	 *    previous backup in one step.
+	 * 2. The pending phar, already flushed to disk when it was downloaded, is renamed over the installed one, which
+	 *    replaces it in one step (Linux, macOS).
+	 * 3. Windows refuses to replace a file that a running server has open, but allows moving it: the running phar is
+	 *    renamed to .replaced-*, the new one takes its place, and the leftover is deleted at the next start
+	 *    (removeLeftovers()). If the second rename fails, the first one is undone.
 	 *
 	 * @throws UpdateException
 	 */
 	public function swap() : void{
 		$installed = $this->installedPhar;
-		$previous = $this->previousPath();
-		if(is_file($previous) && !@unlink($previous)){
-			throw new UpdateException("Could not remove the old backup $previous");
+		$pending = $this->pendingPath();
+		if(!is_file($pending)){
+			throw new UpdateException("There is no verified download to install");
 		}
-		if(!@rename($installed, $previous)){
-			throw new UpdateException("Could not move $installed aside");
+
+		$backupTemp = ReleaseDownloader::tempPathFor($this->previousPath());
+		try{
+			self::copyFlushed($installed, $backupTemp);
+			if(!@rename($backupTemp, $this->previousPath())){
+				throw new UpdateException("Could not keep a backup of the installed version as " . $this->previousPath());
+			}
+		}finally{
+			if(is_file($backupTemp)){
+				@unlink($backupTemp);
+			}
 		}
-		if(!@rename($this->pendingPath(), $installed)){
-			@rename($previous, $installed); //roll back
-			throw new UpdateException("Could not move the new version into place");
+
+		if(@rename($pending, $installed)){
+			return;
+		}
+
+		$aside = $installed . self::REPLACED_SUFFIX . bin2hex(random_bytes(4));
+		if(!@rename($installed, $aside)){
+			throw new UpdateException("Could not replace $installed with the new version; the installed version was not changed");
+		}
+		if(!@rename($pending, $installed)){
+			if(!@rename($aside, $installed)){
+				throw new UpdateException("Could not move the new version into place, nor the old one back: copy " . basename($this->previousPath()) . " to " . basename($installed) . " before restarting");
+			}
+			throw new UpdateException("Could not replace $installed with the new version; the installed version was not changed");
+		}
+	}
+
+	/**
+	 * Deletes running phars that swap() moved aside on Windows; call at startup, when no process uses them any more.
+	 *
+	 * @return int how many files were removed
+	 */
+	public function removeLeftovers() : int{
+		$removed = 0;
+		$leftovers = glob($this->installedPhar . self::REPLACED_SUFFIX . "*", GLOB_NOSORT);
+		foreach($leftovers === false ? [] : $leftovers as $leftover){
+			if(@unlink($leftover)){
+				$removed++;
+			}
+		}
+		return $removed;
+	}
+
+	/**
+	 * @throws UpdateException
+	 */
+	private static function copyFlushed(string $from, string $to) : void{
+		$in = @fopen($from, "rb");
+		if($in === false){
+			throw new UpdateException("Could not read $from");
+		}
+		try{
+			$out = @fopen($to, "xb");
+			if($out === false){
+				throw new UpdateException("Could not create $to (check folder permissions)");
+			}
+			try{
+				if(stream_copy_to_stream($in, $out) === false){
+					throw new UpdateException("Could not copy $from to $to (disk full?)");
+				}
+				ReleaseDownloader::flushToDisk($out, $to);
+			}finally{
+				$closed = fclose($out);
+			}
+			if(!$closed){
+				throw new UpdateException("Could not finish writing $to (disk full?)");
+			}
+		}finally{
+			fclose($in);
 		}
 	}
 }

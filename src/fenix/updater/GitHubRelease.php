@@ -82,11 +82,16 @@ final class GitHubRelease{
 			throw new UpdateException("Invalid response from the GitHub Releases API");
 		}
 		foreach($list as $entry){
-			if(is_array($entry) && ($entry["draft"] ?? false) !== true){
+			if(!is_array($entry) || ($entry["draft"] ?? false) === true){
+				continue;
+			}
+			try{
 				return self::fromApiData($entry);
+			}catch(UpdateException){
+				continue; //e.g. a tag that is not X.Y.Z: skip it and look at the next release
 			}
 		}
-		throw new UpdateException("No published releases found");
+		throw new UpdateException("No usable published releases found");
 	}
 
 	/**

@@ -30,6 +30,7 @@ use function unlink;
 foreach([
 	"release-5.49.0.phar" => ["fenix_release" => "5.49.0", "fenix_development_build" => false],
 	"dev-5.49.0.phar" => ["fenix_release" => "5.49.0", "fenix_development_build" => true],
+	"release-5.49.1.phar" => ["fenix_release" => "5.49.1", "fenix_development_build" => false],
 ] as $name => $metadata){
 	$path = __DIR__ . "/" . $name;
 	if(file_exists($path)){

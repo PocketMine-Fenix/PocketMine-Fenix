@@ -56,13 +56,25 @@ automatically (`auto-updater.enabled` in `pocketmine.yml`, on by default).
 
 `updatepm` only installs a release whose `PocketMine-Fenix.phar` matches the SHA-256 digest GitHub
 publishes for it and whose built-in version equals the release number. It downloads to a temporary
-file, then replaces `PocketMine-Fenix.phar` and keeps your previous version as
-`PocketMine-Fenix.phar.old`. With `auto-updater.auto-download: true` the new version is downloaded in
-the background beforehand as `PocketMine-Fenix.phar.new`.
+file, keeps a copy of your current version as `PocketMine-Fenix.phar.old`, and then puts the new file in
+place of `PocketMine-Fenix.phar`; the new version runs after the next restart. Running `updatepm`
+again before restarting does nothing ("already installed"), so the backup is not lost. With
+`auto-updater.auto-download: true` the new version is downloaded in the background beforehand as
+`PocketMine-Fenix.phar.new`.
 
-The backup is deleted automatically once the new version has started successfully. If the new
-version does not start, roll back by hand: stop the server, delete `PocketMine-Fenix.phar`, rename
-`PocketMine-Fenix.phar.old` to `PocketMine-Fenix.phar`, and start again.
+On Windows a running server's phar cannot be overwritten, so it is moved aside as
+`PocketMine-Fenix.phar.replaced-…` and deleted at the next start.
+
+The backup is never deleted automatically; the next update replaces it. To roll back: stop the
+server, delete `PocketMine-Fenix.phar`, rename `PocketMine-Fenix.phar.old` to `PocketMine-Fenix.phar`,
+and start again.
+
+`updatepm` and the background download only trust GitHub: the file must come over verified HTTPS from
+GitHub's release hosts and match the SHA-256 digest that GitHub publishes for the release asset. That
+protects against tampering on the network, broken or partial downloads and files that are not a
+PocketMine-Fenix release. It does **not** protect against someone who can publish releases in this
+repository (a compromised maintainer account or token), nor against GitHub itself. The phar's own
+SHA-1 checksum only detects damage; it is not a signature. Releases are not signed with a project key.
 
 ### My players see "Outdated client" / "Outdated server"
 

@@ -22,38 +22,52 @@ namespace pocketmine\fenix\updater;
 use pocketmine\scheduler\AsyncTask;
 
 /**
- * PocketMine-Fenix: silently downloads and verifies a new release next to the installed phar, so that /updatepm can
- * apply it without downloading again.
+ * PocketMine-Fenix: downloads and verifies a new release next to the installed phar in the background, so that
+ * /updatepm can install it without downloading again.
+ *
+ * Only scalars are kept in properties: an AsyncTask is thread-safe and cannot hold ordinary objects.
  */
 final class AutoUpdateDownloadTask extends AsyncTask{
-	private const TLS_KEY_LOGGER = "logger";
+	private const TLS_KEY_CHECKER = "checker";
 
 	private string $error = "";
 
 	public function __construct(
-		\Logger $logger,
-		private GitHubRelease $release,
+		GitHubUpdateChecker $checker,
+		private string $tag,
+		private string $pharUrl,
+		private string $pharSha256,
 		private string $installedPhar
 	){
-		$this->storeLocal(self::TLS_KEY_LOGGER, $logger);
+		$this->storeLocal(self::TLS_KEY_CHECKER, $checker);
+	}
+
+	public static function forRelease(GitHubUpdateChecker $checker, GitHubRelease $release, string $installedPhar) : ?self{
+		if($release->pharUrl === null || $release->pharSha256 === null){
+			return null;
+		}
+		return new self($checker, $release->tag, $release->pharUrl, $release->pharSha256, $installedPhar);
 	}
 
 	public function onRun() : void{
 		try{
+			$release = new GitHubRelease($this->tag, false, "", 0, "", $this->pharUrl, $this->pharSha256);
 			$http = new CurlReleaseHttp(GitHubReleaseCheckTask::userAgent());
-			(new PendingUpdate($this->installedPhar))->predownload(new ReleaseDownloader($http), $this->release);
+			(new PendingUpdate($this->installedPhar))->predownload(new ReleaseDownloader($http), $release);
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
 		}
 	}
 
 	public function onCompletion() : void{
-		/** @var \Logger $logger */
-		$logger = $this->fetchLocal(self::TLS_KEY_LOGGER);
-		if($this->error !== ""){
-			$logger->warning("Background download of release " . $this->release->tag . " failed: " . $this->error);
-		}else{
-			$logger->info("Release " . $this->release->tag . " was downloaded and verified; run /updatepm to install it.");
-		}
+		/** @var GitHubUpdateChecker $checker */
+		$checker = $this->fetchLocal(self::TLS_KEY_CHECKER);
+		$checker->onPredownloadFinished($this->tag, $this->error !== "" ? $this->error : null);
+	}
+
+	public function onError() : void{
+		/** @var GitHubUpdateChecker $checker */
+		$checker = $this->fetchLocal(self::TLS_KEY_CHECKER);
+		$checker->onPredownloadFinished($this->tag, "the download task crashed");
 	}
 }

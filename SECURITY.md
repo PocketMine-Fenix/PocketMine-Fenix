@@ -23,3 +23,12 @@ disclosure timeline with you.
 ## Supported versions
 
 Only the latest published release receives security fixes.
+
+## Updates and release authenticity
+
+`updatepm` and the background download only trust GitHub: the file must come over verified HTTPS from
+GitHub's release hosts and match the SHA-256 digest that GitHub publishes for the release asset. That
+protects against tampering on the network, broken or partial downloads and files that are not a
+PocketMine-Fenix release. It does **not** protect against someone who can publish releases in this
+repository (a compromised maintainer account or token), nor against GitHub itself. The phar's own
+SHA-1 checksum only detects damage; it is not a signature. Releases are not signed with a project key.

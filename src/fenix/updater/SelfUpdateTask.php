@@ -27,19 +27,24 @@ use pocketmine\VersionInfo;
 use function basename;
 
 /**
- * PocketMine-Fenix: /updatepm - downloads and verifies the latest release, then swaps it in for the next restart.
+ * PocketMine-Fenix: /updatepm - downloads and verifies the latest release and puts it in place of the installed phar;
+ * it takes effect at the next start.
  */
 final class SelfUpdateTask extends AsyncTask{
 	private const TLS_KEY_SENDER = "sender";
 
+	private const OUTCOME_FAILED = "failed";
+	private const OUTCOME_LATEST = "latest";
+
 	private string $error = "";
-	private bool $alreadyLatest = false;
+	private string $outcome = self::OUTCOME_FAILED;
 	private string $newVersion = "";
 
 	public function __construct(
 		CommandSender $sender,
 		private string $installedPhar,
-		private bool $includePrereleases = false
+		private bool $includePrereleases = false,
+		private string $githubUrl = VersionInfo::GITHUB_URL
 	){
 		$this->storeLocal(self::TLS_KEY_SENDER, $sender);
 	}
@@ -47,14 +52,15 @@ final class SelfUpdateTask extends AsyncTask{
 	public function onRun() : void{
 		try{
 			$http = new CurlReleaseHttp(GitHubReleaseCheckTask::userAgent());
-			$release = GitHubRelease::fetchLatest($http, VersionInfo::GITHUB_URL, GitHubReleaseCheckTask::userAgent(), $this->includePrereleases);
+			$release = GitHubRelease::fetchLatest($http, $this->githubUrl, GitHubReleaseCheckTask::userAgent(), $this->includePrereleases);
 			if(!GitHubUpdateChecker::isNewerThanRunning($release->tag)){
-				$this->alreadyLatest = true;
+				$this->outcome = self::OUTCOME_LATEST;
 				return;
 			}
 			$this->newVersion = $release->tag;
-			(new PendingUpdate($this->installedPhar))->install(new ReleaseDownloader($http), $release);
+			$this->outcome = (new PendingUpdate($this->installedPhar))->install(new ReleaseDownloader($http), $release);
 		}catch(UpdateException $e){
+			$this->outcome = self::OUTCOME_FAILED;
 			$this->error = $e->getMessage();
 		}
 	}
@@ -63,29 +69,31 @@ final class SelfUpdateTask extends AsyncTask{
 		UpdatePmCommand::setInProgress(false);
 		/** @var CommandSender $sender */
 		$sender = $this->fetchLocal(self::TLS_KEY_SENDER);
-		$sender->sendMessage(TextFormat::RED . "Update failed: the update task crashed. Nothing was replaced; see the server log.");
+		$sender->sendMessage(TextFormat::RED . "Update failed: the update task crashed. See the server log.");
 	}
 
 	public function onCompletion() : void{
 		/** @var CommandSender $sender */
 		$sender = $this->fetchLocal(self::TLS_KEY_SENDER);
 		UpdatePmCommand::setInProgress(false);
-
-		if($this->error !== ""){
-			$sender->sendMessage(TextFormat::RED . "Update failed: " . $this->error);
-			$pending = new PendingUpdate($this->installedPhar);
-			if($this->newVersion !== "" && $pending->hasPendingFile()){
-				$sender->sendMessage(TextFormat::YELLOW . "A verified download is waiting as " . TextFormat::AQUA . basename($pending->pendingPath()) . TextFormat::YELLOW . ": stop the server and put it in place of " . basename($pending->installedPath()) . ".");
-			}
-			return;
-		}
-		if($this->alreadyLatest){
-			$sender->sendMessage(TextFormat::GREEN . "You are already running the latest version of " . VersionInfo::NAME . ".");
-			return;
-		}
-
 		$pending = new PendingUpdate($this->installedPhar);
-		$sender->sendMessage(TextFormat::GREEN . "Downloaded and verified " . VersionInfo::NAME . " " . $this->newVersion . ".");
-		$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply the update. The previous version is kept as " . basename($pending->previousPath()) . " until the new one has started once.");
+
+		switch($this->outcome){
+			case self::OUTCOME_LATEST:
+				$sender->sendMessage(TextFormat::GREEN . "You are already running the latest version of " . VersionInfo::NAME . ".");
+				return;
+			case PendingUpdate::ALREADY_INSTALLED:
+				$sender->sendMessage(TextFormat::YELLOW . VersionInfo::NAME . " " . $this->newVersion . " is already installed. Restart the server to apply it.");
+				return;
+			case PendingUpdate::INSTALLED:
+				$sender->sendMessage(TextFormat::GREEN . "Installed " . VersionInfo::NAME . " " . $this->newVersion . " (downloaded from GitHub and verified).");
+				$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply it. The previous version is kept as " . basename($pending->previousPath()) . "; to roll back, stop the server and put that file back in place of " . basename($pending->installedPath()) . ".");
+				return;
+			default:
+				$sender->sendMessage(TextFormat::RED . "Update failed: " . $this->error);
+				if($this->newVersion !== "" && $pending->hasPendingFile()){
+					$sender->sendMessage(TextFormat::YELLOW . "A verified download is waiting as " . TextFormat::AQUA . basename($pending->pendingPath()) . TextFormat::YELLOW . ": stop the server and put it in place of " . basename($pending->installedPath()) . ".");
+				}
+		}
 	}
 }

@@ -259,7 +259,9 @@ can be released and the updater offers it. Tags are plain `X.Y.Z`.
    server starts without `settings.enable-dev-builds`), checks the phar metadata and creates a
    **draft** release with `PocketMine-Fenix.phar`.
 4. Review and publish the draft. The updater installs it only because GitHub publishes the asset's
-   SHA-256 digest; do not re-upload or replace assets of a published release.
+   SHA-256 digest; do not re-upload or replace assets of a published release. Authenticity rests
+   entirely on GitHub (TLS plus the release digest): anyone who can publish a release here can ship
+   an update, so protect the release process (see SECURITY.md, "Updates and release authenticity").
 
 ## Automated sync
 
