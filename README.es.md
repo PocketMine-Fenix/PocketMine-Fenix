@@ -1,91 +1,233 @@
 <p align="center">
-	<b>PocketMine-Fenix</b><br>
-	Software de servidor para Minecraft Bedrock con <b>soporte multiversi&oacute;n nativo</b>: jugadores en distintas versiones del juego pueden jugar juntos en el mismo servidor.<br>
-	Continuaci&oacute;n comunitaria, libre y de c&oacute;digo abierto de <b>PocketMine-MP</b>.
+  <a href="https://pocketmine-fenix.github.io/PocketMine-Fenix/es/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="branding/banner-dark.svg">
+      <img src="branding/banner-light.svg" alt="PocketMine-Fenix" width="760">
+    </picture>
+  </a>
+</p>
+
+<h3 align="center">Clientes viejos. Clientes nuevos. Un solo servidor.</h3>
+
+<p align="center">
+  Un servidor libre y de código abierto para <b>Minecraft: Bedrock Edition</b> con <b>multiversión nativa</b>,<br>
+  la continuación comunitaria de PocketMine-MP.
 </p>
 
 <p align="center">
-	[English](README.md) | <b>Espa&ntilde;ol</b>
+  <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest"><img alt="Última versión" src="https://img.shields.io/github/v/release/PocketMine-Fenix/PocketMine-Fenix?label=versi%C3%B3n&sort=semver&color=FF6B1A"></a>
+  <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml"><img alt="Estado de CI" src="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml/badge.svg"></a>
+  <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases"><img alt="Descargas" src="https://img.shields.io/github/downloads/PocketMine-Fenix/PocketMine-Fenix/total?label=descargas&color=D62E1F"></a>
+  <a href="#versiones-de-minecraft-soportadas"><img alt="Versiones de cliente" src="https://img.shields.io/badge/clientes-1.20.0%20%E2%86%92%20la%20m%C3%A1s%20reciente-FFB627"></a>
+  <a href="LICENSE"><img alt="Licencia: LGPL-3.0" src="https://img.shields.io/badge/licencia-LGPL--3.0-8C7B72"></a>
 </p>
 
-## &iquest;Qu&eacute; es PocketMine-Fenix?
+<p align="center">
+  <a href="README.md">English</a> · <b>Español</b>
+  &nbsp;|&nbsp;
+  <a href="https://pocketmine-fenix.github.io/PocketMine-Fenix/es/">Sitio web</a> ·
+  <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#documentación">Documentación</a> ·
+  <a href="#preguntas-frecuentes">Preguntas</a>
+</p>
 
-**PocketMine-Fenix** es un software de servidor para *Minecraft: Edici&oacute;n Bedrock* escrito en PHP.
-Contin&uacute;a el legado del original [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) tras su cierre, y su caracter&iacute;stica principal es el **soporte multiversi&oacute;n integrado**: clientes desde **cualquier versi&oacute;n de Minecraft Bedrock 1.20.0 hasta la m&aacute;s reciente** pueden entrar al mismo servidor al mismo tiempo &mdash; sin actualizaciones forzadas, sin proxies externos y sin plugins de traducci&oacute;n.
+---
 
-Si administras un servidor de Bedrock y tus jugadores est&aacute;n repartidos entre versiones viejas y nuevas, PocketMine-Fenix les permite jugar juntos mientras sigues usando el enorme ecosistema de **plugins de PocketMine-MP** (Poggit funciona directamente).
+**PocketMine-Fenix** es un software de servidor para *Minecraft: Bedrock Edition* escrito en PHP.
+Jugadores en <!--v:count-->30<!--/v--> versiones distintas del cliente, desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.44<!--/v-->,
+pueden entrar al **mismo servidor al mismo tiempo**: sin obligar a nadie a actualizar, sin proxy delante y sin plugins de traducción.
+Mantiene la API de plugins de PocketMine-MP 5.x, así que los plugins que ya usas siguen funcionando.
 
-### Caracter&iacute;sticas principales
+> [!NOTE]
+> **La historia.** Fenix nació del sueño de un niño que quería tener su propio servidor de Minecraft, cuando las opciones eran
+> PocketMine (muy estable, pero solo para la versión más nueva del juego) o Steadfast2 de Lifeboat (multiversión, pero limitado).
+> Cuando PocketMine-MP se archivó en julio de 2026, Fenix lo retomó para ser las dos cosas a la vez:
+> un fénix que renace de las cenizas de PocketMine, donde caben clientes viejos y nuevos.
 
-| Caracter&iacute;stica | Descripci&oacute;n |
-|----------------------|-------------|
-| &#127754; **Clientes multiversi&oacute;n** | ~30 versiones de protocolo soportadas a la vez |
-| &#128268; **API de plugins PMMP 5.x** | Los plugins existentes de PocketMine funcionan sin cambios |
-| &#128506; **Multi-mundo** | Varios mundos por servidor, formatos LevelDB y Anvil |
-| &#9889; **Rendimiento** | PHP 8.1-8.5, compresi&oacute;n as&iacute;ncrona, generaci&oacute;n multi-hilo |
-| &#128295; **F&aacute;cil de actualizar** | Comando `updatepm` integrado y proceso documentado |
+## Lo más destacado
+
+| | |
+|---|---|
+| 🌉 **Multiversión nativa** | <!--v:count-->30<!--/v--> protocolos de cliente en un mismo servidor. Paquetes, paletas de bloques y tablas de ítems se traducen por jugador, de forma automática. |
+| 🔌 **Plugins de PocketMine-MP 5.x** | La misma API de plugins. Copia plugins de [Poggit](https://poggit.pmmp.io/plugins) en `plugins/` y funcionan tal cual. |
+| 🔄 **Se actualiza solo** | `updatepm` descarga la versión más reciente y la instala; los OP reciben un aviso al entrar cuando hay una nueva. |
+| 🎛️ **Tú decides quién entra** | Limita las versiones aceptadas con `network.accepted-protocols`; una etiqueta opcional `[MV]` en la lista de servidores indica que la multiversión está activa. |
+| 🗺️ **Tus mundos** | Varios mundos por servidor (LevelDB y Anvil), además de importar mundos de Java Edition. |
+| ⚡ **PHP moderno** | Probado en PHP 8.1 a 8.5, con compresión asíncrona y generación de mundos en varios hilos. |
+
+## Inicio rápido
+
+<!--
+  ESPACIO DE INICIO RÁPIDO
+  El instalador de un solo comando está documentado en INSTALL.md (se mantiene aparte).
+  Mantén este enlace y los pasos manuales de abajo sincronizados con README.md.
+-->
+
+> [!TIP]
+> **La forma más fácil:** sigue **[INSTALL.md](INSTALL.md)**. Un solo comando prepara una carpeta de servidor lista para usar.
+
+<details>
+<summary><b>Instalación manual (Windows, Linux, macOS)</b></summary>
+
+1. Crea una carpeta vacía para tu servidor.
+2. Desde la [última versión](https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest), descarga
+   **`PocketMine-Fenix.phar`** y el script de inicio de tu sistema:
+   `start.cmd` (Windows), `start.sh` (Linux/macOS).
+3. Consigue un PHP 8 con las extensiones de PocketMine. Los binarios precompilados de
+   [PHP-Binaries](https://github.com/pmmp/PHP-Binaries/releases) (las compilaciones `pm5`) funcionan:
+   extrae el archivo en la misma carpeta para que quede `bin/php/php.exe` (Windows) o
+   `bin/php7/bin/php` (Linux/macOS). También sirve un `php` instalado en el sistema con las extensiones correctas.
+4. Inicia el servidor: haz doble clic en `start.cmd` o ejecuta `./start.sh`. La primera vez te hará unas preguntas de configuración.
+5. En Minecraft, agrega un servidor con la dirección IP de tu computadora y el puerto **19132**.
+
+Para actualizar más adelante, escribe `updatepm` en la consola y reinicia. Más detalles en [UPDATING.md](UPDATING.md).
+</details>
 
 ## Versiones de Minecraft soportadas
 
-| Versi&oacute;n | Protocolo | Estado |
-|---------|-----------|--------|
-| 1.26.44 / 1.26.40 | 2169 / 2168 | &#9989; M&aacute;s reciente (implementaci&oacute;n de referencia) |
-| 1.26.30 | 1001 | &#9989; Soportada |
-| 1.26.20 &ndash; 1.26.0 | 975 &ndash; 924 | &#9989; Soportadas |
-| Serie 1.21.x | 685 &ndash; 898 | &#9989; Soportadas |
-| Serie 1.20.x | 589 &ndash; 671 | &#9989; Las m&aacute;s antiguas soportadas |
+Los jugadores con cualquiera de estas versiones pueden entrar. Los clientes más antiguos reciben un mensaje claro de "cliente desactualizado" en lugar de una sesión rota.
 
-Puedes restringir qu&eacute; versiones entran con `network.accepted-protocols` en `pocketmine.yml`.
+<!-- BEGIN GENERATED: versions -->
+<!-- Generado desde ProtocolInfo.php con website/sync-versions.php. No editar a mano. -->
 
-> &#8505;&#65039; Los jugadores en versiones anteriores pueden ver algunos bloques/&iacute;tems nuevos como bloques de actualizaci&oacute;n, porque su cliente a&uacute;n no conoce esas funciones.
+| Versión del juego | Protocolo | Estado |
+|---|---|---|
+| **26.40 – 26.44** | 2168 – 2169 | 🔥 Más reciente |
+| 26.30 | 1001 | ✅ Compatible |
+| 26.20 | 975 | ✅ Compatible |
+| 26.10 | 944 | ✅ Compatible |
+| 26.0 | 924 | ✅ Compatible |
+| 1.21.0 – 1.21.130 (16 versiones) | 685 – 898 | ✅ Compatible |
+| 1.20.0 – 1.20.80 (8 versiones) | 589 – 671 | ✅ Compatible (la más antigua) |
+
+<details>
+<summary>Las 30 versiones y sus números de protocolo</summary>
+
+| Versión del juego | Protocolo |
+|---|---|
+| 26.44 | 2169 |
+| 26.40 | 2168 |
+| 26.30 | 1001 |
+| 26.20 | 975 |
+| 26.10 | 944 |
+| 26.0 | 924 |
+| 1.21.130 | 898 |
+| 1.21.124 | 860 |
+| 1.21.120 | 859 |
+| 1.21.111 | 844 |
+| 1.21.100 | 827 |
+| 1.21.93 | 819 |
+| 1.21.90 | 818 |
+| 1.21.80 | 800 |
+| 1.21.70 | 786 |
+| 1.21.60 | 776 |
+| 1.21.50 | 766 |
+| 1.21.40 | 748 |
+| 1.21.30 | 729 |
+| 1.21.20 | 712 |
+| 1.21.2 | 686 |
+| 1.21.0 | 685 |
+| 1.20.80 | 671 |
+| 1.20.70 | 662 |
+| 1.20.60 | 649 |
+| 1.20.50 | 630 |
+| 1.20.40 | 622 |
+| 1.20.30 | 618 |
+| 1.20.10 | 594 |
+| 1.20.0 | 589 |
+
+</details>
+
+<!-- END GENERATED: versions -->
+
+Desde la 26.0, el juego muestra números de versión basados en el año; en la red se reportan como 1.26.x.
+Para permitir solo algunas versiones, pon sus números de protocolo en `network.accepted-protocols` dentro de `pocketmine.yml`.
+Los jugadores en versiones anteriores pueden ver algunos bloques o ítems nuevos como sustitutos, porque su juego todavía no los conoce.
+
+## Comandos del servidor
+
+| Comando | Dónde | Qué hace |
+|---------|-------|----------|
+| `updatepm` | Consola u OP en el juego | Descarga e instala la versión más reciente (reinicia para aplicarla) |
+| `whatsnew` | Consola o en el juego | Muestra las notas de la versión desde GitHub |
+| `status` | Consola o en el juego | TPS, memoria, versiones de cliente conectadas y mundos |
+| `version` | Consola o en el juego | Versión del servidor y protocolos soportados |
+
+## Bueno saberlo
+
+PocketMine-Fenix, igual que PocketMine-MP, **no es un servidor vanilla**: faltan en gran parte la generación de mundos
+vanilla, la redstone y la IA de los mobs, y los plugins cubren esos huecos. Si quieres supervivencia vanilla pura, usa el
+[Bedrock Dedicated Server oficial](https://www.minecraft.net/download/server/bedrock).
+
+## Documentación
+
+| Documento | Para | Contenido |
+|-----------|------|-----------|
+| [INSTALL.md](INSTALL.md) | Dueños de servidores | Instalación con un solo comando |
+| [UPDATING.md](UPDATING.md) | Dueños y desarrolladores | Actualizar tu servidor y cómo se agregan nuevas versiones del juego (incluye resumen en español) |
+| [TESTING.md](TESTING.md) | Testers | Lista de pruebas manuales después de actualizar |
+| [BUILDING.md](BUILDING.md) | Desarrolladores | Compilar el `.phar` y ejecutar desde el código fuente (en inglés) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Colaboradores | Estructura del repositorio, ramas, estilo de código y pull requests (en inglés) |
+| [SECURITY.md](SECURITY.md) | Todos | Reportar una vulnerabilidad en privado (en inglés) |
+| [branding/](branding/README.md) | Todos | Archivos del logo, colores y uso |
 
 ## Preguntas frecuentes
 
 <details>
-<summary><b>&iquest;Es compatible con los plugins de PocketMine-MP?</b></summary>
+<summary><b>¿Funcionan mis plugins de PocketMine-MP?</b></summary>
 
-S&iacute;. PocketMine-Fenix mantiene la API de plugins 5.x de PocketMine-MP: los plugins hechos para PMMP funcionan tal cual; inst&aacute;lalos en la carpeta <code>plugins/</code> o desc&aacute;rgalos de <a href="https://poggit.pmmp.io/plugins">Poggit</a>.
+Sí. PocketMine-Fenix mantiene la API de plugins de PocketMine-MP 5.x. Los plugins hechos para PocketMine-MP 5 funcionan tal cual:
+ponlos en `plugins/` o descárgalos de [Poggit](https://poggit.pmmp.io/plugins).
 </details>
 
 <details>
-<summary><b>&iquest;Pueden entrar jugadores con versiones antiguas?</b></summary>
+<summary><b>¿Pueden entrar jugadores con versiones antiguas de Minecraft?</b></summary>
 
-S&iacute; &mdash; es justo su funci&oacute;n principal. Clientes desde 1.20.0 hasta la &uacute;ltima versi&oacute;n se conectan al mismo mundo a la vez. La traducci&oacute;n de paquetes, paletas de bloques y tablas de &iacute;tems se maneja autom&aacute;ticamente por versi&oacute;n.
+Sí, es la función principal. Clientes desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.44<!--/v--> juegan en el mismo mundo al mismo tiempo.
+La traducción de paquetes, paletas de bloques y tablas de ítems se hace por jugador, automáticamente.
 </details>
 
 <details>
-<summary><b>&iquest;Puedo importar mundos de Java Edition?</b></summary>
+<summary><b>Salió una versión nueva de Minecraft. ¿Qué hago?</b></summary>
 
-Parcialmente. Los mundos de <b>Java 1.12.2 o anteriores</b> se leen y convierten autom&aacute;ticamente al formato Bedrock en la primera carga (los originales se respaldan). Los mundos modernos (1.18+) usan nuestro lector paletizado nativo: los bloques vanilla est&aacute;ndar se convierten correctamente; los que PM a&uacute;n no implementa aparecen como aire.
+Escribe `updatepm` en la consola (o en el juego como OP) y reinicia cuando salga una versión de Fenix que la soporte.
+Mientras tanto, los jugadores con la versión recién salida verán "servidor desactualizado" y todos los demás seguirán jugando.
+Consulta [UPDATING.md](UPDATING.md).
 </details>
 
 <details>
-<summary><b>&iquest;Puede actualizarse solo?</b></summary>
+<summary><b>¿Puedo importar mundos de Java Edition?</b></summary>
 
-S&iacute;. Escribe <code>updatepm</code> en la consola o como OP dentro del juego: descarga la &uacute;ltima release y la deja lista; luego solo reinicia. Adem&aacute;s avisa a los OPs al entrar cuando hay una versi&oacute;n nueva.
+En parte. Los mundos de Java 1.12.2 o anteriores se convierten al formato Bedrock la primera vez que se cargan
+(se guarda una copia de los archivos originales). Los mundos modernos de Java (1.18+) se leen con un lector nativo de chunks con paleta:
+los bloques vanilla estándar se convierten bien; los que el servidor aún no implementa aparecen como aire. El servidor nunca se cae por ellos.
 </details>
 
 <details>
-<summary><b>&iquest;Windows o Linux?</b></summary>
+<summary><b>¿Windows o Linux?</b></summary>
 
-Ambos. Descarga <code>PocketMine-Fenix.phar</code> de las Releases, un binario de PHP compatible, y usa <code>start.ps1</code>/<code>start.cmd</code> (Windows) o <code>start.sh</code> (Linux/macOS).
+Ambos, y también macOS. Usa `start.cmd` / `start.ps1` en Windows y `start.sh` en Linux y macOS.
 </details>
 
-## &#10060; NO es un software de servidor vanilla.
-Como PocketMine-MP, carece de muchas funciones vanilla (generaci&oacute;n vanilla, redstone, IA de mobs...).
-Si quieres survival vanilla puro, usa el software oficial de Mojang. Lo que falta puede a&ntilde;adirse con plugins de [Poggit](https://poggit.pmmp.io/plugins).
+<details>
+<summary><b>¿Es gratis?</b></summary>
 
-## Documentaci&oacute;n
+Sí. Es software libre bajo la licencia LGPL-3.0, igual que PocketMine-MP. Sin anuncios ni planes de pago.
+</details>
 
-| Documento | Prop&oacute;sito |
-|-----------|-----------|
-| [UPDATING.md](/UPDATING.md) | C&oacute;mo actualizar; c&oacute;mo se agrega cada nueva versi&oacute;n del juego |
-| [TESTING.md](/TESTING.md) | Lista de pruebas manuales tras actualizar |
-| [BUILDING.md](/BUILDING.md) | Compilar desde el c&oacute;digo fuente |
-| [CONTRIBUTING.md](/CONTRIBUTING.md) | Estilo de c&oacute;digo, ramas y PRs |
+## Contribuir
 
-## Cr&eacute;ditos
-PocketMine-Fenix se construye sobre el trabajo del equipo original de PocketMine-MP y la comunidad.
-Licenciado bajo **LGPL-3.0** (ver LICENSE).
+Reportes de errores, traducciones, documentación y código: todo es bienvenido. Empieza por [CONTRIBUTING.md](CONTRIBUTING.md),
+revisa los [issues](https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues) o pregunta en
+[Discussions](https://github.com/PocketMine-Fenix/PocketMine-Fenix/discussions).
 
-No estamos afiliados con Mojang ni Microsoft. "Minecraft" es una marca de Mojang Synergies AB.
+## Créditos
+
+PocketMine-Fenix se apoya en más de una década de trabajo del **equipo de [PocketMine-MP](https://github.com/pmmp/PocketMine-MP)
+y sus colaboradores**. Gracias. Fenix es una continuación comunitaria, no un proyecto oficial de PocketMine-MP.
+
+Con licencia **LGPL-3.0**: consulta [LICENSE](LICENSE). El logo y los archivos de marca en [`branding/`](branding/) son
+obra original publicada bajo la misma licencia.
+
+PocketMine-Fenix no está afiliado a Mojang ni a Microsoft. "Minecraft" es una marca registrada de Mojang Synergies AB.
+Este software no está aprobado por Mojang ni asociado con ella.
