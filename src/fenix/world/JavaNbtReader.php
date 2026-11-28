@@ -98,6 +98,7 @@ final class JavaNbtReader{
 		$this->out .= $this->take($length);
 	}
 
+	/** @phpstan-return int<0, 255> */
 	private function byte() : int{
 		return ord($this->take(1));
 	}
