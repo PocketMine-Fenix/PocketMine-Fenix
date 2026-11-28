@@ -110,7 +110,7 @@ sincronización la trae. Los detalles, incluido qué archivos son propios de Fen
 6. En Minecraft, agrega un servidor con la dirección IP de tu computadora y el puerto **19132**.
 
 Para actualizar más adelante, escribe `updatepm` en la consola y reinicia. Más detalles en [UPDATING.md](UPDATING.md).
-Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar` a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. `updatepm` funciona a partir de la 5.51.
+Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar` a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. `updatepm` funciona a partir de la versión 5.49.0 de Fenix.
 </details>
 
 ## Versiones de Minecraft soportadas
@@ -188,6 +188,8 @@ Los jugadores en versiones anteriores pueden ver algunos bloques o ítems nuevos
 | `status` | Consola o en el juego | TPS, memoria, versiones de cliente conectadas y mundos |
 | `version` | Consola o en el juego | Versión del servidor y protocolos soportados |
 
+**Dos números de versión.** El número de versión de Fenix (5.49.0 en adelante) es el que usan las versiones publicadas y `updatepm`; la versión de PocketMine-MP de upstream en la que se basa (5.51.x) es la que sigue la compatibilidad con la API de plugins. `/version` muestra ambos, por ejemplo `PocketMine-Fenix release 5.49.0, based on NetherGamesMC/PocketMine-MP 5.51.2`.
+
 ## Bueno saberlo
 
 PocketMine-Fenix, igual que PocketMine-MP, **no es un servidor vanilla**: faltan en gran parte la generación de mundos
@@ -251,7 +253,7 @@ Más en [UPSTREAM.md](UPSTREAM.md#nethernet-raknet-and-php-binaries) (en inglés
 Espera una versión de Fenix que la soporte, escribe `updatepm` en la consola (o en el juego como OP) y reinicia.
 Las versiones nuevas llegan desde upstream: cuando NetherGames soporta una versión, la sincronización automática de Fenix la trae.
 Mientras tanto, los jugadores con la versión recién salida verán "servidor desactualizado" y todos los demás seguirán jugando.
-Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar` a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. `updatepm` funciona a partir de la 5.51. Consulta [UPDATING.md](UPDATING.md).
+Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar` a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. `updatepm` funciona a partir de la versión 5.49.0 de Fenix. Consulta [UPDATING.md](UPDATING.md).
 </details>
 
 <details>
