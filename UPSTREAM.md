@@ -92,6 +92,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning |
 | `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
 | `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `main.yml` runs with a read-only token |
+| `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks |
 | `.github/workflows/support.yml`, `.github/ISSUE_TEMPLATE/*` | Fenix links |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
@@ -104,8 +105,10 @@ upstream keep theirs.
 (`draft-release.yml`, `draft-release-pr-check.yml`, replaced by `fenix-release.yml`) and the workflows that need upstream
 infrastructure secrets: `branch-sync-cron-trigger.yml`, `crowdin-download-cron-trigger.yml`,
 `discord-release-embed.php`, `discord-release-notify.yml`, `docker-image-publish.yml`,
-`team-pr-auto-approve.yml`, `update-updater-api.yml`. Also `pr-remove-waiting-label.yml`: Fenix does not use
-upstream's "Waiting on Author"/"Stale" label flow, and the workflow failed on every pull request here.
+`team-pr-auto-approve.yml`, `update-updater-api.yml`. Also the issue and pull request automation for upstream's
+labels and tools, which Fenix does not use: `pr-remove-waiting-label.yml` (it failed on every pull request here),
+`pr-stale.yml` ("Waiting on Author"), `support.yml` (closes issues labelled "Support request") and
+`copilot-setup-steps.yml` (GitHub Copilot coding agent set-up).
 
 ## Syncing upstream (manual procedure)
 
@@ -152,7 +155,9 @@ and join with a client of the newest version. Push the branch and open a pull re
 
 ### Resolving conflicts
 
-- **Workflows Fenix deleted** (list above): keep them deleted (`git rm <file>`).
+- **`.github/`**: keep Fenix's. Workflows run with this repository's token and secrets, so upstream's
+  changes there are ported by hand after reading them, never merged as they are; deleted files stay
+  deleted (`git rm <file>`).
 - **`composer.lock`**: take upstream's (`git checkout --theirs composer.lock`), then
   `composer update --lock` to refresh the content hash for Fenix's `composer.json`.
 - **`composer.json`**: take upstream's dependency changes; keep Fenix's `name`, `description`,
@@ -267,14 +272,18 @@ can be released and the updater offers it. Tags are plain `X.Y.Z`.
 
 `.github/workflows/upstream-sync.yml` runs daily (and on demand). NetherGamesMC has no releases,
 so it watches commits: when NetherGamesMC's `stable` head is not merged into `next`, it creates
-`upstream-sync/<sha>`, merges upstream and applies the automatic resolutions above. If conflicts
+`upstream-sync/<sha>`, merges upstream and applies the automatic resolutions above. Upstream's
+changes to `.github/` are never taken: the sync branch keeps `next`'s `.github/` (the job fails if it
+would not), so it only ever runs Fenix's workflows, and the pull request lists the upstream changes
+there for a maintainer to read and port. If conflicts
 remain, the branch keeps the conflict markers, and the pull request title starts with `[conflicts]`
 and lists the files. It never pushes to `stable` or `next`, never merges, and never creates tags or
 releases.
 
 It runs as two jobs. `merge` handles the untrusted upstream content with a read-only token (and is
 the only job that runs a third-party action, pinned by commit). `publish` gets the merge result as a
-git bundle, holds the write token, runs no third-party action, pushes the branch and opens a
+git bundle, holds the write token, runs no third-party action, passes the token to `git push` in an
+HTTP header (never in a URL or the checkout), pushes the branch and opens a
 **draft** pull request against `next`. CI is not started automatically: a pull request opened with
 `GITHUB_TOKEN` does not trigger workflows, so after looking at what upstream changed, start it from
 Actions → CI → Run workflow on the sync branch. CI always runs with a read-only token
@@ -287,7 +296,19 @@ Requirements, set by a repository owner:
 - "Allow GitHub Actions to create and approve pull requests" must be enabled (Settings → Actions),
   or an `UPSTREAM_SYNC_TOKEN` secret (fine-grained token with contents and pull-requests write on
   this repository only) must be provided; with that token the pull request also starts CI by itself.
+- When upstream commits change workflow files, GitHub refuses to push them with `GITHUB_TOKEN` (even
+  though the branch tip keeps Fenix's `.github/`); the job then says so. Either give
+  `UPSTREAM_SYNC_TOKEN` the "Workflows: read and write" permission as well, or push that sync
+  branch by hand.
+- Make the CI checks **required status checks** on `next` (and `stable`): Settings → Rules →
+  branch ruleset → "Require status checks to pass", with the jobs of `CI` (codestyle, shellcheck,
+  translations and the PHPStan/PHPUnit/integration/codegen jobs of every PHP version) and of
+  `Fenix multiversion checks`. Without that, a sync pull request with failing or missing CI can be
+  merged.
 
-Fenix-owned workflows pin third-party actions by commit and do not keep the token in the checkout
-(`persist-credentials: false`). Upstream's own workflows are left as they are, except for the
-read-only `permissions:` block in `main.yml`.
+Every action in every workflow, GitHub's own `actions/*` included, is pinned by full commit SHA
+(the version is in a comment next to it). Every workflow has a top-level read-only `permissions:`
+block; jobs that need more ask for it themselves (`fenix-release` draft, `pages` deploy,
+`upstream-sync` publish). Jobs that hold a write token do not keep it in the checkout
+(`persist-credentials: false`). To update an action, resolve the new tag to its commit
+(`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`, and the tag object's commit for annotated tags).

@@ -50,14 +50,20 @@ final class ReleaseUpdaterTest extends TestCase{
 
 	private string $dir;
 	private string $installed;
+	/** release-5.49.0.phar: the running release, installed at the start of every test */
+	private string $installedPhar;
 	private string $goodPhar;
+	/** release-5.49.1.phar */
+	private string $newerPhar;
 
 	protected function setUp() : void{
 		$this->dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . "fenix-updater-test-" . bin2hex(random_bytes(4));
 		mkdir($this->dir);
 		$this->installed = $this->dir . DIRECTORY_SEPARATOR . "PocketMine-Fenix.phar";
-		file_put_contents($this->installed, "currently installed version");
-		$this->goodPhar = self::fixture("release-5.49.0.phar");
+		$this->installedPhar = self::fixture("release-5.49.0.phar");
+		file_put_contents($this->installed, $this->installedPhar);
+		$this->goodPhar = $this->installedPhar;
+		$this->newerPhar = self::fixture("release-5.49.1.phar");
 	}
 
 	protected function tearDown() : void{
@@ -136,7 +142,7 @@ final class ReleaseUpdaterTest extends TestCase{
 	}
 
 	private function assertNothingInstalled() : void{
-		self::assertSame("currently installed version", file_get_contents($this->installed));
+		self::assertSame($this->installedPhar, file_get_contents($this->installed));
 		$files = self::files($this->dir);
 		self::assertContains("PocketMine-Fenix.phar", $files);
 		foreach($files as $file){
@@ -153,7 +159,7 @@ final class ReleaseUpdaterTest extends TestCase{
 
 		$pending->swap();
 		self::assertSame($this->goodPhar, file_get_contents($this->installed));
-		self::assertSame("currently installed version", file_get_contents($pending->previousPath()));
+		self::assertSame($this->installedPhar, file_get_contents($pending->previousPath()));
 	}
 
 	public function testWrongDigestIsRejected() : void{
@@ -250,43 +256,99 @@ final class ReleaseUpdaterTest extends TestCase{
 		self::assertSame($this->goodPhar, file_get_contents($pending->pendingPath()));
 	}
 
+	private function newerRelease(string $phar = "", string $tag = "5.49.1") : GitHubRelease{
+		$phar = $phar !== "" ? $phar : $this->newerPhar;
+		return $this->release($tag, "sha256:" . hash("sha256", $phar), $phar);
+	}
+
+	private function installNewer(PendingUpdate $pending, string $phar = "", string $tag = "5.49.1") : string{
+		$release = $this->newerRelease($phar, $tag);
+		return $pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release);
+	}
+
 	public function testInstallKeepsACopyOfThePreviousVersion() : void{
-		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$release = $this->newerRelease();
 		$pending = new PendingUpdate($this->installed);
 		self::assertSame(PendingUpdate::INSTALLED, $pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release));
 
-		self::assertSame($this->goodPhar, file_get_contents($this->installed));
-		self::assertSame("currently installed version", file_get_contents($pending->previousPath()));
+		self::assertSame($this->newerPhar, file_get_contents($this->installed));
+		self::assertSame($this->installedPhar, file_get_contents($pending->previousPath()));
+		self::assertSame("5.49.0", $pending->previousRelease());
 		self::assertFalse($pending->hasPendingFile());
-		self::assertSame("5.49.0", $pending->installedRelease());
+		self::assertSame("5.49.1", $pending->installedRelease());
 	}
 
 	public function testASecondUpdateBeforeTheRestartKeepsTheKnownGoodBackup() : void{
-		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$release = $this->newerRelease();
 		$pending = new PendingUpdate($this->installed);
 		$downloader = new ReleaseDownloader($this->http, minPharSize: 1);
 		$pending->install($downloader, $release);
 		$requestsAfterFirstInstall = count($this->http->requested);
 
 		self::assertSame(PendingUpdate::ALREADY_INSTALLED, $pending->install($downloader, $release));
-		self::assertSame("currently installed version", file_get_contents($pending->previousPath()), "the backup of the version before the update must survive");
-		self::assertSame($this->goodPhar, file_get_contents($this->installed));
+		self::assertSame($this->installedPhar, file_get_contents($pending->previousPath()), "the backup of the version before the update must survive");
+		self::assertSame($this->newerPhar, file_get_contents($this->installed));
 
 		$pending->predownload($downloader, $release);
 		self::assertFalse($pending->hasPendingFile(), "an installed release is not downloaded again");
 		self::assertCount($requestsAfterFirstInstall, $this->http->requested, "nothing is downloaded again");
 	}
 
+	public function testANewerReleaseBeforeTheRestartKeepsTheVersionThatRan() : void{
+		//running 5.49.0: /updatepm installs 5.49.1, then 5.49.2 is published before anyone restarted
+		$pending = new PendingUpdate($this->installed);
+		$this->installNewer($pending);
+		self::assertSame("5.49.0", $pending->previousRelease());
+
+		$latest = self::fixture("release-5.49.2.phar");
+		self::assertSame(PendingUpdate::INSTALLED, $this->installNewer($pending, $latest, "5.49.2"));
+		self::assertSame($latest, file_get_contents($this->installed));
+		self::assertSame($this->installedPhar, file_get_contents($pending->previousPath()), "5.49.1 never ran, so 5.49.0 stays the backup");
+	}
+
+	public function testAfterARestartTheVersionThatRanBecomesTheBackup() : void{
+		$pending = new PendingUpdate($this->installed);
+		$this->installNewer($pending);
+
+		//the server restarted on 5.49.1; the next update keeps 5.49.1
+		$restarted = new PendingUpdate($this->installed, "5.49.1");
+		$latest = self::fixture("release-5.49.2.phar");
+		$this->installNewer($restarted, $latest, "5.49.2");
+		self::assertSame($this->newerPhar, file_get_contents($restarted->previousPath()));
+	}
+
+	public function testAReleaseThatIsNotNewerThanTheInstalledFileIsRefused() : void{
+		file_put_contents($this->installed, self::fixture("release-5.49.2.phar"));
+		$pending = new PendingUpdate($this->installed);
+		try{
+			$this->installNewer($pending);
+			self::fail("5.49.1 must not replace an installed 5.49.2");
+		}catch(UpdateException $e){
+			self::assertStringContainsString("already has release 5.49.2", $e->getMessage());
+		}
+		self::assertSame(self::fixture("release-5.49.2.phar"), file_get_contents($this->installed));
+		self::assertFalse($pending->hasPendingFile(), "nothing is downloaded");
+		self::assertFileDoesNotExist($pending->previousPath());
+	}
+
+	public function testAnInstalledFileThatIsNotAReleasePharDoesNotReplaceTheBackup() : void{
+		$pending = new PendingUpdate($this->installed);
+		file_put_contents($pending->previousPath(), $this->installedPhar);
+		file_put_contents($this->installed, "a damaged or foreign file");
+		$this->installNewer($pending);
+		self::assertSame($this->newerPhar, file_get_contents($this->installed));
+		self::assertSame($this->installedPhar, file_get_contents($pending->previousPath()));
+	}
+
 	public function testTheNextUpdateReplacesTheBackup() : void{
 		$pending = new PendingUpdate($this->installed);
 		file_put_contents($pending->previousPath(), "an old backup");
-		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
-		$pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release);
-		self::assertSame("currently installed version", file_get_contents($pending->previousPath()));
+		$this->installNewer($pending);
+		self::assertSame($this->installedPhar, file_get_contents($pending->previousPath()));
 	}
 
 	public function testPredownloadAndInstallShareOneLock() : void{
-		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$release = $this->newerRelease();
 		$pending = new PendingUpdate($this->installed);
 		$downloader = new ReleaseDownloader($this->http, minPharSize: 1);
 
@@ -303,7 +365,7 @@ final class ReleaseUpdaterTest extends TestCase{
 					self::assertStringContainsString("in progress", $e->getMessage());
 				}
 			}
-			self::assertSame("currently installed version", file_get_contents($this->installed));
+			self::assertSame($this->installedPhar, file_get_contents($this->installed));
 			self::assertFalse($pending->hasPendingFile());
 		}finally{
 			$lock->release();
@@ -321,7 +383,7 @@ final class ReleaseUpdaterTest extends TestCase{
 		}catch(UpdateException){
 			//expected
 		}
-		self::assertSame("currently installed version", file_get_contents($this->installed));
+		self::assertSame($this->installedPhar, file_get_contents($this->installed));
 		self::assertFileDoesNotExist($pending->previousPath());
 	}
 

@@ -39,29 +39,38 @@ final class SelfUpdateTask extends AsyncTask{
 	private string $error = "";
 	private string $outcome = self::OUTCOME_FAILED;
 	private string $newVersion = "";
+	private string $backupRelease = "";
 
 	public function __construct(
 		CommandSender $sender,
 		private string $installedPhar,
 		private bool $includePrereleases = false,
-		private string $githubUrl = VersionInfo::GITHUB_URL
+		private string $githubUrl = VersionInfo::GITHUB_URL,
+		private ?ReleaseSource $source = null
 	){
 		$this->storeLocal(self::TLS_KEY_SENDER, $sender);
 	}
 
 	public function onRun() : void{
 		try{
-			$http = new CurlReleaseHttp(GitHubReleaseCheckTask::userAgent());
+			$source = $this->source ?? new ReleaseSource();
+			$http = $source->createHttp(GitHubReleaseCheckTask::userAgent());
 			$release = GitHubRelease::fetchLatest($http, $this->githubUrl, GitHubReleaseCheckTask::userAgent(), $this->includePrereleases);
 			if(!GitHubUpdateChecker::isNewerThanRunning($release->tag)){
 				$this->outcome = self::OUTCOME_LATEST;
 				return;
 			}
 			$this->newVersion = $release->tag;
-			$this->outcome = (new PendingUpdate($this->installedPhar))->install(new ReleaseDownloader($http), $release);
+			$pending = new PendingUpdate($this->installedPhar);
+			$this->outcome = $pending->install($source->createDownloader($http), $release);
+			$this->backupRelease = $pending->previousRelease() ?? "";
 		}catch(UpdateException $e){
 			$this->outcome = self::OUTCOME_FAILED;
 			$this->error = $e->getMessage();
+		}catch(\ErrorException $e){
+			//PocketMine turns PHP warnings from file operations into ErrorException
+			$this->outcome = self::OUTCOME_FAILED;
+			$this->error = UpdateException::fromIoError($e)->getMessage();
 		}
 	}
 
@@ -87,7 +96,11 @@ final class SelfUpdateTask extends AsyncTask{
 				return;
 			case PendingUpdate::INSTALLED:
 				$sender->sendMessage(TextFormat::GREEN . "Installed " . VersionInfo::NAME . " " . $this->newVersion . " (downloaded from GitHub and verified).");
-				$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply it. The previous version is kept as " . basename($pending->previousPath()) . "; to roll back, stop the server and put that file back in place of " . basename($pending->installedPath()) . ".");
+				if($this->backupRelease !== ""){
+					$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply it. Release " . $this->backupRelease . " is kept as " . basename($pending->previousPath()) . "; to roll back, stop the server and put that file back in place of " . basename($pending->installedPath()) . ".");
+				}else{
+					$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply it. No backup could be kept: the file that was installed was not a release phar.");
+				}
 				return;
 			default:
 				$sender->sendMessage(TextFormat::RED . "Update failed: " . $this->error);

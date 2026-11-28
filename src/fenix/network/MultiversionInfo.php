@@ -31,9 +31,8 @@ use function implode;
 use function is_string;
 use function ksort;
 use function max;
-use function mb_substr;
 use function min;
-use function preg_replace;
+use function preg_match;
 use function sprintf;
 use const SORT_NATURAL;
 
@@ -43,7 +42,6 @@ use const SORT_NATURAL;
  */
 final class MultiversionInfo{
 	public const CONFIG_QUERY_TAG = "network.query-multiversion-tag";
-	private const MAX_GAME_VERSION_LENGTH = 32;
 
 	private function __construct(){
 		//NOOP
@@ -92,19 +90,17 @@ final class MultiversionInfo{
 	}
 
 	/**
-	 * The game version a client reported at login, made safe to print: the value comes from the client, so colour
-	 * codes and control characters are removed and the length is capped.
+	 * The game version a client reported at login, made safe to print: the value comes from the client, so only a
+	 * plain version number (1.26.65, 1.21.130.4) is kept; anything else is reported as "invalid".
 	 *
 	 * @param mixed[]|null $extraData PlayerInfo::getExtraData()
 	 */
 	public static function clientGameVersion(?array $extraData) : string{
 		$raw = $extraData["GameVersion"] ?? null;
-		if(!is_string($raw)){
+		if($raw === null){
 			return "unknown";
 		}
-		$clean = (string) preg_replace('/[\x00-\x1f\x7f]/', "", TextFormat::clean($raw));
-		$clean = mb_substr($clean, 0, self::MAX_GAME_VERSION_LENGTH);
-		return $clean !== "" ? $clean : "unknown";
+		return is_string($raw) && preg_match('/^[0-9]{1,4}(\.[0-9]{1,5}){1,3}$/D', $raw) === 1 ? $raw : "invalid";
 	}
 
 	/**

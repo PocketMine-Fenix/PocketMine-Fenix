@@ -31,6 +31,23 @@ function Stop-WithHelp([string[]]$lines, [switch]$NoInstallHint){
 }
 
 try{
+	# PocketMine-Fenix: an update moves the running phar aside and then moves the new one in; if the server stopped in
+	# between, put a phar back in place (the verified new one, or else the one that was moved aside)
+	if($file -eq "" -and -not (Test-Path -LiteralPath "PocketMine-Fenix.phar")){
+		$replaced = Get-ChildItem -LiteralPath . -File -ErrorAction SilentlyContinue |
+			Where-Object { $_.Name -cmatch '^PocketMine-Fenix\.phar\.replaced-[0-9a-f]{8}$' } |
+			Sort-Object LastWriteTime -Descending | Select-Object -First 1
+		if($null -ne $replaced){
+			if(Test-Path -LiteralPath "PocketMine-Fenix.phar.new"){
+				Move-Item -LiteralPath "PocketMine-Fenix.phar.new" -Destination "PocketMine-Fenix.phar"
+				Write-Host "[NOTICE] Finished an interrupted update: PocketMine-Fenix.phar.new is now PocketMine-Fenix.phar." -ForegroundColor Yellow
+			}else{
+				Move-Item -LiteralPath $replaced.Name -Destination "PocketMine-Fenix.phar"
+				Write-Host "[NOTICE] Restored PocketMine-Fenix.phar from $($replaced.Name) after an interrupted update." -ForegroundColor Yellow
+			}
+		}
+	}
+
 	$fromPath = $false
 	if($php -ne ""){
 		$binary = $php
