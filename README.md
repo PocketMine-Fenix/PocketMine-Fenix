@@ -1,127 +1,288 @@
 <p align="center">
-	<b>PocketMine-Fenix</b><br>
-	Minecraft Bedrock server software with <b>native multiversion support</b> -- players on different game versions can play together on the same server.<br>
-	Free, open-source community continuation of <b>PocketMine-MP</b>.
+  <a href="https://pocketmine-fenix.github.io/PocketMine-Fenix/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="branding/banner-dark.svg">
+      <img src="branding/banner-light.svg" alt="PocketMine-Fenix" width="760">
+    </picture>
+  </a>
+</p>
+
+<h3 align="center">Old clients. New clients. One server.</h3>
+
+<p align="center">
+  The easy, always-up-to-date <b>multiversion PocketMine</b> for <b>Minecraft: Bedrock Edition</b>.<br>
+  Free and open source, built on the multi-protocol PocketMine-MP by NetherGames.
 </p>
 
 <p align="center">
-	<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml"><img src="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml/badge.svg" alt="CI status" /></a>
-	<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/PocketMine-Fenix/PocketMine-Fenix?label=release&sort=semver"></a>
-	<a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest"><img alt="Downloads" src="https://img.shields.io/github/downloads/PocketMine-Fenix/PocketMine-Fenix/total?label=downloads"></a>
-	<img alt="Supported client versions" src="https://img.shields.io/badge/client%20versions-1.20.0%20to%20latest-blue">
+  <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/PocketMine-Fenix/PocketMine-Fenix?label=release&sort=semver&color=FF6B1A"></a>
+  <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml"><img alt="CI status" src="https://github.com/PocketMine-Fenix/PocketMine-Fenix/actions/workflows/main.yml/badge.svg"></a>
+  <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/PocketMine-Fenix/PocketMine-Fenix/total?label=downloads&color=D62E1F"></a>
+  <a href="#supported-minecraft-versions"><img alt="Client versions" src="https://img.shields.io/badge/clients-1.20.0%20%E2%86%92%20latest-FFB627"></a>
+  <a href="LICENSE"><img alt="License: LGPL-3.0" src="https://img.shields.io/badge/license-LGPL--3.0-8C7B72"></a>
 </p>
 
-English | [Espanol](README.es.md)
+<p align="center">
+  <b>English</b> · <a href="README.es.md">Español</a>
+  &nbsp;|&nbsp;
+  <a href="https://pocketmine-fenix.github.io/PocketMine-Fenix/">Website</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#documentation">Docs</a> ·
+  <a href="#faq">FAQ</a>
+</p>
 
-## What is PocketMine-Fenix?
+---
 
-**PocketMine-Fenix** is a server software for *Minecraft: Bedrock Edition* written in PHP.
-It continues the legacy of the original [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) after its discontinuation,
-and its defining feature is **built-in multiversion support**: clients running **any Minecraft Bedrock version from 1.20.0 up to the latest release** can join the same server at the same time -- no forced updates, no external proxies, no translation plugins.
+**PocketMine-Fenix** is a ready-to-run PocketMine server for *Minecraft: Bedrock Edition* where
+players on <!--v:count-->32<!--/v--> client versions, from <!--v:oldest-->1.20.0<!--/v--> up to <!--v:latest-->26.66<!--/v-->, join the **same server at the same time**:
+no forced updates, no proxy in front. The multiversion engine is
+[NetherGames' multi-protocol PocketMine-MP](https://github.com/NetherGamesMC/PocketMine-MP), which follows
+[Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), the active continuation of PocketMine-MP.
+Fenix packages it with a one-command installer, a self-updater, Java world import and docs in English and Spanish,
+and keeps up with upstream so you don't have to. PocketMine-MP 5.x plugins keep working.
 
-If you host a Bedrock server and your players are spread across old and new game versions, PocketMine-Fenix lets them all play together while you keep using the huge ecosystem of **PocketMine-MP plugins** (Poggit works out of the box).
+> [!NOTE]
+> **The story.** Fenix started as a kid's dream of running a Minecraft server, back when the choice was
+> PocketMine (rock-solid, but only for the newest game version) or Lifeboat's Steadfast2 (multiversion, but limited).
+> Today the pieces exist: Axolotl-PM carries PocketMine-MP on after its July 2026 archive, and NetherGames maintains a
+> multi-protocol fork on top of it. Fenix puts them together in one easy package that stays up to date.
 
-### Key features
+## Highlights
 
-| Feature | Description |
-|---------|-------------|
-| 🌉 **Multiversion clients** | Supports ~30 client protocol versions simultaneously |
-| 🔌 **Plugin API (5.x)** | Full API compatibility with PocketMine-MP plugins from Poggit and elsewhere |
-| 🗺️ **Multi-world support** | Multiple worlds per server, LevelDB and Anvil formats |
-| ⚡ **Performance** | PHP 8.1-8.5, async compression, multi-threaded generation |
-| 🛠️ **Easy updates** | Documented process to add every new Minecraft version + `/updatepm` command |
-| 🌍 **Java world import** | Reads and converts Java Edition worlds (see details below) |
+| | |
+|---|---|
+| 🌉 **Native multiversion** | <!--v:count-->32<!--/v--> client protocols in one server, powered by NetherGames' multi-protocol engine. Packets, block palettes and item tables are translated per player. |
+| 🔌 **PocketMine-MP 5.x plugins** | Same plugin API. Plugins built for PocketMine-MP 5 go in `plugins/` and run as they are. |
+| 🔄 **Updates itself** | `updatepm` downloads the newest release and swaps it in, `whatsnew` shows what changed, and ops are told on join when an update is out. |
+| 🎛️ **You choose who joins** | Limit accepted versions with `network.accepted-protocols`; an optional `[MV]` tag in the server list shows multiversion is on. |
+| 🗺️ **Your worlds** | Multiple worlds per server (LevelDB and Anvil), plus import of Java Edition worlds. |
+| 📡 **NetherNet and RakNet** | Current clients connect over NetherNet (WebRTC), older ones over RakNet; both run side by side on port 19132. |
+| ⚡ **Modern PHP** | Tested on PHP 8.1 to 8.5, with asynchronous compression and multi-threaded world generation. |
+
+## Where Fenix comes from
+
+| Project | Role |
+|---------|------|
+| [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) | The original server software and plugin API, by the PocketMine team. Archived in July 2026. |
+| [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP) | The active continuation of PocketMine-MP (single protocol). Also maintains NetherNet, PHP-Binaries, BedrockProtocol, BedrockData and the upgrade schemas. |
+| [NetherGames](https://github.com/NetherGamesMC/PocketMine-MP) | Axolotl-PM plus **multi-version support**: one server, many client protocols. Merges every Axolotl-PM release. |
+| **PocketMine-Fenix** | NetherGames' `stable` plus a small set of Fenix changes: installer, self-updater (`updatepm`, `whatsnew`, update checks), Java world import, friendlier console and bilingual docs. Upstream syncs are automated. |
+
+New Minecraft versions reach Fenix through upstream: when NetherGames supports a version, the next sync brings it in.
+The details, including which files are Fenix's own, are in [UPSTREAM.md](UPSTREAM.md).
+
+## Quick start
+
+<!--
+  QUICK START SLOT
+  The one-command installer is documented in INSTALL.md (maintained separately).
+  Keep this pointer and the manual steps below in sync with README.es.md.
+-->
+
+> [!TIP]
+> **Easiest way:** follow **[INSTALL.md](INSTALL.md)**. One command sets up a ready-to-run server folder.
+
+<details>
+<summary><b>Manual install (Windows, Linux, macOS)</b></summary>
+
+1. Make an empty folder for your server.
+2. From the [latest release](https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest), download
+   **`PocketMine-Fenix.phar`** and the start script for your system:
+   `start.cmd` (Windows), `start.sh` (Linux/macOS).
+3. Get a PHP 8 build that includes the **`webrtc` extension**: the `PHP-8.4` archive for your system from
+   [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases) (tested: `php-build-42`, PHP 8.4.28).
+   Extract it into the same folder so you get `bin/php/php.exe` (Windows) or `bin/php7/bin/php` (Linux/macOS).
+   > Current Minecraft clients connect over NetherNet, which needs `webrtc`. Builds without it, such as the archived
+   > pmmp/PHP-Binaries, only serve RakNet: the server shows up in the list, but players on current versions can't join.
+4. Start the server: double-click `start.cmd`, or run `./start.sh`. The first run asks a few setup questions.
+   The log should show `Started HTTP signaling on …`; if it shows an error about NetherNet instead, your PHP lacks `webrtc`.
+5. Allow port **19132** for both **UDP** (RakNet) and **TCP** (NetherNet signaling) in your firewall, and forward both
+   on your router if players join from outside your network.
+6. In Minecraft, add a server with your computer's IP address and port **19132**.
+
+To update later, type `updatepm` in the console and restart. More in [UPDATING.md](UPDATING.md).
+</details>
 
 ## Supported Minecraft versions
 
-Players can join from these versions (older clients are gracefully rejected with an update message):
+Players on any of these versions can join. Older clients get a clear "outdated client" message instead of a broken session.
 
-| Minecraft version | Protocol | Status |
-|-------------------|----------|--------|
-| 1.26.44 / 1.26.40 | 2169 / 2168 | ✅ Latest (reference implementation) |
-| 1.26.30 | 1001 | ✅ Supported |
-| 1.26.20 | 975 | ✅ Supported |
-| 1.26.10 | 944 | ✅ Supported |
-| 1.26.0 | 924 | ✅ Supported |
-| 1.21.x series | 685 - 898 | ✅ Supported |
-| 1.20.x series | 589 - 671 | ✅ Oldest supported |
+<!-- BEGIN GENERATED: versions -->
+<!-- Generated from ProtocolInfo.php by website/sync-versions.php. Do not edit by hand. -->
 
-You can restrict which versions may join via `network.accepted-protocols` in `pocketmine.yml`.
-
-Note: ℹ️ Players joining from older versions may see some newer blocks/items as fallbacks (e.g. update blocks), since their client simply doesn't know those features yet.
-
-## Frequently asked questions (FAQ)
+| Game version | Protocol | Status |
+|---|---|---|
+| **26.60 – 26.66** | 2225 | 🔥 Latest |
+| 26.50 – 26.52 | 2193 | ✅ Supported |
+| 26.40 – 26.45 | 2168 – 2169 | ✅ Supported |
+| 26.30 | 1001 | ✅ Supported |
+| 26.20 | 975 | ✅ Supported |
+| 26.10 | 944 | ✅ Supported |
+| 26.0 | 924 | ✅ Supported |
+| 1.21.0 – 1.21.130 (16 versions) | 685 – 898 | ✅ Supported |
+| 1.20.0 – 1.20.80 (8 versions) | 589 – 671 | ✅ Oldest supported |
 
 <details>
-<summary><b>Is this compatible with PocketMine-MP plugins?</b></summary>
+<summary>All 32 versions and protocol numbers</summary>
 
-Yes. PocketMine-Fenix keeps the PocketMine-MP 5.x plugin API. Plugins built for PMMP 5 work as-is; install them in the `plugins/` folder or get them from [Poggit](https://poggit.pmmp.io/plugins).
+| Game version | Protocol |
+|---|---|
+| 26.60 – 26.66 | 2225 |
+| 26.50 – 26.52 | 2193 |
+| 26.45 | 2169 |
+| 26.40 – 26.44 | 2168 |
+| 26.30 | 1001 |
+| 26.20 | 975 |
+| 26.10 | 944 |
+| 26.0 | 924 |
+| 1.21.130 | 898 |
+| 1.21.124 | 860 |
+| 1.21.120 | 859 |
+| 1.21.111 | 844 |
+| 1.21.100 | 827 |
+| 1.21.93 | 819 |
+| 1.21.90 | 818 |
+| 1.21.80 | 800 |
+| 1.21.70 | 786 |
+| 1.21.60 | 776 |
+| 1.21.50 | 766 |
+| 1.21.40 | 748 |
+| 1.21.30 | 729 |
+| 1.21.20 | 712 |
+| 1.21.2 | 686 |
+| 1.21.0 | 685 |
+| 1.20.80 | 671 |
+| 1.20.70 | 662 |
+| 1.20.60 | 649 |
+| 1.20.50 | 630 |
+| 1.20.40 | 622 |
+| 1.20.30 | 618 |
+| 1.20.10 | 594 |
+| 1.20.0 | 589 |
+
+</details>
+
+<!-- END GENERATED: versions -->
+
+Starting with 26.0, the game shows year-based version numbers; on the network they are reported as 1.26.x.
+One protocol number often covers several releases: 26.60 to 26.66, for example, all speak protocol 2225.
+To allow only some versions, list their protocol numbers in `network.accepted-protocols` in `pocketmine.yml`.
+Players on older versions may see a few newer blocks or items as placeholders, because their game doesn't know them yet.
+
+## Server commands
+
+| Command | Where | What it does |
+|---------|-------|--------------|
+| `updatepm` | Console or OP in-game | Downloads and installs the newest release (restart to apply) |
+| `whatsnew` | Console or in-game | Shows the release notes from GitHub |
+| `status` | Console or in-game | TPS, memory, connected client versions and worlds |
+| `version` | Console or in-game | Server version and supported protocols |
+
+## Good to know
+
+PocketMine-Fenix, like PocketMine-MP, is **not a vanilla server**: vanilla world generation, redstone and mob AI are
+largely missing, and plugins fill the gaps. If you want plain vanilla survival, use the
+[official Bedrock Dedicated Server](https://www.minecraft.net/download/server/bedrock).
+
+Current clients need NetherNet, so use a PHP build with the `webrtc` extension (see the quick start). If players can't
+join, the [NetherNet troubleshooting list](UPSTREAM.md#nethernet-raknet-and-php-binaries) covers VPN and virtual network
+adapters, advertised addresses and debug logging.
+
+## Documentation
+
+| Document | For | What's inside |
+|----------|-----|---------------|
+| [INSTALL.md](INSTALL.md) | Server owners | One-command install |
+| [UPDATING.md](UPDATING.md) | Owners and developers | Updating your server, and how new game versions are added |
+| [UPSTREAM.md](UPSTREAM.md) | Developers | Where the code comes from, Fenix's own files, syncing upstream, NetherNet |
+| [TESTING.md](TESTING.md) | Testers | Manual checklist after an update (Spanish) |
+| [BUILDING.md](BUILDING.md) | Developers | Building the `.phar` and running from source (Composer) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributors | Repository layout, branches, code style, pull requests |
+| [SECURITY.md](SECURITY.md) | Everyone | Reporting a vulnerability privately |
+| [branding/](branding/README.md) | Everyone | Logo files, colours and usage |
+
+## FAQ
+
+<details>
+<summary><b>Do my PocketMine-MP plugins work?</b></summary>
+
+Yes. PocketMine-Fenix keeps the PocketMine-MP 5.x plugin API. Plugins built for PocketMine-MP 5 work as they are:
+put the `.phar` (or the plugin folder) in `plugins/` and restart.
+</details>
+
+<details>
+<summary><b>How is Fenix different from NetherGames' PocketMine-MP?</b></summary>
+
+Same multiversion engine: Fenix follows [NetherGames' fork](https://github.com/NetherGamesMC/PocketMine-MP) closely.
+Fenix is NetherGames' `stable` plus a small set of changes that make it easy to run: ready-made releases, a one-command
+installer, the `updatepm` self-updater and update checks, Java world import, a friendlier console and docs in English and Spanish.
+[UPSTREAM.md](UPSTREAM.md) lists every file Fenix adds or changes.
 </details>
 
 <details>
 <summary><b>Can players on older Minecraft versions join?</b></summary>
 
-Yes -- that is the core feature. Clients from 1.20.0 through the latest release connect to the same world at the same time. Packet translation, block palettes and item tables are handled automatically per version.
+Yes, that's the main feature. Clients from <!--v:oldest-->1.20.0<!--/v--> to <!--v:latest-->26.66<!--/v--> play in the same world at the same time.
+Translation of packets, block palettes and item tables is handled per player, automatically.
+</details>
+
+<details>
+<summary><b>Players on the newest Minecraft can't join, but the server shows up. Why?</b></summary>
+
+Almost always the PHP build: current clients connect over NetherNet, which needs the `webrtc` extension. Use a build from
+[axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases) and check that the log shows
+`Started HTTP signaling on …`. Also make sure TCP port 19132 is open, not only UDP.
+More in [UPSTREAM.md](UPSTREAM.md#nethernet-raknet-and-php-binaries).
+</details>
+
+<details>
+<summary><b>A new Minecraft version just came out. What do I do?</b></summary>
+
+Wait for a Fenix release that supports it, then type `updatepm` in the console (or in-game as an OP) and restart.
+New versions arrive through upstream: once NetherGames supports a version, Fenix's automated upstream sync brings it in.
+Until then, players on the brand-new version see "outdated server" while everyone else keeps playing.
+See [UPDATING.md](UPDATING.md).
 </details>
 
 <details>
 <summary><b>Can I import Java Edition worlds?</b></summary>
 
-Partially. Worlds from Java 1.12.2 or older are read and automatically converted to the Bedrock format on first load (the original files are backed up). Modern Java worlds (1.18+) use our native paletted chunk reader: standard vanilla blocks convert correctly; blocks that PM hasn't implemented yet appear as air. The server detects all cases and never crashes.
-</details>
-
-<details>
-<summary><b>Can the server update itself?</b></summary>
-
-Yes. Type `updatepm` in the console or as an OP in-game: it downloads the newest release and swaps it into place, then you just restart. The server also warns ops on join when an update is available (toggleable in `pocketmine.yml`).
-</details>
-
-<details>
-<summary><b>Is it free? Is it open source?</b></summary>
-
-100% free software under LGPL-3.0, like the original PocketMine-MP. No ads, no paywalls.
+Partly. Worlds from Java 1.12.2 or older are converted to the Bedrock format the first time they load
+(the original files are backed up). Modern Java worlds (1.18+) are read by a native paletted chunk reader: standard
+vanilla blocks convert correctly; blocks the server hasn't implemented yet show up as air. The server never crashes on them.
 </details>
 
 <details>
 <summary><b>Windows or Linux?</b></summary>
 
-Both. Download `PocketMine-Fenix.phar` from Releases, grab a matching PHP binary, and use `start.ps1`/`start.cmd` (Windows) or `start.sh` (Linux/macOS).
+Both, and macOS too. Use `start.cmd` / `start.ps1` on Windows and `start.sh` on Linux and macOS.
 </details>
 
-## It is NOT a vanilla Minecraft server software.
-Like PocketMine-MP, it lacks many vanilla features (vanilla world generation, redstone, mob AI...).
-If you want plain vanilla survival, use the [official Bedrock server software](https://www.minecraft.net/download/server/bedrock) instead. Missing features can be added with plugins from [Poggit](https://poggit.pmmp.io/plugins).
+<details>
+<summary><b>Is it free?</b></summary>
 
-## Getting Started
-1. Download the latest release from [Releases](https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases)
-2. Run the appropriate start script (`start.cmd` / `start.ps1` on Windows, `start.sh` on Linux/macOS)
-3. Connect from any supported Minecraft Bedrock client version
+Yes. It's free software under the LGPL-3.0, like PocketMine-MP. No ads, no paid tiers.
+</details>
 
-### Quick commands for server admins
+## Contributing
 
-| Command | Where | What it does |
-|---------|-------|--------------|
-| `updatepm` | Console or OP in-game | Downloads and installs the latest version |
-| `whatsnew` | Console or in-game | Shows release notes from GitHub |
-| `status` | Console or in-game | Shows TPS, memory, client versions, worlds |
-| `version` | Console or in-game | Shows software version and supported protocols |
-
-Plugin development: plugins using the PocketMine-MP 5.x API work as-is -- find them on [Poggit](https://poggit.pmmp.io/plugins).
-
-## Documentation
-
-| Document | Purpose |
-|----------|---------|
-| [UPDATING.md](/UPDATING.md) | How to update (owners), how new game versions are added (developers/AI) |
-| [TESTING.md](/TESTING.md) | Manual test checklist after updating |
-| [BUILDING.md](/BUILDING.md) | Compile from source |
-| [CONTRIBUTING.md](/CONTRIBUTING.md) | Code style, branches and PR guidelines |
-
-## Building from source
-See [BUILDING.md](/BUILDING.md).
+Bug reports, translations, docs and code are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md),
+check the [issues](https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues), or ask in
+[Discussions](https://github.com/PocketMine-Fenix/PocketMine-Fenix/discussions).
 
 ## Credits
-PocketMine-Fenix is built on the work of the original PocketMine-MP team and community contributors.
-Licensed under **LGPL-3.0** (see [LICENSE](/LICENSE)).
 
-We are not affiliated with Mojang or Microsoft. "Minecraft" is a trademark of Mojang Synergies AB. This software is not approved by or associated with Mojang.
+Fenix exists thanks to the people who did the hard parts. Thank you to:
+
+- **The [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) team and contributors**, for more than a decade of server software and the plugin API.
+- **[Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP)**, for keeping PocketMine-MP alive and current, and for
+  [NetherNet](https://github.com/axolotl-pm/NetherNet), [PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries) and the protocol and data libraries.
+- **[NetherGames](https://github.com/NetherGamesMC/PocketMine-MP)**, for the multi-version support and its
+  [BedrockProtocol](https://github.com/NetherGamesMC/BedrockProtocol) and [BedrockData](https://github.com/NetherGamesMC/BedrockData) libraries.
+
+PocketMine-Fenix is a community distribution and is not an official project of any of them.
+Licensed under the **LGPL-3.0**, like the projects it builds on: see [LICENSE](LICENSE). The logo and brand files in
+[`branding/`](branding/) are original work released under the same license.
+
+PocketMine-Fenix is not affiliated with Mojang or Microsoft. "Minecraft" is a trademark of Mojang Synergies AB.
+This software is not approved by or associated with Mojang.
