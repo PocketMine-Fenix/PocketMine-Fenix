@@ -1,0 +1,294 @@
+<?php
+
+/*
+ *
+ *  ____            _        _   __  __ _                  __  __ ____
+ * |  _ \ ___   ___| | _____| |_|  \/  (_)_ __   ___      |  \/  |  _ \
+ * | |_) / _ \ / __| |/ / _ \ __| |\/| | | '_ \ / _ \_____| |\/| | |_) |
+ * |  __/ (_) | (__|   <  __/ |_| |  | | | | | |  __/_____| |  | |  __/
+ * |_|   \___/ \___|_|\_\___|\__|_|  |_|_|_| |_|\___|     |_|  |_|_|
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * @author PocketMine Team
+ * @link http://www.pocketmine.net/
+ *
+ *
+ */
+
+declare(strict_types=1);
+
+namespace pocketmine\fenix\updater;
+
+use PHPUnit\Framework\TestCase;
+use function bin2hex;
+use function file_get_contents;
+use function file_put_contents;
+use function hash;
+use function is_dir;
+use function json_encode;
+use function mkdir;
+use function random_bytes;
+use function rmdir;
+use function scandir;
+use function strlen;
+use function substr;
+use function sys_get_temp_dir;
+use function unlink;
+use const DIRECTORY_SEPARATOR;
+use const JSON_THROW_ON_ERROR;
+
+/**
+ * Runs the updater against a fake GitHub release served from memory; nothing contacts GitHub.
+ */
+final class ReleaseUpdaterTest extends TestCase{
+	private const API_URL = "https://api.github.com/repos/PocketMine-Fenix/PocketMine-Fenix/releases/latest";
+	private const ASSET_URL = "https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/download/5.49.0/PocketMine-Fenix.phar";
+
+	private string $dir;
+	private string $installed;
+	private string $goodPhar;
+
+	protected function setUp() : void{
+		$this->dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . "fenix-updater-test-" . bin2hex(random_bytes(4));
+		mkdir($this->dir);
+		$this->installed = $this->dir . DIRECTORY_SEPARATOR . "PocketMine-Fenix.phar";
+		file_put_contents($this->installed, "currently installed version");
+		$this->goodPhar = self::fixture("release-5.49.0.phar");
+	}
+
+	protected function tearDown() : void{
+		foreach(self::files($this->dir) as $file){
+			unlink($this->dir . DIRECTORY_SEPARATOR . $file);
+		}
+		if(is_dir($this->dir)){
+			rmdir($this->dir);
+		}
+	}
+
+	private static function fixture(string $name) : string{
+		$data = file_get_contents(__DIR__ . DIRECTORY_SEPARATOR . "fixtures" . DIRECTORY_SEPARATOR . $name);
+		self::assertIsString($data);
+		return $data;
+	}
+
+	/**
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	private static function files(string $dir) : array{
+		$entries = is_dir($dir) ? scandir($dir) : false;
+		$files = [];
+		foreach($entries === false ? [] : $entries as $entry){
+			if($entry !== "." && $entry !== ".."){
+				$files[] = $entry;
+			}
+		}
+		return $files;
+	}
+
+	/**
+	 * @phpstan-param list<array<string, mixed>> $assets
+	 */
+	private static function releaseJson(string $tag, array $assets) : string{
+		return json_encode([
+			"tag_name" => $tag,
+			"prerelease" => false,
+			"html_url" => "https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/tag/$tag",
+			"published_at" => "2026-11-28T00:00:00Z",
+			"body" => "notes",
+			"assets" => $assets,
+		], JSON_THROW_ON_ERROR);
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private static function pharAsset(?string $digest) : array{
+		$asset = ["name" => "PocketMine-Fenix.phar", "browser_download_url" => self::ASSET_URL];
+		if($digest !== null){
+			$asset["digest"] = $digest;
+		}
+		return $asset;
+	}
+
+	/**
+	 * Fake release: the API answers with $tag and $digest, the asset URL serves $download.
+	 */
+	private function release(string $tag, ?string $digest, string $download) : GitHubRelease{
+		$http = new FakeReleaseHttp([
+			self::API_URL => self::releaseJson($tag, [self::pharAsset($digest)]),
+			self::ASSET_URL => $download,
+		]);
+		$this->http = $http;
+		return GitHubRelease::fetchLatest($http, "https://github.com/PocketMine-Fenix/PocketMine-Fenix", "test");
+	}
+
+	private FakeReleaseHttp $http;
+
+	private function prepare(GitHubRelease $release) : PendingUpdate{
+		$pending = new PendingUpdate($this->installed);
+		$pending->prepare(new ReleaseDownloader($this->http, minPharSize: 1), $release);
+		return $pending;
+	}
+
+	private function assertNothingInstalled() : void{
+		self::assertSame("currently installed version", file_get_contents($this->installed));
+		self::assertSame(["PocketMine-Fenix.phar"], self::files($this->dir), "no partial or temporary files may be left behind");
+	}
+
+	public function testGoodReleaseIsDownloadedVerifiedAndSwapped() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$pending = $this->prepare($release);
+
+		self::assertSame($this->goodPhar, file_get_contents($pending->pendingPath()));
+		self::assertTrue($pending->isPendingRelease($release));
+
+		$pending->swap();
+		self::assertSame($this->goodPhar, file_get_contents($this->installed));
+		self::assertSame("currently installed version", file_get_contents($pending->previousPath()));
+	}
+
+	public function testWrongDigestIsRejected() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", "something else"), $this->goodPhar);
+		$this->expectException(UpdateException::class);
+		$this->expectExceptionMessageMatches('/does not match the SHA-256 digest/');
+		try{
+			$this->prepare($release);
+		}finally{
+			$this->assertNothingInstalled();
+		}
+	}
+
+	public function testTruncatedDownloadIsRejected() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), substr($this->goodPhar, 0, strlen($this->goodPhar) - 20));
+		$this->expectException(UpdateException::class);
+		$this->expectExceptionMessageMatches('/does not match the SHA-256 digest/');
+		try{
+			$this->prepare($release);
+		}finally{
+			$this->assertNothingInstalled();
+		}
+	}
+
+	public function testTruncatedPharIsRejectedEvenIfTheDigestMatches() : void{
+		$truncated = substr($this->goodPhar, 0, strlen($this->goodPhar) - 20);
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $truncated), $truncated);
+		$this->expectException(UpdateException::class);
+		$this->expectExceptionMessageMatches('/not a valid phar/');
+		try{
+			$this->prepare($release);
+		}finally{
+			$this->assertNothingInstalled();
+		}
+	}
+
+	public function testWrongVersionIsRejected() : void{
+		$release = $this->release("5.49.1", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$this->expectException(UpdateException::class);
+		$this->expectExceptionMessageMatches('/reports release 5\.49\.0, expected 5\.49\.1/');
+		try{
+			$this->prepare($release);
+		}finally{
+			$this->assertNothingInstalled();
+		}
+	}
+
+	public function testDevelopmentBuildIsRejected() : void{
+		$dev = self::fixture("dev-5.49.0.phar");
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $dev), $dev);
+		$this->expectException(UpdateException::class);
+		$this->expectExceptionMessageMatches('/development build/');
+		try{
+			$this->prepare($release);
+		}finally{
+			$this->assertNothingInstalled();
+		}
+	}
+
+	public function testReleaseWithoutDigestIsRefused() : void{
+		$release = $this->release("5.49.0", null, $this->goodPhar);
+		self::assertNull($release->pharSha256);
+		$this->expectException(UpdateException::class);
+		$this->expectExceptionMessageMatches('/does not publish a SHA-256 digest/');
+		try{
+			$this->prepare($release);
+		}finally{
+			$this->assertNothingInstalled();
+			self::assertNotContains(self::ASSET_URL, $this->http->requested, "nothing may be downloaded without a digest");
+		}
+	}
+
+	public function testOnlyTheExactAssetNameIsUsed() : void{
+		$release = GitHubRelease::fromApiResponse(self::releaseJson("5.49.0", [
+			["name" => "PocketMine-Fenix.phar.zip", "browser_download_url" => self::ASSET_URL, "digest" => "sha256:" . hash("sha256", "x")],
+			["name" => "Other.phar", "browser_download_url" => self::ASSET_URL, "digest" => "sha256:" . hash("sha256", "x")],
+		]));
+		self::assertNull($release->pharUrl);
+		self::assertNull($release->pharSha256);
+	}
+
+	public function testUnexpectedTagIsRejected() : void{
+		$this->expectException(UpdateException::class);
+		GitHubRelease::fromApiResponse(self::releaseJson("5.49.0-evil\$(id)", []));
+	}
+
+	public function testStalePendingDownloadIsReplaced() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$pending = new PendingUpdate($this->installed);
+		file_put_contents($pending->pendingPath(), "an older, partial or foreign download");
+		self::assertFalse($pending->isPendingRelease($release));
+
+		$this->prepare($release);
+		self::assertSame($this->goodPhar, file_get_contents($pending->pendingPath()));
+	}
+
+	public function testOnlyHttpsGitHubHostsAreAllowed() : void{
+		CurlReleaseHttp::checkUrl(self::API_URL);
+		CurlReleaseHttp::checkUrl(self::ASSET_URL);
+		CurlReleaseHttp::checkUrl("https://release-assets.githubusercontent.com/github-production-release-asset/1/2?x=y");
+		foreach([
+			"http://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/download/5.49.0/PocketMine-Fenix.phar",
+			"https://github.com.evil.example/PocketMine-Fenix.phar",
+			"https://evil.example/PocketMine-Fenix.phar",
+			"https://user:pass@github.com/x",
+			"https://github.com:8443/x",
+			"ftp://github.com/x",
+		] as $url){
+			try{
+				CurlReleaseHttp::checkUrl($url);
+				self::fail("$url should have been rejected");
+			}catch(UpdateException){
+				//expected
+			}
+		}
+	}
+}
+
+/**
+ * Serves fixed responses from memory and records which URLs were requested.
+ */
+final class FakeReleaseHttp implements ReleaseHttp{
+	/** @var string[] */
+	public array $requested = [];
+
+	/**
+	 * @param string[] $responses url => body
+	 * @phpstan-param array<string, string> $responses
+	 */
+	public function __construct(
+		private array $responses
+	){}
+
+	public function get(string $url, array $headers, int $timeoutSeconds, int $maxBytes) : string{
+		CurlReleaseHttp::checkUrl($url);
+		$this->requested[] = $url;
+		if(!isset($this->responses[$url])){
+			throw new UpdateException("HTTP 404 from fake server");
+		}
+		return $this->responses[$url];
+	}
+}

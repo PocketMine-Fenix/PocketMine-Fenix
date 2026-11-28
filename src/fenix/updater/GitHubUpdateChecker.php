@@ -30,13 +30,9 @@ use pocketmine\updater\UpdateInfo;
 use pocketmine\utils\VersionString;
 use pocketmine\VersionInfo;
 use pocketmine\YmlServerProperties;
-use function basename;
 use function date;
-use function dirname;
-use function is_file;
 use function strtolower;
 use function time;
-use const DIRECTORY_SEPARATOR;
 use const PHP_INT_MAX;
 
 /**
@@ -52,7 +48,7 @@ class GitHubUpdateChecker extends UpdateChecker{
 	public const CONFIG_AUTO_DOWNLOAD = "auto-updater.auto-download";
 
 	private \Logger $fenixLogger;
-	private ?ReleaseInfo $latestKnown = null;
+	private ?GitHubRelease $latestKnown = null;
 	private int $nextCheckTime = PHP_INT_MAX;
 
 	public function __construct(Server $server){
@@ -92,11 +88,11 @@ class GitHubUpdateChecker extends UpdateChecker{
 	/**
 	 * @internal Called by GitHubReleaseCheckTask.
 	 */
-	public function onReleaseFetched(ReleaseInfo $release) : void{
+	public function onReleaseFetched(GitHubRelease $release) : void{
 		$this->latestKnown = $release;
-		$this->checkUpdateCallback($release->info);
+		$this->checkUpdateCallback($release->toUpdateInfo());
 		if($this->hasUpdate() && $this->server->getConfigGroup()->getPropertyBool(self::CONFIG_AUTO_DOWNLOAD, false)){
-			$this->preDownloadLatest($release->info);
+			$this->preDownloadLatest($release);
 		}
 	}
 
@@ -104,7 +100,7 @@ class GitHubUpdateChecker extends UpdateChecker{
 	 * Returns the latest known release, regardless of whether it is newer than the running version.
 	 * Null until the first check completes.
 	 */
-	public function getLatestKnown() : ?ReleaseInfo{
+	public function getLatestKnown() : ?GitHubRelease{
 		return $this->latestKnown;
 	}
 
@@ -136,36 +132,35 @@ class GitHubUpdateChecker extends UpdateChecker{
 			return;
 		}
 
-		//compare() returns > 0 when $newVersion (the target) is newer than the running version
-		if(VersionInfo::VERSION()->compare($newVersion) > 0){
+		if(self::isNewerThanRunning($updateInfo->base_version)){
 			$this->updateInfo = $updateInfo;
 		}else{
 			$this->fenixLogger->debug("Latest release (" . $newVersion->getFullVersion() . ") is not newer than the running version, not showing notification");
 		}
 	}
 
-	private function preDownloadLatest(UpdateInfo $updateInfo) : void{
-		$currentPhar = Phar::running(false);
-		if($currentPhar === "" || $updateInfo->download_url === ""){
-			return;
+	/**
+	 * Whether a release tag is newer than the running server.
+	 */
+	public static function isNewerThanRunning(string $tag) : bool{
+		try{
+			//compare() returns > 0 when the argument is newer
+			return VersionInfo::VERSION()->compare(new VersionString($tag)) > 0;
+		}catch(\InvalidArgumentException){
+			return false;
 		}
-		$targetPath = self::pendingPharPath($currentPhar);
-		if(is_file($targetPath)){
-			return; //already pre-downloaded (or a leftover - /updatepm validates it)
-		}
-		$this->fenixLogger->info("Pre-downloading update " . $updateInfo->base_version . " in background...");
-		$this->server->getAsyncPool()->submitTask(new AutoUpdateDownloadTask(
-			$this->fenixLogger,
-			$updateInfo->download_url,
-			$updateInfo->base_version,
-			$targetPath
-		));
 	}
 
-	/**
-	 * Returns where a downloaded update for the given running PHAR is stored until it is swapped in.
-	 */
-	public static function pendingPharPath(string $currentPhar) : string{
-		return dirname($currentPhar) . DIRECTORY_SEPARATOR . basename($currentPhar, ".phar") . ".phar.new";
+	private function preDownloadLatest(GitHubRelease $release) : void{
+		$currentPhar = Phar::running(false);
+		if($currentPhar === "" || $release->pharUrl === null){
+			return;
+		}
+		$pending = new PendingUpdate($currentPhar);
+		if($pending->isPendingRelease($release)){
+			return;
+		}
+		$this->fenixLogger->info("Downloading release " . $release->tag . " in the background...");
+		$this->server->getAsyncPool()->submitTask(new AutoUpdateDownloadTask($this->fenixLogger, $release, $currentPhar));
 	}
 }

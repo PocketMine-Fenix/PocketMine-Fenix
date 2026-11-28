@@ -171,7 +171,7 @@ function main() : void{
 		[
 			'git' => $gitHash,
 			'build' => $build
-		],
+		] + \pocketmine\fenix\FenixVersion::pharMetadata(), //PocketMine-Fenix: checked by the updater
 		Filesystem::fileGetContents(Path::join(__DIR__, 'server-phar-stub.php')) . "\n__HALT_COMPILER();",
 		\Phar::SHA1,
 		\Phar::GZ

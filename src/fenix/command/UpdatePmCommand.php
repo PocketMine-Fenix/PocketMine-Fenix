@@ -66,7 +66,7 @@ final class UpdatePmCommand extends VanillaCommand{
 		self::$inProgress = true;
 		$sender->sendMessage("Checking for updates and downloading if available...");
 
-		$sender->getServer()->getAsyncPool()->submitTask(new SelfUpdateTask($sender, GitHubUpdateChecker::pendingPharPath($currentPhar)));
+		$sender->getServer()->getAsyncPool()->submitTask(new SelfUpdateTask($sender, $currentPhar));
 
 		return true;
 	}

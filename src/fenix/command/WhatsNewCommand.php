@@ -26,9 +26,7 @@ namespace pocketmine\fenix\command;
 use pocketmine\command\CommandSender;
 use pocketmine\command\defaults\VanillaCommand;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
-use pocketmine\updater\UpdateInfo;
 use pocketmine\utils\TextFormat;
-use pocketmine\utils\VersionString;
 use pocketmine\VersionInfo;
 use function explode;
 use function preg_replace;
@@ -65,10 +63,8 @@ final class WhatsNewCommand extends VanillaCommand{
 			$sender->sendMessage(TextFormat::YELLOW . "No release information available yet. Try again in a few seconds.");
 			return true;
 		}
-		$info = $release->info;
-
-		$sender->sendMessage(TextFormat::GOLD . "--- " . VersionInfo::NAME . " " . TextFormat::AQUA . $info->base_version . TextFormat::GOLD . " ---");
-		if(self::isRunningOrNewer($info)){
+		$sender->sendMessage(TextFormat::GOLD . "--- " . VersionInfo::NAME . " " . TextFormat::AQUA . $release->tag . TextFormat::GOLD . " ---");
+		if(!GitHubUpdateChecker::isNewerThanRunning($release->tag)){
 			$sender->sendMessage(TextFormat::GREEN . "You are running this version or a newer one.");
 		}else{
 			$sender->sendMessage(TextFormat::YELLOW . "This version is newer than yours - use /updatepm to update.");
@@ -87,21 +83,12 @@ final class WhatsNewCommand extends VanillaCommand{
 			}
 			$sender->sendMessage(TextFormat::GRAY . $trimmed);
 			if(++$lines >= self::MAX_LINES){
-				$sender->sendMessage(TextFormat::GRAY . "... full notes: " . TextFormat::AQUA . $info->details_url);
+				$sender->sendMessage(TextFormat::GRAY . "... full notes: " . TextFormat::AQUA . $release->htmlUrl);
 				return true;
 			}
 		}
-		$sender->sendMessage(TextFormat::GRAY . "Details: " . TextFormat::AQUA . $info->details_url);
+		$sender->sendMessage(TextFormat::GRAY . "Details: " . TextFormat::AQUA . $release->htmlUrl);
 
 		return true;
-	}
-
-	private static function isRunningOrNewer(UpdateInfo $info) : bool{
-		try{
-			//compare() > 0 means the target ($info) is newer than the running build
-			return VersionInfo::VERSION()->compare(new VersionString($info->base_version)) <= 0;
-		}catch(\InvalidArgumentException){
-			return false;
-		}
 	}
 }

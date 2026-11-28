@@ -23,14 +23,9 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\updater;
 
-use pocketmine\updater\UpdateInfo;
-
 /**
- * PocketMine-Fenix: the latest published GitHub release, as an upstream UpdateInfo plus the release notes.
+ * PocketMine-Fenix: an update check, download or verification failed. The message is shown to the user.
  */
-final class ReleaseInfo{
-	public function __construct(
-		public readonly UpdateInfo $info,
-		public readonly string $body
-	){}
+final class UpdateException extends \RuntimeException{
+
 }
