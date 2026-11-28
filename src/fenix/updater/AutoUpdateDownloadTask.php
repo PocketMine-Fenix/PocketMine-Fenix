@@ -45,7 +45,7 @@ final class AutoUpdateDownloadTask extends AsyncTask{
 	public function onRun() : void{
 		try{
 			$http = new CurlReleaseHttp(GitHubReleaseCheckTask::userAgent());
-			(new PendingUpdate($this->installedPhar))->prepare(new ReleaseDownloader($http), $this->release);
+			(new PendingUpdate($this->installedPhar))->predownload(new ReleaseDownloader($http), $this->release);
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
 		}

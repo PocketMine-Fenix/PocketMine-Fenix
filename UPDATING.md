@@ -52,6 +52,18 @@ automatically (`auto-updater.enabled` in `pocketmine.yml`, on by default).
 
 **Do not delete** your `worlds/`, `players/`, `plugins/` or `pocketmine.yml` folders when updating.
 
+### What `updatepm` does, and how to roll back
+
+`updatepm` only installs a release whose `PocketMine-Fenix.phar` matches the SHA-256 digest GitHub
+publishes for it and whose built-in version equals the release number. It downloads to a temporary
+file, then replaces `PocketMine-Fenix.phar` and keeps your previous version as
+`PocketMine-Fenix.phar.old`. With `auto-updater.auto-download: true` the new version is downloaded in
+the background beforehand as `PocketMine-Fenix.phar.new`.
+
+The backup is deleted automatically once the new version has started successfully. If the new
+version does not start, roll back by hand: stop the server, delete `PocketMine-Fenix.phar`, rename
+`PocketMine-Fenix.phar.old` to `PocketMine-Fenix.phar`, and start again.
+
 ### My players see "Outdated client" / "Outdated server"
 
 | Message | Meaning |

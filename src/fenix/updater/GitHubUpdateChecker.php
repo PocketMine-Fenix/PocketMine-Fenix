@@ -50,6 +50,7 @@ class GitHubUpdateChecker extends UpdateChecker{
 	private \Logger $fenixLogger;
 	private ?GitHubRelease $latestKnown = null;
 	private int $nextCheckTime = PHP_INT_MAX;
+	private bool $ticked = false;
 
 	public function __construct(Server $server){
 		$this->fenixLogger = new \PrefixedLogger($server->getLogger(), "Update Checker");
@@ -66,6 +67,10 @@ class GitHubUpdateChecker extends UpdateChecker{
 	 * (0 disables them).
 	 */
 	public function tick() : void{
+		if(!$this->ticked){
+			$this->ticked = true;
+			$this->onFirstTick();
+		}
 		$config = $this->server->getConfigGroup();
 		if(!$config->getPropertyBool(YmlServerProperties::AUTO_UPDATER_ENABLED, true)){
 			return;
@@ -136,6 +141,16 @@ class GitHubUpdateChecker extends UpdateChecker{
 			$this->updateInfo = $updateInfo;
 		}else{
 			$this->fenixLogger->debug("Latest release (" . $newVersion->getFullVersion() . ") is not newer than the running version, not showing notification");
+		}
+	}
+
+	/**
+	 * The server is ticking, so this version started successfully: the backup kept by /updatepm can go.
+	 */
+	private function onFirstTick() : void{
+		$currentPhar = Phar::running(false);
+		if($currentPhar !== "" && (new PendingUpdate($currentPhar))->removePreviousAfterSuccessfulStart()){
+			$this->fenixLogger->info("Started successfully after an update; removed the previous version's backup");
 		}
 	}
 

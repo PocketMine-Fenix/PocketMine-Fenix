@@ -56,10 +56,17 @@ final class SelfUpdateTask extends AsyncTask{
 				return;
 			}
 			$this->newVersion = $release->tag;
-			(new PendingUpdate($this->installedPhar))->prepare(new ReleaseDownloader($http), $release);
+			(new PendingUpdate($this->installedPhar))->install(new ReleaseDownloader($http), $release);
 		}catch(UpdateException $e){
 			$this->error = $e->getMessage();
 		}
+	}
+
+	public function onError() : void{
+		UpdatePmCommand::setInProgress(false);
+		/** @var CommandSender $sender */
+		$sender = $this->fetchLocal(self::TLS_KEY_SENDER);
+		$sender->sendMessage(TextFormat::RED . "Update failed: the update task crashed. Nothing was replaced; see the server log.");
 	}
 
 	public function onCompletion() : void{
@@ -69,6 +76,10 @@ final class SelfUpdateTask extends AsyncTask{
 
 		if($this->error !== ""){
 			$sender->sendMessage(TextFormat::RED . "Update failed: " . $this->error);
+			$pending = new PendingUpdate($this->installedPhar);
+			if($this->newVersion !== "" && $pending->hasPendingFile()){
+				$sender->sendMessage(TextFormat::YELLOW . "A verified download is waiting as " . TextFormat::AQUA . basename($pending->pendingPath()) . TextFormat::YELLOW . ": stop the server and put it in place of " . basename($pending->installedPath()) . ".");
+			}
 			return;
 		}
 		if($this->alreadyLatest){
@@ -77,14 +88,7 @@ final class SelfUpdateTask extends AsyncTask{
 		}
 
 		$pending = new PendingUpdate($this->installedPhar);
-		try{
-			$pending->swap();
-		}catch(UpdateException $e){
-			$sender->sendMessage(TextFormat::RED . "The new version was downloaded and verified, but could not be swapped in: " . $e->getMessage());
-			$sender->sendMessage(TextFormat::YELLOW . "Stop the server, then replace " . basename($pending->installedPath()) . " with " . TextFormat::AQUA . basename($pending->pendingPath()) . TextFormat::YELLOW . ".");
-			return;
-		}
 		$sender->sendMessage(TextFormat::GREEN . "Downloaded and verified " . VersionInfo::NAME . " " . $this->newVersion . ".");
-		$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply the update. The previous version was kept as " . basename($pending->previousPath()) . ".");
+		$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply the update. The previous version is kept as " . basename($pending->previousPath()) . " until the new one has started once.");
 	}
 }

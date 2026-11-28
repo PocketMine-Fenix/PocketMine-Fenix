@@ -137,7 +137,11 @@ final class ReleaseUpdaterTest extends TestCase{
 
 	private function assertNothingInstalled() : void{
 		self::assertSame("currently installed version", file_get_contents($this->installed));
-		self::assertSame(["PocketMine-Fenix.phar"], self::files($this->dir), "no partial or temporary files may be left behind");
+		$files = self::files($this->dir);
+		self::assertContains("PocketMine-Fenix.phar", $files);
+		foreach($files as $file){
+			self::assertContains($file, ["PocketMine-Fenix.phar", "PocketMine-Fenix.phar.update.lock"], "no partial or temporary files may be left behind");
+		}
 	}
 
 	public function testGoodReleaseIsDownloadedVerifiedAndSwapped() : void{
@@ -244,6 +248,60 @@ final class ReleaseUpdaterTest extends TestCase{
 
 		$this->prepare($release);
 		self::assertSame($this->goodPhar, file_get_contents($pending->pendingPath()));
+	}
+
+	public function testInstallSwapsUnderTheLockAndKeepsTheBackupUntilASuccessfulStart() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$pending = new PendingUpdate($this->installed);
+		$pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release);
+
+		self::assertSame($this->goodPhar, file_get_contents($this->installed));
+		self::assertSame("currently installed version", file_get_contents($pending->previousPath()));
+		self::assertFalse($pending->hasPendingFile());
+
+		self::assertTrue($pending->removePreviousAfterSuccessfulStart());
+		self::assertFileDoesNotExist($pending->previousPath());
+		self::assertFalse($pending->removePreviousAfterSuccessfulStart());
+	}
+
+	public function testPredownloadAndInstallShareOneLock() : void{
+		$release = $this->release("5.49.0", "sha256:" . hash("sha256", $this->goodPhar), $this->goodPhar);
+		$pending = new PendingUpdate($this->installed);
+		$downloader = new ReleaseDownloader($this->http, minPharSize: 1);
+
+		$lock = UpdateLock::acquire($this->installed);
+		try{
+			foreach([
+				fn() => $pending->predownload($downloader, $release),
+				fn() => $pending->install($downloader, $release),
+			] as $operation){
+				try{
+					$operation();
+					self::fail("the operation must not run while another one holds the lock");
+				}catch(UpdateException $e){
+					self::assertStringContainsString("in progress", $e->getMessage());
+				}
+			}
+			self::assertSame("currently installed version", file_get_contents($this->installed));
+			self::assertFalse($pending->hasPendingFile());
+		}finally{
+			$lock->release();
+		}
+
+		$pending->predownload($downloader, $release);
+		self::assertTrue($pending->isPendingRelease($release));
+	}
+
+	public function testFailedSwapKeepsTheInstalledVersion() : void{
+		$pending = new PendingUpdate($this->installed);
+		try{
+			$pending->swap(); //nothing is pending
+			self::fail("swap() without a pending file must fail");
+		}catch(UpdateException){
+			//expected
+		}
+		self::assertSame("currently installed version", file_get_contents($this->installed));
+		self::assertFileDoesNotExist($pending->previousPath());
 	}
 
 	public function testOnlyHttpsGitHubHostsAreAllowed() : void{

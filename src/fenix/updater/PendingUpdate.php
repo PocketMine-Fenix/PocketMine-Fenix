@@ -54,6 +54,10 @@ final class PendingUpdate{
 		return $this->installedPhar . ".old";
 	}
 
+	public function hasPendingFile() : bool{
+		return is_file($this->pendingPath());
+	}
+
 	/**
 	 * Whether the pending file is exactly the given release (digest and embedded release number match).
 	 */
@@ -88,7 +92,38 @@ final class PendingUpdate{
 	}
 
 	/**
-	 * Replaces the installed phar with the pending one, keeping the installed one as .old.
+	 * Background pre-download: makes the pending file the verified phar of $release, holding the update lock.
+	 *
+	 * @throws UpdateException
+	 */
+	public function predownload(ReleaseDownloader $downloader, GitHubRelease $release) : void{
+		UpdateLock::run($this->installedPhar, fn() => $this->prepare($downloader, $release));
+	}
+
+	/**
+	 * /updatepm: downloads (or reuses) the verified phar of $release and swaps it in, holding the update lock.
+	 *
+	 * @throws UpdateException
+	 */
+	public function install(ReleaseDownloader $downloader, GitHubRelease $release) : void{
+		UpdateLock::run($this->installedPhar, function() use ($downloader, $release) : void{
+			$this->prepare($downloader, $release);
+			$this->swap();
+		});
+	}
+
+	/**
+	 * Called once the server has started successfully: the previous version kept by swap() is no longer needed.
+	 * Returns whether a backup was removed.
+	 */
+	public function removePreviousAfterSuccessfulStart() : bool{
+		$previous = $this->previousPath();
+		return is_file($previous) && @unlink($previous);
+	}
+
+	/**
+	 * Replaces the installed phar with the pending one, keeping the installed one as .old until the next successful
+	 * start (see removePreviousAfterSuccessfulStart()). Call with the update lock held.
 	 *
 	 * @throws UpdateException
 	 */

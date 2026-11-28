@@ -29,12 +29,16 @@ use pocketmine\command\defaults\VanillaCommand;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\fenix\updater\SelfUpdateTask;
 use pocketmine\utils\TextFormat;
+use function time;
 
 /**
  * PocketMine-Fenix: /updatepm downloads the latest GitHub release and swaps it in for the next restart.
  */
 final class UpdatePmCommand extends VanillaCommand{
-	private static bool $inProgress = false;
+	/** Seconds after which a lost update task no longer blocks /updatepm. */
+	private const STUCK_AFTER_SECONDS = 900;
+
+	private static ?int $startedAt = null;
 
 	public function __construct(){
 		parent::__construct(
@@ -47,7 +51,11 @@ final class UpdatePmCommand extends VanillaCommand{
 	}
 
 	public static function setInProgress(bool $inProgress) : void{
-		self::$inProgress = $inProgress;
+		self::$startedAt = $inProgress ? time() : null;
+	}
+
+	private static function isInProgress() : bool{
+		return self::$startedAt !== null && time() - self::$startedAt < self::STUCK_AFTER_SECONDS;
 	}
 
 	public function execute(CommandSender $sender, string $commandLabel, array $args){
@@ -59,11 +67,11 @@ final class UpdatePmCommand extends VanillaCommand{
 			$sender->sendMessage(TextFormat::RED . "Self-update is only available when running from a PocketMine-Fenix.phar build.");
 			return true;
 		}
-		if(self::$inProgress){
+		if(self::isInProgress()){
 			$sender->sendMessage(TextFormat::YELLOW . "An update check is already in progress.");
 			return true;
 		}
-		self::$inProgress = true;
+		self::setInProgress(true);
 		$sender->sendMessage("Checking for updates and downloading if available...");
 
 		$sender->getServer()->getAsyncPool()->submitTask(new SelfUpdateTask($sender, $currentPhar));
