@@ -137,7 +137,19 @@ $server = proc_open($serverCommand, [
 if($server === false){
 	fail("could not start the server process");
 }
-$serverAlive = fn() => proc_get_status($server)["running"];
+//before PHP 8.3, proc_get_status() reports the real exit code only on the first call after the process ended
+$serverExitCode = null;
+$serverAlive = function() use ($server, &$serverExitCode) : bool{
+	if($serverExitCode !== null){
+		return false;
+	}
+	$status = proc_get_status($server);
+	if(!$status["running"]){
+		$serverExitCode = $status["exitcode"];
+		return false;
+	}
+	return true;
+};
 
 $ready = waitForPattern($serverStdout, '/Done \(([0-9.]+)s\)!/', $timeout, $serverAlive);
 if($ready === null){
@@ -189,13 +201,12 @@ $deadline = microtime(true) + 60;
 while($serverAlive() && microtime(true) < $deadline){
 	usleep(200_000);
 }
-$status = proc_get_status($server);
-if($status["running"]){
+if($serverAlive()){
 	proc_terminate($server);
 	$failures[] = "server did not stop within 60s of the stop command";
 	$exitCode = -1;
 }else{
-	$exitCode = $status["exitcode"];
+	$exitCode = $serverExitCode;
 	proc_close($server);
 	if($exitCode !== 0){
 		$failures[] = "server exited with code $exitCode";

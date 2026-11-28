@@ -28,10 +28,11 @@ use pocketmine\multiversion\fixture\RoundTripRunner;
 use pocketmine\network\mcpe\protocol\DataPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\utils\Utils;
+use function array_diff_key;
+use function array_keys;
 use function count;
 use function getenv;
 use function implode;
-use function in_array;
 
 /**
  * For every packet in the pool and every protocol in ProtocolInfo::ACCEPTED_PROTOCOL: build representative
@@ -80,18 +81,20 @@ final class PacketRoundTripTest extends TestCase{
 
 		$failures = [];
 		$known = [];
-		$stale = [];
+		$modesWithKnownBug = [];
+		$modesStillFailing = [];
 		foreach(Utils::stringifyKeys(RoundTripRunner::casesFor($class)) as $caseLabel => $modeName){
 			$failure = RoundTripRunner::run($class, $protocolId, $caseLabel);
 			$bug = KnownPacketBugs::find($shortName, $modeName, $protocolId);
+			if($bug !== null){
+				$modesWithKnownBug[$modeName] = true;
+			}
 			if($failure === null){
-				if($bug !== null && !in_array($modeName, $stale, true)){
-					$stale[] = $modeName;
-				}
 				continue;
 			}
 			if($bug !== null){
 				$known[$bug][] = "[$caseLabel] $failure";
+				$modesStillFailing[$modeName] = true;
 			}else{
 				$failures[] = "[$caseLabel] $failure";
 			}
@@ -99,15 +102,18 @@ final class PacketRoundTripTest extends TestCase{
 
 		self::assertSame([], $failures, "$shortName round trip failed for protocol $protocolId:\n" . implode("\n", $failures));
 
+		//a known bug may only affect some variants of a mode; it is stale once no case of that mode fails
+		$stale = array_keys(array_diff_key($modesWithKnownBug, $modesStillFailing));
+		if(count($stale) > 0 && getenv("MULTIVERSION_STRICT_KNOWN_BUGS") === "1"){
+			self::fail("$shortName@$protocolId: KnownPacketBugs entry no longer reproduces for mode(s) " . implode(", ", $stale) . "; remove or narrow it");
+		}
+
 		if(count($known) > 0){
 			$lines = [];
 			foreach(Utils::stringifyKeys($known) as $reason => $cases){
 				$lines[] = "KNOWN BUG: $reason\n  " . implode("\n  ", $cases);
 			}
 			self::markTestIncomplete("$shortName@$protocolId:\n" . implode("\n", $lines));
-		}
-		if(count($stale) > 0 && getenv("MULTIVERSION_STRICT_KNOWN_BUGS") === "1"){
-			self::fail("$shortName@$protocolId: KnownPacketBugs entry no longer reproduces for mode(s) " . implode(", ", $stale) . "; remove or narrow it");
 		}
 	}
 

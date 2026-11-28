@@ -110,6 +110,12 @@ final class KnownPacketBugs{
 					"layout); encodePayload() then reads the uninitialized \$entry->type (Error). Fixed in NetherGamesMC master.",
 			],
 			[
+				"packet" => "ClientboundAttributeLayerSyncPacket", "modes" => ["rich"], "min" => null, "max" => null,
+				"reason" => "AttributeEnvironment::write() writes each AttributeValue with write(), i.e. without the VarInt type ID, while " .
+					"AttributeEnvironment::read() uses AttributeValue::read(), which expects that type ID first. Any UpdateEnvironment payload " .
+					"with attributes is malformed on the wire. Fixed in NetherGamesMC master (AttributeValue::writeWithType()).",
+			],
+			[
 				"packet" => "PrimitiveShapesPacket", "modes" => ["rich"], "min" => null, "max" => ProtocolInfo::PROTOCOL_1_26_10,
 				"reason" => "PacketShapeData::write() has the protocol gates of two optional floats swapped: it writes totalTimeLeft only for " .
 					">= 1.26.20 and maximumRenderDistance for every protocol, while read() reads totalTimeLeft always and maximumRenderDistance " .

@@ -61,9 +61,11 @@ use function in_array;
 use function interface_exists;
 use function is_dir;
 use function max;
+use function sort;
 use function str_replace;
 use function strlen;
 use function substr;
+use const SORT_STRING;
 
 /**
  * Produces representative packet instances for the multiversion round-trip test.
@@ -149,6 +151,9 @@ final class PacketFixtures{
 				$classes[] = $class;
 			}
 		}
+
+		//directory iteration order differs between platforms; variants must mean the same thing everywhere
+		sort($classes, SORT_STRING);
 
 		$implementations = [];
 		foreach($classes as $class){
