@@ -25,10 +25,12 @@ namespace pocketmine\world\format\io\region;
 
 use pocketmine\block\Block;
 use pocketmine\data\bedrock\BiomeIds;
-use pocketmine\nbt\BigEndianNbtSerializer;
+use pocketmine\fenix\world\JavaNbtReader;
+use pocketmine\nbt\NBT;
 use pocketmine\nbt\NbtDataException;
 use pocketmine\nbt\tag\CompoundTag;
-use pocketmine\nbt\tag\LongArrayTag;
+use pocketmine\nbt\tag\ListTag;
+use pocketmine\nbt\tag\LongTag;
 use pocketmine\nbt\tag\StringTag;
 use pocketmine\utils\Utils;
 use pocketmine\world\format\Chunk;
@@ -77,9 +79,8 @@ final class ModernJavaAnvilDeserializer{
 		if($decompressed === false){
 			throw new CorruptedChunkException("Failed to decompress chunk NBT");
 		}
-		$nbt = new BigEndianNbtSerializer();
 		try{
-			$root = $nbt->read($decompressed)->mustGetCompoundTag();
+			$root = JavaNbtReader::read($decompressed)->mustGetCompoundTag();
 		}catch(NbtDataException $e){
 			throw new CorruptedChunkException($e->getMessage(), 0, $e);
 		}
@@ -145,9 +146,10 @@ final class ModernJavaAnvilDeserializer{
 				throw new CorruptedChunkException("Errors translating section y=" . ($sectionY << 4) . ":\n - " . implode("\n - ", $decodeErrors));
 			}
 
+			//TAG_Long_Array is read as a TAG_List of TAG_Long (see JavaNbtReader)
 			$dataTag = $section->getTag('data');
-			$javaIndices = $dataTag instanceof LongArrayTag
-				? self::unpackIndices($dataTag->getValue(), count($translatedPalette))
+			$javaIndices = $dataTag instanceof ListTag && ($dataTag->getTagType() === NBT::TAG_Long || $dataTag->count() === 0)
+				? self::unpackIndices(self::longValues($dataTag), count($translatedPalette))
 				: array_fill(0, 4096, 0);
 
 			//deduplicate the translated palette and rebuild index list
@@ -163,7 +165,7 @@ final class ModernJavaAnvilDeserializer{
 			}
 			$newPalette = array_keys($dedupPalette);
 
-			$bitsPerBlock = max(4, (int) ceil(log(max(2, count($newPalette)), 2)));
+			$bitsPerBlock = self::paletteBitsPerBlock(count($newPalette));
 			$subChunks[$sectionY] = new SubChunk(
 				Block::EMPTY_STATE_ID,
 				[PalettedBlockArray::fromData($bitsPerBlock, self::packIndices($newIndices, $bitsPerBlock), $newPalette)],
@@ -221,25 +223,51 @@ final class ModernJavaAnvilDeserializer{
 	}
 
 	/**
-	 * Packs flat indices into chunkutils2's word-array representation
-	 * (little-endian 32-bit words, entries LSB-first, no cross-word spilling).
+	 * @return int[]
+	 * @phpstan-return list<int>
+	 */
+	private static function longValues(ListTag $tag) : array{
+		$values = [];
+		foreach($tag as $long){
+			if($long instanceof LongTag){
+				$values[] = $long->getValue();
+			}
+		}
+		return $values;
+	}
+
+	/**
+	 * Returns the smallest bits-per-block accepted by PalettedBlockArray that can index the given palette size.
+	 */
+	private static function paletteBitsPerBlock(int $paletteSize) : int{
+		foreach([1, 2, 3, 4, 5, 6, 8, 16] as $bits){
+			if((1 << $bits) >= $paletteSize){
+				return $bits;
+			}
+		}
+		throw new CorruptedChunkException("Palette too large ($paletteSize entries)");
+	}
+
+	/**
+	 * Packs flat indices into chunkutils2's word-array representation: little-endian 32-bit words,
+	 * entries LSB-first, floor(32 / bits) entries per word (entries never span two words).
 	 *
 	 * @param int[] $indices
 	 */
 	private static function packIndices(array $indices, int $bits) : string{
+		$perWord = intdiv(32, $bits);
 		$out = '';
 		$currentWord = 0;
-		$posInWord = 0;
+		$inWord = 0;
 		foreach($indices as $index){
-			$currentWord |= $index << $posInWord;
-			$posInWord += $bits;
-			if($posInWord >= 32){
+			$currentWord |= $index << ($inWord * $bits);
+			if(++$inWord === $perWord){
 				$out .= pack('V', $currentWord & 0xFFFFFFFF);
 				$currentWord = 0;
-				$posInWord = 0;
+				$inWord = 0;
 			}
 		}
-		if($posInWord > 0){
+		if($inWord > 0){
 			$out .= pack('V', $currentWord & 0xFFFFFFFF);
 		}
 		return $out;
