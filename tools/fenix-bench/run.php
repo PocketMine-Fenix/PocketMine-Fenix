@@ -31,6 +31,10 @@ declare(strict_types=1);
  * into it (generated once, seed 20261128), writes pocketmine.yml / server.properties with the variant's overrides,
  * starts the server from source with the FenixBench script plugin and collects the JSON result. A Markdown table with
  * the median of every metric is printed at the end and written to <work>/results.md (raw runs in results.json).
+ *
+ * Variants with "expect" are regression checks: the run must finish (no crash) and, when traced, the main thread's
+ * memory must stay below expect.max_mem_mb for the whole run. Any failed check makes the script exit with code 2.
+ * Example: php tools/fenix-bench/run.php --work=<dir> --suite=oom-long --repeat=1 (5 minutes per variant).
  */
 
 $root = dirname(__DIR__, 2);
@@ -128,6 +132,36 @@ $suites = [
 		"gen-fast-view=10-workers=8" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 10], "yml" => ["settings.async-workers" => 8]],
 		"gen-fast-view=6-workers=2" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 6], "yml" => ["settings.async-workers" => 2]],
 		"gen-fast-view=8-workers=4" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 8], "yml" => ["settings.async-workers" => 4]],
+	],
+	// Out-of-memory investigation: players over an empty world, memory and World bookkeeping traced every second.
+	// --fenixbench.* options given on the command line of run.php are not passed on; use the variants below.
+	"oom" => [
+		"fly40-p10" => ["bench" => ["fresh" => "1", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0"]],
+	],
+	// Regression check for the fast-travel crash (ChunkMemoryGuard): players flying apart over an empty world for
+	// 5 minutes; without the guard both crash within a minute ("Allowed memory size of 1073741824 bytes exhausted").
+	"oom-long" => [
+		"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 900]],
+		"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 900]],
+	],
+	// Crash threshold: N players flying apart at V blocks/s over an empty world.
+	"oom-matrix" => [
+		"p1-v10" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p1-v20" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p1-v30" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p1-v40" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p2-v10" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p2-v20" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p2-v30" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p2-v40" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p5-v10" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p5-v20" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p5-v30" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p5-v40" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p10-v10" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p10-v20" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p10-v30" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+		"p10-v40" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
 	],
 	"compression" => [
 		"compression-microbench" => ["bench" => ["compressbench" => "1", "entities" => "0", "items" => "0"]],
@@ -291,7 +325,8 @@ function runServer(string $root, string $dir, array $bench, string $label, int $
 		$mask = (1 << $cores) - 1;
 		shell_exec("powershell -NoProfile -Command \"(Get-Process -Id $pid).ProcessorAffinity = $mask\"");
 	}
-	$limit = (float) ($bench["warmup"] ?? "0") + (float) ($bench["measure"] ?? "0") + 240;
+	// the measurement counts ticks, so an overloaded server needs longer than the nominal seconds: allow 3x
+	$limit = ((float) ($bench["warmup"] ?? "0") + (float) ($bench["measure"] ?? "0")) * 3 + 240;
 	while(proc_get_status($proc)["running"]){
 		if(microtime(true) - $start > $limit){
 			fwrite(STDERR, "  [$label] timeout, killing\n");
@@ -301,6 +336,11 @@ function runServer(string $root, string $dir, array $bench, string $label, int $
 		usleep(250_000);
 	}
 	proc_close($proc);
+	$traceMax = traceMaxMemory("$dir/trace.csv");
+	if(is_file("$dir/trace.csv")){
+		@mkdir(dirname($dir) . "/traces", 0777, true);
+		@copy("$dir/trace.csv", dirname($dir) . "/traces/" . preg_replace('/[^a-z0-9=.-]+/i', "_", $label) . "-" . date("His") . ".csv");
+	}
 	if(!is_file($out)){
 		// keep the log and any crash dump: the run folder is recreated for the next run
 		$keep = dirname($dir) . "/failed/" . preg_replace('/[^a-z0-9=.-]+/i', "_", $label) . "-" . date("His");
@@ -321,7 +361,23 @@ function runServer(string $root, string $dir, array $bench, string $label, int $
 	foreach(array_keys($decoded) as $key){
 		$result[(string) $key] = $decoded[$key];
 	}
+	if($traceMax !== null){
+		$result["trace_mem_max_mb"] = $traceMax;
+	}
 	return $result;
+}
+
+/** Highest main-thread memory PHP had allocated (mem_mb column) in a FenixBench trace, or null without a trace. */
+function traceMaxMemory(string $file) : ?float{
+	$lines = is_file($file) ? file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : false;
+	if($lines === false || count($lines) < 2){
+		return null;
+	}
+	$max = 0.0;
+	foreach(array_slice($lines, 1) as $line){
+		$max = max($max, (float) (explode(",", $line, 3)[1] ?? "0"));
+	}
+	return $max;
 }
 
 /**
@@ -388,9 +444,16 @@ if($interleave){
 		}
 	}
 }
+$failures = [];
 foreach($plan as [$name, $i]){
 	$variant = $suite[$name] ?? [];
-	$bench = array_merge($base, $variant["bench"] ?? [], ["warmup" => $warmup, "measure" => $measure]);
+	// a variant may bring its own duration; --warmup / --measure given on the command line win
+	$bench = array_merge($base, ["warmup" => $warmup, "measure" => $measure], $variant["bench"] ?? []);
+	foreach(["warmup" => $warmup, "measure" => $measure] as $k => $v){
+		if(isset($opts[$k])){
+			$bench[$k] = $v;
+		}
+	}
 	{
 		$dir = "$work/run";
 		rrmdir($dir);
@@ -409,6 +472,14 @@ foreach($plan as [$name, $i]){
 			printf("mspt mean %s p95 %s max %s tps %s cpu %s%% rss %s MB chunks %s gen %s\n",
 				metric($r, "mspt_mean"), metric($r, "mspt_p95"), metric($r, "mspt_max"), metric($r, "tps"), metric($r, "cpu_pct"),
 				metric($r, "rss_mb"), metric($r, "chunks_loaded_now"), metric($r, "chunk_generations"));
+		}
+		$expect = $variant["expect"] ?? null;
+		if(is_array($expect)){
+			if($r === null){
+				$failures[] = "$name run $i: crashed or did not finish";
+			}elseif(isset($expect["max_mem_mb"]) && metric($r, "trace_mem_max_mb") > (float) $expect["max_mem_mb"]){
+				$failures[] = "$name run $i: main thread memory reached " . metric($r, "trace_mem_max_mb") . " MB (limit for this check " . $expect["max_mem_mb"] . " MB)";
+			}
 		}
 	}
 	file_put_contents("$work/results.json", json_encode($all, JSON_PRETTY_PRINT));
@@ -443,3 +514,7 @@ foreach(array_keys($all) as $name){
 }
 file_put_contents("$work/results.md", $md);
 echo "\n" . $md;
+if(count($failures) > 0){
+	fwrite(STDERR, "\nREGRESSION CHECK FAILED:\n- " . implode("\n- ", $failures) . "\n");
+	exit(2);
+}

@@ -25,6 +25,7 @@ use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\fenix\network\NetherNetCheck;
 use pocketmine\fenix\performance\diagnosis\DiagnosisSampler;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
+use pocketmine\fenix\world\ChunkMemoryGuard;
 use pocketmine\fenix\world\JavaWorldFormats;
 use pocketmine\Server;
 use pocketmine\updater\UpdateChecker;
@@ -85,6 +86,7 @@ final class FenixHooks{
 
 	public static function onTick(Server $server) : void{
 		DiagnosisSampler::tickRunning();
+		ChunkMemoryGuard::tick($server);
 		$updater = $server->getUpdater();
 		if($updater instanceof GitHubUpdateChecker){
 			$updater->tick();
