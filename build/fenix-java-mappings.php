@@ -213,6 +213,7 @@ function stateOffset(array $properties, array $values) : int{
 	return $offset;
 }
 
+$argv ??= [];
 if(count($argv) !== 2){
 	fail("usage: php build/fenix-java-mappings.php <sources directory>");
 }

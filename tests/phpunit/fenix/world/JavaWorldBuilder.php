@@ -200,7 +200,7 @@ final class JavaWorldBuilder{
 			}
 			return $out; //caller wrote type 12
 		}
-		$out = chr($list->count() > 0 ? $list->getTagType() : 0) . pack("N", $list->count());
+		$out = pack("C", $list->count() > 0 ? $list->getTagType() : 0) . pack("N", $list->count());
 		foreach($list as $element){
 			$out .= self::payload($element);
 		}
@@ -211,7 +211,7 @@ final class JavaWorldBuilder{
 		$out = "";
 		foreach($compound as $name => $child){
 			$type = $child instanceof ListTag && $child->getTagType() === \pocketmine\nbt\NBT::TAG_Long ? 12 : $child->getType();
-			$out .= chr($type) . pack("n", strlen($name)) . $name . self::payload($child);
+			$out .= pack("C", $type) . pack("n", strlen($name)) . $name . self::payload($child);
 		}
 		return $out . chr(0);
 	}
@@ -228,7 +228,7 @@ final class JavaWorldBuilder{
 		foreach($chunks as $index => $payload){
 			$padded = $payload . str_repeat("\0", (4096 - strlen($payload) % 4096) % 4096);
 			$sectors = intdiv(strlen($padded), 4096);
-			$entry = chr(($sector >> 16) & 0xff) . chr(($sector >> 8) & 0xff) . chr($sector & 0xff) . chr($sectors);
+			$entry = chr(($sector >> 16) & 0xff) . chr(($sector >> 8) & 0xff) . chr($sector & 0xff) . pack("C", $sectors);
 			$locations = substr_replace($locations, $entry, $index * 4, 4);
 			$body .= $padded;
 			$sector += $sectors;
@@ -248,7 +248,7 @@ final class JavaWorldBuilder{
 		if($data === false){
 			throw new \RuntimeException("Compression failed");
 		}
-		return pack("N", strlen($data) + 1) . chr($compression) . $data;
+		return pack("N", strlen($data) + 1) . pack("C", $compression) . $data;
 	}
 
 	/**

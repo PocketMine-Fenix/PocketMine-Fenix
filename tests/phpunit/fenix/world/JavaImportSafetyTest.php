@@ -32,15 +32,14 @@ use function array_fill;
 use function bin2hex;
 use function chr;
 use function file_put_contents;
-use function function_exists;
 use function gc_collect_cycles;
 use function hash_file;
 use function implode;
+use function is_callable;
 use function is_dir;
 use function iterator_to_array;
 use function memory_get_peak_usage;
 use function memory_get_usage;
-use function memory_reset_peak_usage;
 
 use function pack;
 use function random_bytes;
@@ -76,7 +75,7 @@ final class JavaImportSafetyTest extends TestCase{
 	}
 
 	private static function rawPayload(string $data, int $compression) : string{
-		return pack("N", strlen($data) + 1) . chr($compression) . $data;
+		return pack("N", strlen($data) + 1) . pack("C", $compression) . $data;
 	}
 
 	private static function deflate(string $data) : string{
@@ -151,9 +150,10 @@ final class JavaImportSafetyTest extends TestCase{
 		$this->writeRegion($payload());
 		gc_collect_cycles();
 		$before = memory_get_usage();
-		$measure = function_exists("memory_reset_peak_usage"); //PHP 8.2+
+		$resetPeak = self::resetPeakFunction();
+		$measure = is_callable($resetPeak);
 		if($measure){
-			memory_reset_peak_usage();
+			$resetPeak();
 		}
 		try{
 			$this->assertOnlyTheGoodChunkLoads();
@@ -210,6 +210,13 @@ final class JavaImportSafetyTest extends TestCase{
 		$provider->close();
 
 		self::assertSame($before, self::hashes($this->world), "files and their contents must be unchanged, and nothing may be added");
+	}
+
+	/**
+	 * memory_reset_peak_usage() exists from PHP 8.2 on; it is called by name so the tests still run (and analyse) on PHP 8.1.
+	 */
+	private static function resetPeakFunction() : string{
+		return "memory_reset_peak_usage";
 	}
 
 	/**
