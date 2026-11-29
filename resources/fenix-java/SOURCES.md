@@ -15,6 +15,60 @@
 Both projects license their own work under MIT and state that they do not relicense Minecraft or its data, which
 belong to Mojang/Microsoft. The table is derived from those files; nothing in it comes from running Minecraft.
 
+## Every downloaded file
+
+All files were fetched read-only from github.com at the commits below (GeyserMC/mappings `021e45045e00bb65d73477c01052276caf9bf92a`,
+PrismarineJS/minecraft-data `00cce56d0312a2d2d667a1a276e0a445fadc382c`), on 2026-11-28, with the owner's approval. They are data
+(JSON, NBT, text); nothing from either repository was run. Nothing else was downloaded. A request for
+GeyserMC/mappings `README.md` returned 404 (that commit has no README).
+
+| Repository | Path | Bytes | SHA-256 | Used for |
+|---|---|---|---|---|
+| GeyserMC/mappings | `LICENSE` | 1094 | `b5d005db8c2ca32e2527977129ccf0e074d304f790b5bd86f2dbede3354dd0b3` | licence |
+| GeyserMC/mappings | `biomes.json` | 3652 | `a37a579446fd16494407b5a723b63b1a5cff8960faecca2aafa76d82cc9611f4` | table |
+| GeyserMC/mappings | `blocks.nbt` | 46835 | `dcbaa636daeb0f510b45cdc46813975664d69335c2f008ae5996f2ac6b60ce58` | table |
+| PrismarineJS/minecraft-data | `README.md` | 10318 | `70458c05b33622a05e4e2bbc5811f6221e4085003db25292ef122e0c830397a1` | licence |
+| PrismarineJS/minecraft-data | `data/pc/1.18/blocks.json` | 598976 | `6f6afb0bdcd6b867a6c2d57cab19b2b9a66e0fd52c14761c03614dd50ce0de24` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.18/version.json` | 77 | `30077493e660a4698ca583f3a2146f72e4407ad11d48f7182cddd9c2c23a2b0e` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.19.2/blocks.json` | 655460 | `f2fb6606b46f192c0eabcada6ed227250507e13fc2a4713f82e8f9a3f060324f` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.19.2/version.json` | 78 | `9b5fe574df6e3815dd7639ab383b1ed70b15bca9400981baadc03134afc335b5` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.19.3/blocks.json` | 688076 | `6b6fc77ee5e927f2e184675fd6859c1cdcb32cb8c1c2446b063bd0015f8d8ca4` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.19.3/version.json` | 78 | `70aa7442c830b93d05da8ece873e38dff97e0c68d310df0737685c9121dbd8b6` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.19.4/blocks.json` | 706459 | `e761ca070ad67cb6353f83c429a70960e0262b1c6eeecb74fed107e2013c12dd` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.19.4/version.json` | 78 | `c7bb7b4573dde0e6384414b728b1b4d01ce0aa96f80f3e9d9756aaca3538f3ac` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.19/blocks.json` | 655479 | `b52ee372ac2257a1548acb27489135d15ba1792ef4b45fd2974384d7324c55d6` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.19/version.json` | 77 | `1b0222937ddbb119a51b630e6394a219d5244fe4eec72deb2862b439d4a930bd` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.20.2/blocks.json` | 712974 | `ff3c43ee904c00f0b61857bfea0db087d83d1ee1ab60937042e96c11a666d64d` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.20.2/version.json` | 85 | `550ddd3648cb331bcd129fd726596aaabe9378a394b455a4b0377ef6703ca536` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.20.3/blocks.json` | 757005 | `3f88637b8be0b92cd9c2cc8a713c0e4cde374c99e39747554f1d6687aef3aa26` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.20.3/version.json` | 85 | `9682fc4e8170e30cbf6494d45e37c1774be52fd021239e1030134ffd0ea937d2` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.20.4/blocks.json` | 757006 | `296cd22e233e376c3af220b3bd95c0ea4df74ee33ed78072b38a2b99415730b1` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.20.4/version.json` | 85 | `6633313f44fffba6988d9580db24822879eb89904f9b8d9bc513b2137a3406c9` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.20.5/blocks.json` | 759053 | `e9b54c8c46147382398f0b765040432aae706960eed58eb4de062c6889cd4be3` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.20.5/version.json` | 106 | `eb36b139d6554f2acbb65323fb554050f65f066d5057c7459462ff19dafb2232` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.20/blocks.json` | 711597 | `e86adbae3d3990462e6f19f0de485c08ba55190c21c095a841c79d7350e88047` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.20/version.json` | 82 | `24ead6cdbca73814a29bb88ec4c6a9f6626baccb7bfbf7f797762f27197c5afc` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.1/blocks.json` | 765435 | `7d1d95c4e0255f9f269293e8077c7923c9ec0ff902a9a475ed131da8b26bc654` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.1/version.json` | 106 | `da9541e79f0a996c5a041003d41f194056bd363bb216b75b978e87a6d994873d` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.11/blocks.json` | 859248 | `894b926701b73047f1e24ad9650356d8d6f4c1a6d79f65143facbc9c58598a47` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.11/version.json` | 107 | `1f49acfc6a9ba00995b3ac6653550b9258ffaca1f2833aac10c902b3df92c28e` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.3/blocks.json` | 783739 | `6212fc2f45feffb9e1f1a1d9459c1ba55bcff1e992c64d64505f85d0ca2ae021` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.3/version.json` | 114 | `77a756aa514e50b3e4c3821c40609d845b5eab5e6e1178f721707bd540556206` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.4/blocks.json` | 789602 | `16a26f1dba3e8ae7a5a05a7e25f724ba924b0bacbd17481992d027fbaf70e3e8` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.4/version.json` | 106 | `9d5d0d825c048eca7a255bc61851619af237765ae74610f142f9efd957d72483` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.5/blocks.json` | 794021 | `10918b7d90ca86267aa09ae637e7dfd6f75a8aa0e61105248196d8224c25bfeb` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.5/version.json` | 106 | `6744d0529d91b6448a2517c468b34a4915512cea0487f6c89a933d9c37943b7f` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.6/blocks.json` | 794959 | `0e6e990ce25fec07c44e021db833d4113b13e5f654b03a35d0d1a5f0e2185fb8` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.6/version.json` | 106 | `f2e55eb9c2e0164e4ca0c707b270ffecd04530632b27014edfe7895204a886ce` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.8/blocks.json` | 794938 | `197629a9e61f721462300cbb6d9d8fe6202a00694b80be6860517490632baa70` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.8/version.json` | 106 | `4870c01f72974be47f384c3abb047ec2809df84de68088f0f6fa28acdb05964f` | not used |
+| PrismarineJS/minecraft-data | `data/pc/1.21.9/blocks.json` | 859279 | `d4d6a015dffbae016c126af73efa1e4604c81532a5e2e68ab9f88db2dadb3a78` | renames (block names) |
+| PrismarineJS/minecraft-data | `data/pc/1.21.9/version.json` | 106 | `8eaa68aaebd1b62044b8dbb330e196dae5a861356c9cd04b900ab223685269ff` | not used |
+| PrismarineJS/minecraft-data | `data/pc/26.1/biomes.json` | 14099 | `c6595f644cd605f720fce3046c531b3e4a41761c27c2aec362f796e5074f78f3` | not used |
+| PrismarineJS/minecraft-data | `data/pc/26.1/blocks.json` | 860277 | `573e172619f3c1ca64e15d07799ab646e1fd9ad19d759d9ceca65ac4fc7440a9` | table |
+| PrismarineJS/minecraft-data | `data/pc/26.1/version.json` | 104 | `cced5b9e15eaa84c15b229fe7d861894dc29ec21210a03ff3a1ba4da606dee10` | not used |
+| PrismarineJS/minecraft-data | `data/pc/common/protocolVersions.json` | 127140 | `342a25b06eb3bd03e606c5209b2342160bffb2fd5434b090d39397f82765fe2c` | data versions |
+
 ## What the table contains
 
 - Every block state of Java 26.1 (1168 blocks, 29 873 states), in Java's state order, mapped to a Bedrock state.
