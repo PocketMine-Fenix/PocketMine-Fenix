@@ -198,7 +198,8 @@ level-settings:
   #Default PM sets this as -80 but NetherGames makes this configurable and the default is 0
   min-y: 0
   #PocketMine-Fenix: EXPERIMENTAL import of Java Edition 1.18+ worlds (converted to the default format on load).
-  #Blocks are matched by name only (anything else becomes air); entities and block entities are not imported.
+  #Blocks (with all their states) and biomes are converted; block entities (chest contents, signs, ...) and entities
+  #are not converted yet. Worlds newer than the importer's Java version are refused. The original world is not modified.
   #Java worlds older than 1.13 are always imported; 1.13-1.17 worlds are not supported.
   experimental-java-import: false
 

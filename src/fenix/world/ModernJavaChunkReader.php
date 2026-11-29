@@ -24,6 +24,7 @@ use pocketmine\data\bedrock\BiomeIds;
 use pocketmine\nbt\NBT;
 use pocketmine\nbt\NbtException;
 use pocketmine\nbt\tag\CompoundTag;
+use pocketmine\nbt\tag\IntTag;
 use pocketmine\nbt\tag\ListTag;
 use pocketmine\nbt\tag\LongTag;
 use pocketmine\nbt\tag\StringTag;
@@ -38,31 +39,48 @@ use function array_keys;
 use function count;
 use function intdiv;
 use function pack;
-use function zlib_decode;
+use function str_starts_with;
+use function substr;
 use const PHP_INT_MAX;
 
 /**
- * PocketMine-Fenix (experimental): reads one Java Edition 1.18+ chunk (paletted "sections" with "block_states").
- * Every malformed input ends in CorruptedChunkException, which the region provider reports and skips, so a damaged
- * world can never crash the server.
+ * PocketMine-Fenix (experimental): reads one Java Edition 1.18+ chunk: the paletted "sections" with their
+ * "block_states" (block states with all their properties) and "biomes". Waterlogged blocks get water in the
+ * sub-chunk's second block layer, as Bedrock stores them.
+ *
+ * Every malformed input ends in CorruptedChunkException, which the provider reports and skips, so a damaged world can
+ * never crash the server. Chunks this reader cannot use (never re-saved since before 1.18, not fully generated, or
+ * newer than the translation table) are skipped and counted instead.
  */
 final class ModernJavaChunkReader{
 	private const SECTION_SIZE = 4096;
+	private const BIOME_CELLS = 64;
+	private const MAX_BLOCK_PALETTE = self::SECTION_SIZE;
+	private const MAX_BIOME_PALETTE = self::BIOME_CELLS;
+
+	/** Only these top-level chunk tags are parsed; block entities, ticks, heightmaps and so on are skipped. */
+	public const ROOT_TAGS = ["DataVersion", "Status", "sections"];
+
+	public int $chunksRead = 0;
+	public int $skippedOldFormat = 0;
+	public int $skippedNotFullyGenerated = 0;
+	public int $skippedNewer = 0;
 
 	public function __construct(
-		private JavaBlockStateTranslator $translator
+		private JavaBlockStateTranslator $translator,
+		private int $minDataVersion,
+		private int $maxDataVersion
 	){}
 
 	/**
+	 * @param string $nbt decompressed chunk NBT
+	 *
+	 * @return LoadedChunkData|null null if the chunk was skipped (see the counters)
 	 * @throws CorruptedChunkException
 	 */
-	public function read(string $compressed) : LoadedChunkData{
-		$decompressed = @zlib_decode($compressed);
-		if($decompressed === false){
-			throw new CorruptedChunkException("Failed to decompress chunk NBT");
-		}
+	public function read(string $nbt) : ?LoadedChunkData{
 		try{
-			return $this->readNbt(JavaNbtReader::read($decompressed)->mustGetCompoundTag());
+			return $this->readNbt(JavaNbtReader::read($nbt, self::ROOT_TAGS)->mustGetCompoundTag());
 		}catch(NbtException $e){
 			//wrong tag types and missing tags mean the chunk is damaged
 			throw new CorruptedChunkException("Invalid Java chunk: " . $e->getMessage(), 0, $e);
@@ -71,37 +89,56 @@ final class ModernJavaChunkReader{
 
 	/**
 	 * @throws CorruptedChunkException
+	 * @throws NbtException
 	 */
-	public function readNbt(CompoundTag $root) : LoadedChunkData{
+	public function readNbt(CompoundTag $root) : ?LoadedChunkData{
+		$dataVersionTag = $root->getTag("DataVersion");
+		$dataVersion = $dataVersionTag instanceof IntTag ? $dataVersionTag->getValue() : 0;
 		$sections = $root->getListTag("sections", CompoundTag::class);
-		if($sections === null){
-			throw new CorruptedChunkException("'sections' list is missing; this is not a Java Edition 1.18+ chunk");
+		if($sections === null || $dataVersion < $this->minDataVersion){
+			//Java upgrades chunks only when it loads them: chunks nobody visited since before 1.18 are still old
+			++$this->skippedOldFormat;
+			return null;
+		}
+		if($dataVersion > $this->maxDataVersion){
+			++$this->skippedNewer;
+			return null;
+		}
+		$status = $root->getTag("Status");
+		$statusName = $status instanceof StringTag ? $status->getValue() : "";
+		if(str_starts_with($statusName, "minecraft:")){
+			$statusName = substr($statusName, 10);
+		}
+		if($statusName !== "full"){
+			//terrain at the edge of what Java generated; PocketMine generates these chunks itself
+			++$this->skippedNotFullyGenerated;
+			return null;
 		}
 
-		$biomes = new PalettedBlockArray(BiomeIds::PLAINS);
+		$plains = new PalettedBlockArray(BiomeIds::PLAINS);
 		$subChunks = [];
 		for($y = Chunk::MIN_SUBCHUNK_INDEX; $y <= Chunk::MAX_SUBCHUNK_INDEX; ++$y){
-			$subChunks[$y] = new SubChunk(Block::EMPTY_STATE_ID, [], clone $biomes);
+			$subChunks[$y] = new SubChunk(Block::EMPTY_STATE_ID, [], clone $plains);
 		}
 
 		/** @var CompoundTag $section */
 		foreach($sections as $section){
 			$sectionY = $section->getByte("Y");
 			if($sectionY < Chunk::MIN_SUBCHUNK_INDEX || $sectionY > Chunk::MAX_SUBCHUNK_INDEX){
-				continue;
+				continue; //Java keeps one section below and above the world for lighting
 			}
-			$blocks = $this->readBlockStates($section->getTag("block_states"), $sectionY);
-			if($blocks !== null){
-				$subChunks[$sectionY] = new SubChunk(Block::EMPTY_STATE_ID, [$blocks], clone $biomes);
-			}
+			$layers = $this->readBlockStates($section->getTag("block_states"), $sectionY, $dataVersion);
+			$biomes = $this->readBiomes($section->getTag("biomes"), $sectionY) ?? clone $plains;
+			$subChunks[$sectionY] = new SubChunk(Block::EMPTY_STATE_ID, $layers, $biomes);
 		}
 
+		++$this->chunksRead;
 		return new LoadedChunkData(
 			data: new ChunkData(
 				$subChunks,
 				true, //treat as populated so generation does not pile features on top of imported terrain
-				[], //entities live in separate entity region files since 1.17 - not imported
-				[], //block entities - not imported
+				[], //entities live in separate entity region files since 1.17 - not imported yet
+				[], //block entities - not imported yet
 			),
 			upgraded: true,
 			fixerFlags: LoadedChunkData::FIXER_FLAG_ALL
@@ -109,52 +146,175 @@ final class ModernJavaChunkReader{
 	}
 
 	/**
+	 * @return PalettedBlockArray[] the block layer, plus a water layer if any block stands in water
+	 * @phpstan-return list<PalettedBlockArray>
+	 *
 	 * @throws CorruptedChunkException
+	 * @throws NbtException
 	 */
-	private function readBlockStates(mixed $blockStates, int $sectionY) : ?PalettedBlockArray{
+	private function readBlockStates(mixed $blockStates, int $sectionY, int $dataVersion) : array{
 		if(!$blockStates instanceof CompoundTag){
-			return null; //no blocks stored: the section is empty
+			return []; //no blocks stored: the section is empty
 		}
 		$palette = $blockStates->getListTag("palette", CompoundTag::class);
 		if($palette === null || $palette->count() === 0){
-			return null;
+			return [];
+		}
+		if($palette->count() > self::MAX_BLOCK_PALETTE){
+			throw new CorruptedChunkException("Section y=" . ($sectionY << 4) . " has a palette of " . $palette->count() . " block states");
 		}
 
 		//one translated id per palette entry, in the same order, so that indices keep pointing at the right entry
 		$translated = [];
+		$inWater = [];
+		$anyInWater = false;
 		/** @var CompoundTag $entry */
 		foreach($palette as $entry){
-			$name = $entry->getTag("Name");
-			$translated[] = $name instanceof StringTag ? $this->translator->translate($name->getValue()) : Block::EMPTY_STATE_ID;
+			$properties = [];
+			$propertiesTag = $entry->getTag("Properties");
+			if($propertiesTag instanceof CompoundTag){
+				foreach($propertiesTag as $property => $value){
+					if($value instanceof StringTag){
+						$properties[$property] = $value->getValue();
+					}
+				}
+			}
+			[$stateId, $water] = $this->translator->translate($entry->getString("Name"), $properties, $dataVersion);
+			$translated[] = $stateId;
+			$inWater[] = $water;
+			$anyInWater = $anyInWater || $water;
 		}
 
-		$data = $blockStates->getTag("data");
-		if($data === null || count($translated) === 1){
-			$javaIndices = array_fill(0, self::SECTION_SIZE, 0); //single-entry palettes store no data
-		}elseif($data instanceof ListTag && ($data->getTagType() === NBT::TAG_Long || $data->count() === 0)){
-			$javaIndices = self::unpackIndices(self::longValues($data), count($translated));
-		}else{
-			throw new CorruptedChunkException("Section y=" . ($sectionY << 4) . " has block data of an unexpected type");
+		if(count($translated) === 1){
+			$layers = [new PalettedBlockArray($translated[0])];
+			if($anyInWater){
+				$layers[] = new PalettedBlockArray($this->translator->getWaterStateId());
+			}
+			return $layers;
 		}
 
-		//Java orders blocks YZX within a section, PocketMine XZY; dedupe ids that map to the same PocketMine state
+		$javaIndices = self::readIndices($blockStates->getTag("data"), count($translated), self::SECTION_SIZE, 4, $sectionY);
+
+		//Java palette entries that map to the same PocketMine state share one entry of the new palette
 		$palette = [];
+		$entryOf = [];
+		foreach($translated as $javaEntry => $stateId){
+			$entryOf[$javaEntry] = $palette[$stateId] ??= count($palette);
+		}
+
+		//Java orders blocks YZX within a section, PocketMine XZY
+		$permutation = self::permutation();
 		$indices = array_fill(0, self::SECTION_SIZE, 0);
 		foreach($javaIndices as $javaIndex => $paletteIndex){
-			if(!isset($translated[$paletteIndex])){
-				throw new CorruptedChunkException("Section y=" . ($sectionY << 4) . " references palette entry $paletteIndex of " . count($translated));
-			}
-			$stateId = $translated[$paletteIndex];
-			$palette[$stateId] ??= count($palette);
-
-			$x = $javaIndex & 0x0f;
-			$z = ($javaIndex >> 4) & 0x0f;
-			$y = ($javaIndex >> 8) & 0x0f;
-			$indices[($x << 8) | ($z << 4) | $y] = $palette[$stateId];
+			$indices[$permutation[$javaIndex]] = $entryOf[$paletteIndex];
 		}
 		$stateIds = array_keys($palette);
 		$bits = self::paletteBitsPerBlock(count($stateIds));
-		return PalettedBlockArray::fromData($bits, self::packIndices($indices, $bits), $stateIds);
+		$layers = [PalettedBlockArray::fromData($bits, self::packIndices($indices, $bits), $stateIds)];
+		if($anyInWater){
+			$waterIndices = array_fill(0, self::SECTION_SIZE, 0);
+			foreach($javaIndices as $javaIndex => $paletteIndex){
+				if($inWater[$paletteIndex]){
+					$waterIndices[$permutation[$javaIndex]] = 1;
+				}
+			}
+			$layers[] = PalettedBlockArray::fromData(1, self::packIndices($waterIndices, 1), [Block::EMPTY_STATE_ID, $this->translator->getWaterStateId()]);
+		}
+		return $layers;
+	}
+
+	/**
+	 * Java index (YZX) => PocketMine index (XZY) of every block of a section.
+	 *
+	 * @return int[]
+	 * @phpstan-return list<int>
+	 */
+	private static function permutation() : array{
+		static $permutation = null;
+		if($permutation === null){
+			$permutation = [];
+			for($javaIndex = 0; $javaIndex < self::SECTION_SIZE; ++$javaIndex){
+				$permutation[] = (($javaIndex & 0x0f) << 8) | ((($javaIndex >> 4) & 0x0f) << 4) | (($javaIndex >> 8) & 0x0f);
+			}
+		}
+		return $permutation;
+	}
+
+	/**
+	 * Java stores one biome per 4x4x4 cell; PocketMine one per block.
+	 *
+	 * @throws CorruptedChunkException
+	 * @throws NbtException
+	 */
+	private function readBiomes(mixed $biomes, int $sectionY) : ?PalettedBlockArray{
+		if(!$biomes instanceof CompoundTag){
+			return null;
+		}
+		$palette = $biomes->getListTag("palette", StringTag::class);
+		if($palette === null || $palette->count() === 0){
+			return null;
+		}
+		if($palette->count() > self::MAX_BIOME_PALETTE){
+			throw new CorruptedChunkException("Section y=" . ($sectionY << 4) . " has a palette of " . $palette->count() . " biomes");
+		}
+		$ids = [];
+		/** @var StringTag $name */
+		foreach($palette as $name){
+			$ids[] = $this->translator->translateBiome($name->getValue());
+		}
+		if(count($ids) === 1){
+			return new PalettedBlockArray($ids[0]);
+		}
+		$cells = self::readIndices($biomes->getTag("data"), count($ids), self::BIOME_CELLS, 1, $sectionY);
+
+		$palette = [];
+		$cellIndices = [];
+		foreach($cells as $cell => $paletteIndex){
+			$id = $ids[$paletteIndex];
+			$cellIndices[$cell] = $palette[$id] ??= count($palette);
+		}
+		//PocketMine's index is XZY, so each x,z column of 16 blocks is 4 cells of 4 (Java's cell order is YZX)
+		$indices = [];
+		for($x = 0; $x < 16; ++$x){
+			for($z = 0; $z < 16; ++$z){
+				$cellXZ = (($z >> 2) << 2) | ($x >> 2);
+				for($cellY = 0; $cellY < 4; ++$cellY){
+					$value = $cellIndices[($cellY << 4) | $cellXZ];
+					$indices[] = $value;
+					$indices[] = $value;
+					$indices[] = $value;
+					$indices[] = $value;
+				}
+			}
+		}
+		$biomeIds = array_keys($palette);
+		$bits = self::paletteBitsPerBlock(count($biomeIds));
+		return PalettedBlockArray::fromData($bits, self::packIndices($indices, $bits), $biomeIds);
+	}
+
+	/**
+	 * Palette indices of a section: all 0 for a single-entry palette, otherwise unpacked from the "data" longs. Every
+	 * index is checked against the palette.
+	 *
+	 * @return int[]
+	 * @phpstan-return list<int>
+	 *
+	 * @throws CorruptedChunkException
+	 */
+	private static function readIndices(mixed $data, int $paletteSize, int $count, int $minBits, int $sectionY) : array{
+		if($paletteSize === 1){
+			return array_fill(0, $count, 0); //single-entry palettes store no data
+		}
+		if(!$data instanceof ListTag || ($data->count() > 0 && $data->getTagType() !== NBT::TAG_Long)){
+			throw new CorruptedChunkException("Section y=" . ($sectionY << 4) . " has palette data of an unexpected type");
+		}
+		$indices = self::unpackIndices(self::longValues($data), $paletteSize, $count, $minBits);
+		foreach($indices as $index){
+			if($index >= $paletteSize){
+				throw new CorruptedChunkException("Section y=" . ($sectionY << 4) . " references palette entry $index of $paletteSize");
+			}
+		}
+		return $indices;
 	}
 
 	/**
@@ -172,32 +332,38 @@ final class ModernJavaChunkReader{
 	}
 
 	/**
-	 * Unpacks Java's block state indices: entries of max(4, ceil(log2(palette size))) bits, least significant first,
-	 * floor(64 / bits) per long, never spanning two longs (Java 1.16+ layout).
+	 * Unpacks Java's palette indices: entries of max($minBits, ceil(log2(palette size))) bits, least significant first,
+	 * floor(64 / bits) per long, never spanning two longs (Java 1.16+ layout). Block states use at least 4 bits,
+	 * biomes at least 1.
 	 *
 	 * @param int[] $longs
 	 *
 	 * @return int[]
 	 * @phpstan-return list<int>
+	 * @throws CorruptedChunkException
 	 */
-	public static function unpackIndices(array $longs, int $paletteSize) : array{
-		$bits = 4;
+	public static function unpackIndices(array $longs, int $paletteSize, int $count = self::SECTION_SIZE, int $minBits = 4) : array{
+		$bits = $minBits;
 		while((1 << $bits) < $paletteSize){
 			++$bits;
 		}
 		$perLong = intdiv(64, $bits);
-		$expectedLongs = intdiv(self::SECTION_SIZE + $perLong - 1, $perLong);
+		$expectedLongs = intdiv($count + $perLong - 1, $perLong);
 		if(count($longs) < $expectedLongs){
-			throw new CorruptedChunkException("Block data has " . count($longs) . " longs, expected $expectedLongs");
+			throw new CorruptedChunkException("Palette data has " . count($longs) . " longs, expected $expectedLongs");
 		}
 		$mask = (1 << $bits) - 1;
 		$result = [];
-		foreach($longs as $long){
-			for($slot = 0; $slot < $perLong && count($result) < self::SECTION_SIZE; ++$slot){
-				//logical shift: clear the sign bits that an arithmetic shift copies into the top
+		$remaining = $count;
+		for($i = 0; $i < $expectedLongs; ++$i){
+			$long = $longs[$i];
+			$slots = $remaining < $perLong ? $remaining : $perLong;
+			$remaining -= $slots;
+			//the lowest slot first, then a logical shift (clearing the sign bits an arithmetic shift copies in)
+			$result[] = $long & $mask;
+			for($slot = 1; $slot < $slots; ++$slot){
 				$shift = $slot * $bits;
-				$shifted = $shift === 0 ? $long : (($long >> $shift) & (PHP_INT_MAX >> ($shift - 1)));
-				$result[] = $shifted & $mask;
+				$result[] = ($long >> $shift) & (PHP_INT_MAX >> ($shift - 1)) & $mask;
 			}
 		}
 		return $result;
@@ -205,6 +371,8 @@ final class ModernJavaChunkReader{
 
 	/**
 	 * Smallest bits-per-block accepted by PalettedBlockArray that can index the given palette size.
+	 *
+	 * @throws CorruptedChunkException
 	 */
 	public static function paletteBitsPerBlock(int $paletteSize) : int{
 		foreach([1, 2, 3, 4, 5, 6, 8, 16] as $bits){

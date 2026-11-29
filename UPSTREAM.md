@@ -66,7 +66,8 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
 | `src/fenix/performance/**`, `resources/fenix/performance-profiles/*.yml` | performance profiles, `/perf check`, `/timings paste` host fallback (see `PERFORMANCE.md`) |
 | `tools/fenix-bench/*` | benchmark harness used to choose the profile values |
-| `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds |
+| `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds; Java regions are read with its own read-only reader (upstream's `RegionLoader` opens them for writing) |
+| `resources/fenix-java/*`, `build/fenix-java-mappings.php` | the Java-to-Bedrock block state and biome table and its generator; derived from GeyserMC/mappings and PrismarineJS/minecraft-data (both MIT; exact commits, file hashes and licence texts in `resources/fenix-java/`) |
 | `tests/phpunit/fenix/**` | tests of Fenix code (including the updater against a fake release) |
 | `.php-cs-fixer.fenix.php` | code style for Fenix files |
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `PERFORMANCE.md`, `README.es.md`, `changelogs/fenix/*` | documentation |

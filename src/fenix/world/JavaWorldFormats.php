@@ -26,13 +26,15 @@ use pocketmine\world\format\io\region\Anvil;
 use pocketmine\world\format\io\WorldProvider;
 use pocketmine\world\format\io\WorldProviderManager;
 use Symfony\Component\Filesystem\Path;
+use const PHP_INT_MAX;
 
 /**
  * PocketMine-Fenix: decides which provider opens a Java Edition (Anvil) world, by its level.dat data version.
  *
  * - before 1.13 (data version < 1451): upstream's Anvil provider, unchanged;
- * - 1.18 and newer (data version >= 2860): the experimental ModernJavaAnvil, only if
- *   level-settings.experimental-java-import is enabled in pocketmine.yml;
+ * - 1.18 up to the Java version of the translation table (JavaBlockMappings): the experimental ModernJavaAnvil, only
+ *   if level-settings.experimental-java-import is enabled in pocketmine.yml;
+ * - newer Java versions: refused, rather than translated with data that does not know their blocks;
  * - anything else: refused with an explanation instead of failing chunk by chunk.
  */
 final class JavaWorldFormats{
@@ -60,13 +62,15 @@ final class JavaWorldFormats{
 	 */
 	public static function open(string $path, \Logger $logger, bool $experimentalModernImport) : WorldProvider{
 		$dataVersion = ModernJavaWorldData::readDataVersion(Path::join($path, "level.dat"));
-		$kind = self::classify($dataVersion, $experimentalModernImport);
+		$mappings = $dataVersion >= self::DATA_VERSION_1_18 ? JavaBlockMappings::get() : null;
+		$kind = self::classify($dataVersion, $experimentalModernImport, $mappings?->getMaxDataVersion() ?? PHP_INT_MAX, $mappings?->getJavaVersion() ?? "");
 		if($kind === "legacy"){
 			return new Anvil($path, $logger);
 		}
 		if($kind === "modern"){
-			$logger->warning("Importing a Java Edition 1.18+ world with the EXPERIMENTAL importer: blocks are matched by name only and anything else becomes air; entities and block entities are not imported. Keep a backup of the original world.");
-			return new ModernJavaAnvil($path, $logger);
+			$logger->warning("Importing a Java Edition world (data version $dataVersion) with the EXPERIMENTAL importer: blocks (with all their states) and biomes are converted. " .
+				"Block entities (chest contents, signs, banners, ...) and entities are NOT converted yet. The original world is not modified; it is moved to the backups folder when the conversion has finished.");
+			return new ModernJavaAnvil($path, $logger, $mappings);
 		}
 		throw new UnsupportedWorldFormatException($kind);
 	}
@@ -74,12 +78,15 @@ final class JavaWorldFormats{
 	/**
 	 * Returns "legacy", "modern" or the reason the world cannot be opened.
 	 */
-	public static function classify(int $dataVersion, bool $experimentalModernImport) : string{
+	public static function classify(int $dataVersion, bool $experimentalModernImport, int $maxDataVersion = PHP_INT_MAX, string $maxJavaVersion = "") : string{
 		if($dataVersion < self::DATA_VERSION_1_13){
 			return "legacy";
 		}
 		if($dataVersion < self::DATA_VERSION_1_18){
 			return "This Java Edition world (data version $dataVersion, Minecraft 1.13-1.17) uses a chunk format that cannot be imported. Convert it with a tool such as Chunker or Amulet first.";
+		}
+		if($dataVersion > $maxDataVersion){
+			return "This Java Edition world (data version $dataVersion) was saved by a newer Minecraft than this importer knows (Java $maxJavaVersion, data version $maxDataVersion). Update PocketMine-Fenix, or convert the world with a tool such as Chunker or Amulet.";
 		}
 		if(!$experimentalModernImport){
 			return "This is a Java Edition 1.18+ world (data version $dataVersion). Importing such worlds is experimental: set " . self::CONFIG_EXPERIMENTAL_IMPORT . " to true in pocketmine.yml to try it, or convert the world with a tool such as Chunker or Amulet.";

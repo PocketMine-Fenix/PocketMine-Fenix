@@ -20,7 +20,6 @@ declare(strict_types=1);
 namespace pocketmine\fenix\world;
 
 use pocketmine\math\Vector3;
-use pocketmine\nbt\NbtException;
 use pocketmine\nbt\tag\ByteTag;
 use pocketmine\nbt\tag\CompoundTag;
 use pocketmine\nbt\tag\IntTag;
@@ -28,33 +27,48 @@ use pocketmine\nbt\tag\LongTag;
 use pocketmine\nbt\tag\StringTag;
 use pocketmine\utils\Filesystem;
 use pocketmine\world\format\io\data\JavaWorldData;
+use pocketmine\world\format\io\exception\CorruptedChunkException;
 use pocketmine\world\format\io\exception\CorruptedWorldException;
+use function clearstatcache;
+use function filesize;
 use function in_array;
-use function zlib_decode;
+use function str_starts_with;
+use const ZLIB_ENCODING_DEFLATE;
+use const ZLIB_ENCODING_GZIP;
 
 /**
  * PocketMine-Fenix (experimental): level.dat of a Java Edition 1.18+ world. Seed and spawn moved into
  * WorldGenSettings; the file is read with JavaNbtReader, which accepts TAG_Long_Array.
  */
 final class ModernJavaWorldData extends JavaWorldData{
+	private const MAX_LEVEL_DAT_SIZE = 4 * 1024 * 1024;
+
+	/**
+	 * The imported world is only read: its level.dat is never written. The converted world gets its own world data.
+	 */
+	public function save() : void{
+		//NOOP
+	}
 
 	/**
 	 * @throws CorruptedWorldException
 	 */
 	public static function readDataTag(string $levelDatPath) : CompoundTag{
+		clearstatcache(true, $levelDatPath);
+		$size = @filesize($levelDatPath);
+		if($size === false){
+			throw new CorruptedWorldException("Cannot read " . $levelDatPath);
+		}
+		if($size > self::MAX_LEVEL_DAT_SIZE){
+			throw new CorruptedWorldException("level.dat is larger than " . self::MAX_LEVEL_DAT_SIZE . " bytes");
+		}
 		try{
 			$raw = Filesystem::fileGetContents($levelDatPath);
-		}catch(\RuntimeException $e){
-			throw new CorruptedWorldException($e->getMessage(), 0, $e);
-		}
-		$decompressed = @zlib_decode($raw);
-		if($decompressed === false){
-			throw new CorruptedWorldException("Failed to decompress level.dat contents");
-		}
-		try{
-			$data = JavaNbtReader::read($decompressed)->mustGetCompoundTag()->getTag("Data");
-		}catch(NbtException $e){
-			throw new CorruptedWorldException($e->getMessage(), 0, $e);
+			$decompressed = JavaRegionReader::inflate($raw, str_starts_with($raw, "\x1f\x8b") ? ZLIB_ENCODING_GZIP : ZLIB_ENCODING_DEFLATE, self::MAX_LEVEL_DAT_SIZE * 4);
+			$data = JavaNbtReader::read($decompressed, ["Data"])->mustGetCompoundTag()->getTag("Data");
+		}catch(\RuntimeException | CorruptedChunkException $e){
+			//NbtException is a RuntimeException too
+			throw new CorruptedWorldException("Failed to read level.dat: " . $e->getMessage(), 0, $e);
 		}
 		if(!$data instanceof CompoundTag){
 			throw new CorruptedWorldException("Missing 'Data' key or wrong type in level.dat");

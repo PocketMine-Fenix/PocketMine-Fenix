@@ -22,8 +22,10 @@ namespace pocketmine\fenix\world;
 use pocketmine\nbt\BigEndianNbtSerializer;
 use pocketmine\nbt\NbtDataException;
 use pocketmine\nbt\TreeRoot;
+use function array_fill_keys;
 use function chr;
 use function ord;
+use function pack;
 use function strlen;
 use function substr;
 use function unpack;
@@ -32,6 +34,10 @@ use function unpack;
  * PocketMine-Fenix: reads Java Edition (big-endian) NBT that may contain TAG_Long_Array (type 12), which
  * pocketmine/nbt does not support. Every TAG_Long_Array is rewritten into an equivalent TAG_List of TAG_Long
  * before parsing, so modern (1.18+) Java chunks can be read with the stock BigEndianNbtSerializer.
+ *
+ * The data comes from a world file and is untrusted. The rewrite only ever reads inside the buffer, limits the
+ * nesting depth, and limits how many tags reach the parser (each becomes a PHP object). Top-level tags the caller
+ * does not need are skipped without being copied, so for example a chunk's block entities cost nothing to read.
  */
 final class JavaNbtReader{
 	private const TAG_END = 0;
@@ -49,28 +55,46 @@ final class JavaNbtReader{
 	private const TAG_LONG_ARRAY = 12;
 
 	private const MAX_DEPTH = 512;
+	/** Tags handed to the parser; a chunk of a normal world has a few thousand. */
+	public const DEFAULT_MAX_TAGS = 262144;
 
 	private string $out = "";
 	private int $offset = 0;
+	private int $tags = 0;
+	/** While > 0, data is read but not copied (a skipped top-level tag). */
+	private int $skipping = 0;
 
+	/**
+	 * @param string[]|null $keepRootTags
+	 * @phpstan-param array<string, true>|null $keepRootTags
+	 */
 	private function __construct(
-		private string $in
+		private string $in,
+		private ?array $keepRootTags,
+		private int $maxTags
 	){}
 
 	/**
-	 * @throws NbtDataException
-	 */
-	public static function read(string $buffer) : TreeRoot{
-		return (new BigEndianNbtSerializer())->read(self::rewriteLongArrays($buffer));
-	}
-
-	/**
-	 * Returns the same NBT with every TAG_Long_Array replaced by a TAG_List of TAG_Long.
+	 * @param string[]|null $keepRootTags names of the root compound's tags to keep, or null for all of them
+	 * @phpstan-param list<string>|null $keepRootTags
 	 *
 	 * @throws NbtDataException
 	 */
-	public static function rewriteLongArrays(string $buffer) : string{
-		$rewriter = new self($buffer);
+	public static function read(string $buffer, ?array $keepRootTags = null, int $maxTags = self::DEFAULT_MAX_TAGS) : TreeRoot{
+		return (new BigEndianNbtSerializer())->read(self::rewriteLongArrays($buffer, $keepRootTags, $maxTags));
+	}
+
+	/**
+	 * Returns the same NBT with every TAG_Long_Array replaced by a TAG_List of TAG_Long, and without the root
+	 * compound's tags that are not in $keepRootTags.
+	 *
+	 * @param string[]|null $keepRootTags
+	 * @phpstan-param list<string>|null $keepRootTags
+	 *
+	 * @throws NbtDataException
+	 */
+	public static function rewriteLongArrays(string $buffer, ?array $keepRootTags = null, int $maxTags = self::DEFAULT_MAX_TAGS) : string{
+		$rewriter = new self($buffer, $keepRootTags === null ? null : array_fill_keys($keepRootTags, true), $maxTags);
 		$type = $rewriter->byte();
 		if($type === self::TAG_END){
 			return $buffer;
@@ -78,7 +102,13 @@ final class JavaNbtReader{
 		$rewriter->out .= chr($type === self::TAG_LONG_ARRAY ? self::TAG_LIST : $type);
 		$rewriter->copy($rewriter->unsignedShort()); //root name
 		$rewriter->payload($type, 0);
-		return $rewriter->out . substr($buffer, $rewriter->offset);
+		return $rewriter->out;
+	}
+
+	private function countTag() : void{
+		if($this->skipping === 0 && ++$this->tags > $this->maxTags){
+			throw new NbtDataException("More than $this->maxTags NBT tags");
+		}
 	}
 
 	private function take(int $length) : string{
@@ -91,7 +121,16 @@ final class JavaNbtReader{
 	}
 
 	private function copy(int $length) : void{
-		$this->out .= $this->take($length);
+		$bytes = $this->take($length);
+		if($this->skipping === 0){
+			$this->out .= $bytes;
+		}
+	}
+
+	private function emit(string $bytes) : void{
+		if($this->skipping === 0){
+			$this->out .= $bytes;
+		}
 	}
 
 	/** @phpstan-return int<0, 255> */
@@ -102,7 +141,7 @@ final class JavaNbtReader{
 	/** Reads (and copies) an unsigned short length prefix. */
 	private function unsignedShort() : int{
 		$bytes = $this->take(2);
-		$this->out .= $bytes;
+		$this->emit($bytes);
 		/** @var int[] $unpacked */
 		$unpacked = unpack("n", $bytes);
 		return $unpacked[1];
@@ -120,13 +159,21 @@ final class JavaNbtReader{
 	}
 
 	private function writeLength(int $length) : void{
-		$this->out .= chr(($length >> 24) & 0xff) . chr(($length >> 16) & 0xff) . chr(($length >> 8) & 0xff) . chr($length & 0xff);
+		$this->emit(chr(($length >> 24) & 0xff) . chr(($length >> 16) & 0xff) . chr(($length >> 8) & 0xff) . chr($length & 0xff));
+	}
+
+	/** Reads a tag name (an unsigned short length and that many bytes) without copying it. */
+	private function name() : string{
+		/** @var int[] $unpacked */
+		$unpacked = unpack("n", $this->take(2));
+		return $this->take($unpacked[1]);
 	}
 
 	private function payload(int $type, int $depth) : void{
 		if($depth > self::MAX_DEPTH){
 			throw new NbtDataException("NBT nesting too deep");
 		}
+		$this->countTag();
 		switch($type){
 			case self::TAG_BYTE: $this->copy(1); break;
 			case self::TAG_SHORT: $this->copy(2); break;
@@ -146,16 +193,22 @@ final class JavaNbtReader{
 				$this->copy($length * 4);
 				break;
 			case self::TAG_LONG_ARRAY:
-				//written as the payload of a TAG_List of TAG_Long
+				//written as the payload of a TAG_List of TAG_Long, whose elements are tags of their own
 				$length = $this->length();
-				$this->out .= chr(self::TAG_LONG);
+				if($this->skipping === 0 && $this->tags + $length > $this->maxTags){
+					throw new NbtDataException("More than $this->maxTags NBT tags");
+				}
+				$this->emit(chr(self::TAG_LONG));
 				$this->writeLength($length);
 				$this->copy($length * 8);
+				if($this->skipping === 0){
+					$this->tags += $length;
+				}
 				break;
 			case self::TAG_LIST:
 				$elementType = $this->byte();
 				$length = $this->length();
-				$this->out .= chr($elementType === self::TAG_LONG_ARRAY ? self::TAG_LIST : $elementType);
+				$this->emit(chr($elementType === self::TAG_LONG_ARRAY ? self::TAG_LIST : $elementType));
 				$this->writeLength($length);
 				for($i = 0; $i < $length; ++$i){
 					$this->payload($elementType, $depth + 1);
@@ -163,11 +216,18 @@ final class JavaNbtReader{
 				break;
 			case self::TAG_COMPOUND:
 				while(($childType = $this->byte()) !== self::TAG_END){
-					$this->out .= chr($childType === self::TAG_LONG_ARRAY ? self::TAG_LIST : $childType);
-					$this->copy($this->unsignedShort());
+					$name = $this->name();
+					$skip = $depth === 0 && $this->keepRootTags !== null && !isset($this->keepRootTags[$name]);
+					if($skip){
+						++$this->skipping;
+					}
+					$this->emit(chr($childType === self::TAG_LONG_ARRAY ? self::TAG_LIST : $childType) . pack("n", strlen($name)) . $name);
 					$this->payload($childType, $depth + 1);
+					if($skip){
+						--$this->skipping;
+					}
 				}
-				$this->out .= chr(self::TAG_END);
+				$this->emit(chr(self::TAG_END));
 				break;
 			default:
 				throw new NbtDataException("Unknown NBT tag type $type");
