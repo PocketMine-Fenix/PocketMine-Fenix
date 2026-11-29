@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/H
 ```
 
 At the end the installer prints the exact folder and the two commands to start the server (`cd "<folder>"` and `.\start.cmd` or `./start.sh`); on Windows you can also double-click `start.cmd` in that folder.
-The first start asks a few questions (language, server name, ports, your gamertag for OP). Press Enter to keep the default answers.
+The first start asks a few questions (language, server name, ports, your gamertag for OP, and, optionally, what the server is for, which picks a [performance profile](PERFORMANCE.md)). Press Enter to keep the default answers; for the server-type question the default is "not sure / skip", which changes nothing.
 
 #### Where does it install?
 
@@ -161,7 +161,7 @@ curl -fsSL https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/H
 ```
 
 Al terminar, el instalador muestra la carpeta exacta y los dos comandos para iniciar el servidor (`cd "<carpeta>"` y `.\start.cmd` o `./start.sh`); en Windows también puedes hacer doble clic en `start.cmd` dentro de esa carpeta.
-El primer inicio hace unas preguntas (idioma, nombre del servidor, puertos, tu gamertag para ser OP). Pulsa Enter para dejar las respuestas por defecto.
+El primer inicio hace unas preguntas (idioma, nombre del servidor, puertos, tu gamertag para ser OP y, de forma opcional, para qué es el servidor, lo que elige un [perfil de rendimiento](PERFORMANCE.md)). Pulsa Enter para dejar las respuestas por defecto; en la pregunta del tipo de servidor la opción por defecto es "no estoy seguro / saltar", que no cambia nada.
 
 #### ¿Dónde se instala?
 
