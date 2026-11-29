@@ -71,6 +71,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `.php-cs-fixer.fenix.php` | code style for Fenix files |
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `PERFORMANCE.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
 | `.github/workflows/upstream-sync.yml` | automated upstream sync pull requests |
+| `.github/dependabot.yaml`, `tools/fenix-check-action-pins.sh` | weekly, grouped Dependabot pull request against `next` that updates the commit-SHA pins of the GitHub Actions (github-actions only), and the check to run before merging it (see "Pinned GitHub Actions") |
 | `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet) and multiversion coverage summary; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
 | `.github/workflows/fenix-release.yml`, `build/fenix-release.php`, `src/fenix/FenixVersion.php` | Fenix release numbers and release builds |
 
@@ -107,7 +108,8 @@ upstream keep theirs.
 
 ### Upstream files Fenix deletes
 
-`.github/FUNDING.yml`, `.github/dependabot.yml`, `.github/CODEOWNERS`, upstream's release workflows
+`.github/FUNDING.yml`, `.github/dependabot.yml` (upstream's, which also updated Composer; Fenix's own is
+`.github/dependabot.yaml`, GitHub Actions only), `.github/CODEOWNERS`, upstream's release workflows
 (`draft-release.yml`, `draft-release-pr-check.yml`, replaced by `fenix-release.yml`) and the workflows that need upstream
 infrastructure secrets: `branch-sync-cron-trigger.yml`, `crowdin-download-cron-trigger.yml`,
 `discord-release-embed.php`, `discord-release-notify.yml`, `docker-image-publish.yml`,
@@ -330,3 +332,25 @@ block; jobs that need more ask for it themselves (`fenix-release` draft, `pages`
 `upstream-sync` publish). Jobs that hold a write token do not keep it in the checkout
 (`persist-credentials: false`). To update an action, resolve the new tag to its commit
 (`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`, and the tag object's commit for annotated tags).
+
+### Pinned GitHub Actions
+
+`.github/dependabot.yaml` (Fenix-owned; upstream's `dependabot.yml` stays deleted) makes Dependabot open **one grouped
+pull request a week** (Mondays) against `next` that moves the pinned SHAs to newer releases and updates the `#vX.Y.Z`
+comment next to each one. It covers the `github-actions` ecosystem only. **Composer is deliberately not enabled**: PHP
+dependencies arrive through upstream syncs (see "Dependencies"), and a Dependabot bump of `composer.lock` would drift
+from upstream.
+
+Reviewing such a pull request, before merging:
+
+1. Run `tools/fenix-check-action-pins.sh` on the pull request's branch. For every `uses: owner/repo@<sha> #<tag>` it
+   checks, with read-only GitHub API calls, that `<sha>` is the commit `<tag>` points to **in `owner/repo` itself**
+   (annotated tags are followed to their commit), and that no action from another repository is left unpinned. Any
+   `MISMATCH` or `NOT PINNED` line means: do not merge.
+2. Check that only the SHA and the tag comment changed on each line, and that no `uses:` now points to a different
+   owner or repository.
+3. For a major version, read the action's release notes (changed inputs, new runtime) and look at the workflows that
+   use it. For third-party actions (anything outside `actions/*`), also look at what changed between the old and new
+   commit: `gh api repos/<owner>/<repo>/compare/<old-sha>...<new-sha> --jq '.files[].filename'`.
+4. Let CI run on the pull request (the required checks on `next`) and merge only when it is green. If a tag no longer
+   matches its pinned commit later (a moved tag), treat it as a security issue: keep the old pin and investigate.
