@@ -30,6 +30,7 @@ use pocketmine\event\world\ChunkLoadEvent;
 use pocketmine\event\world\ChunkPopulateEvent;
 use pocketmine\fenix\performance\diagnosis\TimingsBreakdown;
 use pocketmine\fenix\performance\ProfileOverlay;
+use pocketmine\fenix\world\ChunkMemoryGuard;
 use pocketmine\item\VanillaItems;
 use pocketmine\math\Vector3;
 use pocketmine\network\mcpe\cache\ChunkCache;
@@ -59,8 +60,12 @@ use function gc_collect_cycles;
 use function getmypid;
 use function getrusage;
 use function hrtime;
+use function implode;
 use function intdiv;
+use function is_array;
+use function is_countable;
 use function is_file;
+use function is_float;
 use function is_numeric;
 use function is_scalar;
 use function is_string;
@@ -70,6 +75,7 @@ use function libdeflate_deflate_compress;
 use function max;
 use function memory_get_peak_usage;
 use function memory_get_usage;
+use function microtime;
 use function min;
 use function mt_getrandmax;
 use function mt_rand;
@@ -82,6 +88,7 @@ use function sort;
 use function strlen;
 use function trim;
 use function zlib_encode;
+use const FILE_APPEND;
 use const JSON_PRETTY_PRINT;
 use const M_PI;
 use const PHP_INT_MIN;
@@ -222,6 +229,9 @@ class Main extends PluginBase implements Listener{
 		$now = hrtime(true);
 		$server = $this->getServer();
 		$this->tick++;
+		if($this->tick % 20 === 0 && $this->opt("trace", "0") === "1"){
+			$this->trace($server->getDataPath() . "trace.csv");
+		}
 		if($this->measuring){
 			// getTickUsage() is the previous tick's work as a share of 50 ms (capped at 100 %); when the server is
 			// overloaded the interval between ticks is the real tick length.
@@ -262,6 +272,64 @@ class Main extends PluginBase implements Listener{
 			$this->measuring = false;
 			$this->finish($world, $now);
 		}
+	}
+
+	/**
+	 * Once per second: memory and the size of the World's internal chunk bookkeeping (read by reflection; this is a
+	 * diagnostic tool, not plugin code), appended as a CSV line to $file.
+	 */
+	private function trace(string $file) : void{
+		$world = $this->getServer()->getWorldManager()->getDefaultWorld();
+		if($world === null){
+			return;
+		}
+		$count = function(string $property) use ($world) : int{
+			$p = new \ReflectionProperty(World::class, $property);
+			$v = $p->getValue($world);
+			return is_countable($v) ? count($v) : -1;
+		};
+		$unloadQueue = (new \ReflectionProperty(World::class, "unloadQueue"))->getValue($world);
+		$now = microtime(true);
+		$waitingToUnload = 0;
+		if(is_array($unloadQueue)){
+			foreach($unloadQueue as $time){
+				if(is_float($time) && $time > $now - 30){
+					$waitingToUnload++;
+				}
+			}
+		}
+		$populated = 0;
+		foreach($world->getLoadedChunks() as $chunk){
+			if($chunk->isPopulated()){
+				$populated++;
+			}
+		}
+		$withLoader = $count("chunkLoaders");
+		$row = [
+			round($this->tick / 20),
+			round(memory_get_usage(true) / 1048576),
+			round(memory_get_usage(false) / 1048576),
+			count($world->getLoadedChunks()),
+			$populated,
+			$withLoader,
+			$count("unloadQueue"),
+			$waitingToUnload,
+			$count("chunkPopulationRequestMap"),
+			$count("chunkPopulationRequestQueue"),
+			$count("activeChunkPopulationTasks"),
+			$count("chunkLock"),
+			array_sum($this->getServer()->getAsyncPool()->getTaskQueueSizes()),
+			$this->chunksPopulated,
+			class_exists(ChunkMemoryGuard::class) ? (ChunkMemoryGuard::isActive() ? 1 : 0) : -1,
+			class_exists(ChunkMemoryGuard::class) ? ChunkMemoryGuard::getUnloadedCount() : -1,
+			class_exists(ChunkMemoryGuard::class) ? round(ChunkMemoryGuard::getUnloadMilliseconds()) : -1,
+			count($this->tickMs) > 0 ? round(array_sum(array_slice($this->tickMs, -20)) / min(20, count($this->tickMs)), 2) : 0,
+			count($this->tickMs) > 0 ? round(max(array_slice($this->tickMs, -20)), 1) : 0,
+		];
+		if(!is_file($file)){
+			file_put_contents($file, "second,mem_mb,mem_used_mb,loaded_chunks,populated_chunks,chunks_with_loader,unload_queue,unload_waiting_30s,population_requests,population_queue,population_running,locked_chunks,async_queued,populated_total,guard_active,guard_unloaded,guard_unload_ms_total,tick_ms_mean_1s,tick_ms_max_1s\n");
+		}
+		file_put_contents($file, implode(",", $row) . "\n", FILE_APPEND);
 	}
 
 	private static function cpuSeconds() : float{
