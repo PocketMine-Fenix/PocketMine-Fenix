@@ -1,7 +1,7 @@
 <?php
 
 //PocketMine-Fenix: code style for files written for PocketMine-Fenix (src/fenix, tests/phpunit/fenix and
-//build/fenix-release.php). Same rules as .php-cs-fixer.php, but with the PocketMine-Fenix licence header.
+//build/fenix-*.php). Same rules as .php-cs-fixer.php, but with the PocketMine-Fenix licence header.
 //Run with: php-cs-fixer fix --config=.php-cs-fixer.fenix.php
 
 /** @var PhpCsFixer\Config $upstream */
@@ -30,7 +30,7 @@ BODY,
 $finder = PhpCsFixer\Finder::create()
 	->in(__DIR__ . '/src/fenix')
 	->in(__DIR__ . '/tests/phpunit/fenix')
-	->append([__DIR__ . '/build/fenix-release.php']);
+	->append([__DIR__ . '/build/fenix-release.php', __DIR__ . '/build/fenix-java-mappings.php']);
 
 return (new PhpCsFixer\Config)
 	->setRiskyAllowed(true)
