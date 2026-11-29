@@ -168,33 +168,54 @@ respuesta los candidatos del servidor por las direcciones indicadas.
 La primera respuesta de un servidor recién arrancado tardó 2 s (las siguientes, unos 26 ms). El cliente de
 prueba nunca falla, así que el fallo depende de cómo negocia el juego; hay que medirlo con el cliente real.
 
-**Prueba con el cliente real.** Con `debug.level: 2`, para cada configuración: reinicia el servidor, intenta
-entrar 5 veces seguidas (10 s entre intentos) y anota *bien* / *Door* en cada intento. Repite con un reinicio
-antes de **cada** intento (primer intento con el servidor recién arrancado). Copia cada WARNING `NetherNet:` y
-cada línea `Session N opened … from …`.
+**Prueba con el cliente real (asistida).** El script `nethernet-real-client-trials.php` hace todo menos pulsar
+*Jugar*: en cada prueba arranca un servidor nuevo desde el código fuente (carpeta de datos nueva, log limpio,
+`debug.level: 2`, puerto 19132), espera a que esté listo, te pide que pulses *Jugar*, lee el log hasta que el
+jugador entra, la conexión falla o pasan 60 s, expulsa al jugador con un mensaje amable (el juego vuelve solo a
+la lista de servidores) y para el servidor. Cada prueba es un primer intento con el servidor recién arrancado.
 
-| # | Configuración |
-|---|---------------|
-| 7.1 | `advertise-addresses:` vacío |
-| 7.2 | `advertise-addresses: [<IP LAN del servidor>]` |
-| 7.3 | `advertise-addresses: [127.0.0.1]` (solo si el cliente está en el mismo equipo) |
-| 7.4 | Por defecto + el plugin de prueba con el límite en 15 s (ver abajo); el log dice `Data channel timeout: 15 s` |
-
-Cómo leer el WARNING: *"no ICE candidate pair worked, or the DTLS handshake did not finish"* = la conexión
-nunca llegó a establecerse; *"the client announced both data channels, but they did not open"* o
-*"opened only …"* = ICE y DTLS funcionaron y lo lento fue SCTP o los canales. Si 7.4 arregla los primeros
-intentos, el límite de 5 s es corto para este cliente; si lo arreglan 7.2/7.3 y no 7.4, es la elección de
-candidatos (adaptadores VPN).
-
-El plugin de prueba está en `tests/phpunit/fenix/multiversion/smoke/nethernet-timeout-plugin/`. Para
-construirlo (desde la raíz del repositorio; deja `FenixNetherNetTimeout.phar` en la carpeta actual, que se copia a
-`plugins/`):
+Antes de empezar: cierra cualquier servidor que use el puerto 19132, abre Minecraft en el mismo equipo y deja
+la pestaña *Servidores* con el servidor guardado `127.0.0.1` (puerto 19132) a la vista. Luego, desde la raíz del
+repositorio, con el PHP de axolotl-pm/PHP-Binaries (lleva `ext-webrtc`):
 
 ```
-php -d phar.readonly=0 tests/phpunit/fenix/multiversion/smoke/build-nethernet-timeout-plugin.php
+bin\php\php.exe tests/phpunit/fenix/multiversion/smoke/nethernet-real-client-trials.php --trials=5
 ```
 
-Para medir sin el juego contra un servidor en marcha:
+(Si el PHP está en otra carpeta, ejecútalo con su ruta o pásala con `--php=RUTA`; también vale la variable de
+entorno `PHP_BINARY`.) Cada vez que la consola muestre
+`>>> Round N, condition X: press Play now … / … pulsa Jugar ahora en 127.0.0.1`, pulsa *Jugar* en ese servidor
+una sola vez. Si el juego muestra un error, ciérralo y espera la siguiente línea `>>>`; no reintentes a mano.
+Las condiciones se turnan (A, B, C, D, A, B, …), así que 5 pruebas por condición son 20 en total, unos 15 minutos:
+
+| Condición | Servidor |
+|---|---|
+| A | Configuración por defecto |
+| B | Por defecto + el plugin de prueba que sube el límite de los canales de datos a 15 s (el script lo construye; en el log, `Data channel timeout: 15 s`) |
+| C | `advertise-addresses: [<IP LAN>]` (la primera IPv4 privada del equipo, o `--lan=IP`; sin ella el script se la salta) |
+| D | `advertise-addresses: [127.0.0.1]` |
+
+Al final imprime una tabla por condición (entradas al primer intento, entradas tras un reintento del propio
+juego, fallos, otros, y las medianas en ms de *oferta → respuesta* y *respuesta → los dos canales abiertos*) y
+guarda en `nethernet-trials-<fecha>-<hora>/` el `results.json` con todos los datos y el log de cada prueba.
+Opciones: `--conditions=A,B` (elige y ordena), `--wait=S`, `--port=N`, `--out=CARPETA`. El script no toca nada
+fuera de esa carpeta y de las carpetas temporales que crea y borra; `--self-test` lo comprueba sin el juego (el
+cliente de prueba hace de jugador).
+
+**Cómo leer el resultado.** `joined` = entró al primer intento; `joined-after-retry` = falló una negociación y el
+juego entró al reintentar solo; `failed` = no entró (la columna `stage` / el WARNING dicen dónde se paró);
+`no-attempt` = el servidor no recibió ninguna oferta (no se pulsó *Jugar* a tiempo, o el juego no usó NetherNet).
+Si **B** arregla los primeros intentos, el límite de 5 s es corto para este cliente. Si **C** o **D** los arreglan
+y **B** no, el problema es la elección de candidatos (adaptadores VPN o virtuales). En el WARNING,
+*"no ICE candidate pair worked, or the DTLS handshake did not finish"* = la conexión nunca llegó a establecerse;
+*"the client announced both data channels, but they did not open"* o *"opened only …"* = ICE y DTLS funcionaron
+y lo lento fue SCTP o los canales.
+
+El plugin de prueba está en `tests/phpunit/fenix/multiversion/smoke/nethernet-timeout-plugin/`; para usarlo en
+otro servidor, constrúyelo con
+`php -d phar.readonly=0 tests/phpunit/fenix/multiversion/smoke/build-nethernet-timeout-plugin.php` (deja
+`FenixNetherNetTimeout.phar` en la carpeta actual, que se copia a `plugins/`). Para medir sin el juego contra un
+servidor en marcha:
 `php tests/phpunit/fenix/multiversion/smoke/nethernet-join-probe.php --port=19132 --attempts=10 --verbose`.
 
 ---

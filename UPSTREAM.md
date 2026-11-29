@@ -248,6 +248,10 @@ Troubleshooting a client that cannot join:
 - TESTING.md, section 7, has the measured results and the procedure for measuring first joins with
   the real client (default, LAN-only and loopback-only `advertise-addresses`, and a 15 s data channel
   timeout through the test plugin next to the probe).
+- `tests/phpunit/fenix/multiversion/smoke/nethernet-real-client-trials.php` runs that procedure: a fresh
+  server from source per trial, conditions interleaved, the person only presses Play; it reads the
+  NetherNet DEBUG lines (`<peer>: POST /v1/join/<id> -> <status>`, `Session N opened for network id`,
+  `Negotiation for <id> failed:`) and the Fenix WARNING, so a change to those messages needs a change there.
 - A first attempt can fail on the client with a "multiplayer services" error and nothing in the
   server log; retrying after a minute or two has worked.
 
