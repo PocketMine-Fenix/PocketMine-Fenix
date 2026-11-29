@@ -184,7 +184,7 @@ final class ModernJavaAnvil extends BaseWorldProvider{
 	 * @phpstan-return list<string>
 	 */
 	public function summary() : array{
-		$lines = ["Converted " . $this->reader->chunksRead . " chunks (blocks and biomes). Not converted yet: block entities (chests and their items, signs, banners, ...) and entities."];
+		$lines = ["Converted " . $this->reader->chunksRead . " chunks of the Overworld (blocks and biomes). Not converted yet: block entities (chests and their items, signs, banners, ...), entities, the Nether and the End."];
 		if($this->reader->skippedOldFormat > 0){
 			$lines[] = $this->reader->skippedOldFormat . " chunks were last saved before Java 1.18 and were skipped; open the world once in Java (or use \"Optimize World\") to upgrade every chunk, then import again";
 		}
@@ -193,6 +193,15 @@ final class ModernJavaAnvil extends BaseWorldProvider{
 		}
 		if($this->reader->skippedNewer > 0){
 			$lines[] = $this->reader->skippedNewer . " chunks were saved by a Java version newer than this importer and were skipped";
+		}
+		if($this->reader->skippedWithoutSections > 0){
+			$lines[] = $this->reader->skippedWithoutSections . " chunks marked as fully generated had no block data and were skipped";
+		}
+		if($this->reader->sectionsOutsideWorld > 0){
+			$lines[] = $this->reader->sectionsOutsideWorld . " sections with blocks outside the world height (-64 to 319) were dropped";
+		}
+		if($this->reader->repeatedSections > 0){
+			$lines[] = $this->reader->repeatedSections . " repeated sections were dropped (the first one of each height was kept)";
 		}
 		if($this->corruptedChunks > 0){
 			$lines[] = $this->corruptedChunks . " corrupted chunks were skipped";

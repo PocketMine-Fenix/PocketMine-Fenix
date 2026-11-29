@@ -130,7 +130,8 @@ final class JavaImportSafetyTest extends TestCase{
 		yield "not NBT" => [fn() => JavaWorldBuilder::chunkPayload("\x0a\x00\x00\x09garbage")];
 		yield "too many tags (300000 longs)" => [fn() => $chunk(JavaWorldBuilder::chunk(1, 0, [CompoundTag::create()->setByte("Y", 4)->setTag("block_states", CompoundTag::create()
 			->setTag("palette", $palette(2))->setTag("data", JavaWorldBuilder::longArray(array_fill(0, 300000, 0))))]))];
-		yield "nesting too deep" => [fn() => JavaWorldBuilder::chunkPayload("\x0a\x00\x00" . str_repeat("\x09\x00\x01a\x09\x00\x00\x00\x01", 600))];
+		//600 lists inside each other, each holding one list; the innermost is an empty list of bytes (valid apart from the depth)
+		yield "nesting too deep" => [fn() => JavaWorldBuilder::chunkPayload("\x0a\x00\x00\x09\x00\x01a" . str_repeat("\x09\x00\x00\x00\x01", 600) . "\x01\x00\x00\x00\x00\x00")];
 		yield "palette of 4097 block states" => [fn() => $chunk($section(CompoundTag::create()->setTag("palette", $palette(4097))))];
 		yield "palette index out of range" => [fn() => $chunk($section(CompoundTag::create()->setTag("palette", $palette(2))->setTag("data", JavaWorldBuilder::longArray(array_fill(0, 256, 0x0000000000000005)))))];
 		yield "block data too short" => [fn() => $chunk($section(CompoundTag::create()->setTag("palette", $palette(2))->setTag("data", JavaWorldBuilder::longArray([1]))))];

@@ -65,6 +65,12 @@ final class ModernJavaChunkReader{
 	public int $skippedOldFormat = 0;
 	public int $skippedNotFullyGenerated = 0;
 	public int $skippedNewer = 0;
+	/** Chunks Java marked as fully generated that have no "sections". */
+	public int $skippedWithoutSections = 0;
+	/** Sections with blocks outside the world's height (-64 to 319), which are dropped. */
+	public int $sectionsOutsideWorld = 0;
+	/** Sections whose Y appeared earlier in the same chunk; the first one is kept. */
+	public int $repeatedSections = 0;
 
 	public function __construct(
 		private JavaBlockStateTranslator $translator,
@@ -95,7 +101,12 @@ final class ModernJavaChunkReader{
 		$dataVersionTag = $root->getTag("DataVersion");
 		$dataVersion = $dataVersionTag instanceof IntTag ? $dataVersionTag->getValue() : 0;
 		$sections = $root->getListTag("sections", CompoundTag::class);
-		if($sections === null || $dataVersion < $this->minDataVersion){
+		$status = $root->getTag("Status");
+		$statusName = $status instanceof StringTag ? $status->getValue() : "";
+		if(str_starts_with($statusName, "minecraft:")){
+			$statusName = substr($statusName, 10);
+		}
+		if($dataVersion < $this->minDataVersion){
 			//Java upgrades chunks only when it loads them: chunks nobody visited since before 1.18 are still old
 			++$this->skippedOldFormat;
 			return null;
@@ -104,10 +115,13 @@ final class ModernJavaChunkReader{
 			++$this->skippedNewer;
 			return null;
 		}
-		$status = $root->getTag("Status");
-		$statusName = $status instanceof StringTag ? $status->getValue() : "";
-		if(str_starts_with($statusName, "minecraft:")){
-			$statusName = substr($statusName, 10);
+		if($sections === null){
+			if($statusName === "full"){
+				++$this->skippedWithoutSections; //damaged: a finished chunk always has sections
+			}else{
+				++$this->skippedNotFullyGenerated;
+			}
+			return null;
 		}
 		if($statusName !== "full"){
 			//terrain at the edge of what Java generated; PocketMine generates these chunks itself
@@ -121,12 +135,26 @@ final class ModernJavaChunkReader{
 			$subChunks[$y] = new SubChunk(Block::EMPTY_STATE_ID, [], clone $plains);
 		}
 
+		$seen = [];
 		/** @var CompoundTag $section */
 		foreach($sections as $section){
 			$sectionY = $section->getByte("Y");
 			if($sectionY < Chunk::MIN_SUBCHUNK_INDEX || $sectionY > Chunk::MAX_SUBCHUNK_INDEX){
-				continue; //Java keeps one section below and above the world for lighting
+				//Java keeps one section below and above the world for lighting; one with blocks is counted
+				$blockStates = $section->getTag("block_states");
+				$palette = $blockStates instanceof CompoundTag ? $blockStates->getListTag("palette", CompoundTag::class) : null;
+				$first = $palette !== null && $palette->count() === 1 ? $palette->get(0) : null;
+				$onlyAir = $palette === null || $palette->count() === 0 || ($first instanceof CompoundTag && $first->getTag("Name")?->getValue() === "minecraft:air");
+				if(!$onlyAir){
+					++$this->sectionsOutsideWorld;
+				}
+				continue;
 			}
+			if(isset($seen[$sectionY])){
+				++$this->repeatedSections;
+				continue;
+			}
+			$seen[$sectionY] = true;
 			$layers = $this->readBlockStates($section->getTag("block_states"), $sectionY, $dataVersion);
 			$biomes = $this->readBiomes($section->getTag("biomes"), $sectionY) ?? clone $plains;
 			$subChunks[$sectionY] = new SubChunk(Block::EMPTY_STATE_ID, $layers, $biomes);
@@ -180,6 +208,12 @@ final class ModernJavaChunkReader{
 				}
 			}
 			[$stateId, $water] = $this->translator->translate($entry->getString("Name"), $properties, $dataVersion);
+			if($water && $stateId === Block::EMPTY_STATE_ID){
+				//kelp, seagrass, or a block PocketMine does not support, under water: PocketMine's world logic only reads
+				//the first layer, so the water goes there (as water) and not into the second layer under air
+				$stateId = $this->translator->getWaterStateId();
+				$water = false;
+			}
 			$translated[] = $stateId;
 			$inWater[] = $water;
 			$anyInWater = $anyInWater || $water;

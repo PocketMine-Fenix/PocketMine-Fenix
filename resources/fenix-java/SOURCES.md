@@ -15,6 +15,14 @@
 Both projects license their own work under MIT and state that they do not relicense Minecraft or its data, which
 belong to Mojang/Microsoft. The table is derived from those files; nothing in it comes from running Minecraft.
 
+The generated file: `java-blocks.nbt`, 85203 bytes, SHA-256
+`892f55b622a3d0473b532818b5a483b564cc0008b75ef35aafb69c0c0e7d40ec` (table format 2).
+
+minecraft-data's licence: its README says "License: MIT". At commit `00cce56` the repository root has no licence file
+(`.github`, `.gitignore`, `README.md`, `data`, `doc`, `schemas`, `tools`), and GitHub's licence API reports none for
+the repository (checked 2026-11-28). `LICENSE-minecraft-data` therefore quotes the README and gives the MIT text
+without a copyright line.
+
 ## Every downloaded file
 
 All files were fetched read-only from github.com at the commits below (GeyserMC/mappings `021e45045e00bb65d73477c01052276caf9bf92a`,

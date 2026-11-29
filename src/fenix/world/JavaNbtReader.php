@@ -57,10 +57,18 @@ final class JavaNbtReader{
 	private const MAX_DEPTH = 512;
 	/** Tags handed to the parser; a chunk of a normal world has a few thousand. */
 	public const DEFAULT_MAX_TAGS = 262144;
+	/**
+	 * Tags walked through while skipping a top-level tag. Skipping costs time but no memory, so the limit is higher;
+	 * lists of numbers are skipped in one step and do not count per element.
+	 */
+	public const MAX_SKIPPED_TAGS = 1048576;
+	/** Fixed payload size of the numeric tag types, for skipping and copying lists of them in one step. */
+	private const FIXED_SIZE = [self::TAG_BYTE => 1, self::TAG_SHORT => 2, self::TAG_INT => 4, self::TAG_LONG => 8, self::TAG_FLOAT => 4, self::TAG_DOUBLE => 8];
 
 	private string $out = "";
 	private int $offset = 0;
 	private int $tags = 0;
+	private int $skippedTags = 0;
 	/** While > 0, data is read but not copied (a skipped top-level tag). */
 	private int $skipping = 0;
 
@@ -106,8 +114,20 @@ final class JavaNbtReader{
 	}
 
 	private function countTag() : void{
-		if($this->skipping === 0 && ++$this->tags > $this->maxTags){
-			throw new NbtDataException("More than $this->maxTags NBT tags");
+		$this->countTags(1);
+	}
+
+	private function countTags(int $count) : void{
+		if($this->skipping === 0){
+			$this->tags += $count;
+			if($this->tags > $this->maxTags){
+				throw new NbtDataException("More than $this->maxTags NBT tags");
+			}
+		}else{
+			$this->skippedTags += $count;
+			if($this->skippedTags > self::MAX_SKIPPED_TAGS){
+				throw new NbtDataException("More than " . self::MAX_SKIPPED_TAGS . " NBT tags in data that is not imported");
+			}
 		}
 	}
 
@@ -210,6 +230,18 @@ final class JavaNbtReader{
 				$length = $this->length();
 				$this->emit(chr($elementType === self::TAG_LONG_ARRAY ? self::TAG_LIST : $elementType));
 				$this->writeLength($length);
+				$fixedSize = self::FIXED_SIZE[$elementType] ?? null;
+				if($fixedSize !== null){
+					//a list of numbers: one bounds check and one copy instead of a call per element
+					if($depth + 1 > self::MAX_DEPTH){
+						throw new NbtDataException("NBT nesting too deep");
+					}
+					if($this->skipping === 0){
+						$this->countTags($length);
+					}
+					$this->copy($length * $fixedSize);
+					break;
+				}
 				for($i = 0; $i < $length; ++$i){
 					$this->payload($elementType, $depth + 1);
 				}

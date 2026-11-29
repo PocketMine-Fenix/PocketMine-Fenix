@@ -41,7 +41,7 @@ use function zlib_decode;
  * biomes of one Java version; older worlds are handled through the renames it lists.
  */
 final class JavaBlockMappings{
-	public const FORMAT_VERSION = 1;
+	public const FORMAT_VERSION = 2;
 	private const MAX_FILE_SIZE = 4 * 1024 * 1024;
 
 	private static ?self $instance = null;
@@ -51,7 +51,7 @@ final class JavaBlockMappings{
 	 *                                                                                                                                                       (property value => index; numeric values become int keys)
 	 * @param list<CompoundTag>                                                                                                             $bedrockStates
 	 * @param array<string, array{string, int}>                                                                                             $renames         old name => [new name, first data version with the new name]
-	 * @param array<string, array<string, array<string, array{string, string}>>>                                                            $propertyRenames
+	 * @param array<string, array{int, array<string, array<string, array{string, string}>>}>                                                $propertyRenames
 	 * @param array<string, int>                                                                                                            $biomes          Java biome (without namespace) => Bedrock biome id
 	 * @param array<string, true>                                                                                                           $unsupported     Java blocks with states PocketMine does not support
 	 */
@@ -140,10 +140,12 @@ final class JavaBlockMappings{
 			}
 
 			$propertyRenames = [];
-			foreach(Utils::stringifyKeys($root->getCompoundTag("property_renames")?->getValue() ?? []) as $block => $properties){
-				if(!$properties instanceof CompoundTag){
+			foreach(Utils::stringifyKeys($root->getCompoundTag("property_renames")?->getValue() ?? []) as $block => $renameTag){
+				$properties = $renameTag instanceof CompoundTag ? $renameTag->getCompoundTag("properties") : null;
+				if(!$renameTag instanceof CompoundTag || $properties === null){
 					throw new \RuntimeException("Invalid property renames of $block");
 				}
+				$propertyRenames[$block] = [$renameTag->getInt("before_data_version"), []];
 				foreach(Utils::stringifyKeys($properties->getValue()) as $property => $values){
 					if(!$values instanceof CompoundTag){
 						throw new \RuntimeException("Invalid property renames of $block.$property");
@@ -152,7 +154,7 @@ final class JavaBlockMappings{
 						if(!$target instanceof CompoundTag){
 							throw new \RuntimeException("Invalid property rename of $block.$property=$old");
 						}
-						$propertyRenames[$block][$property][$old] = [$target->getString("property"), $target->getString("value")];
+						$propertyRenames[$block][1][$property][$old] = [$target->getString("property"), $target->getString("value")];
 					}
 				}
 			}
@@ -231,7 +233,8 @@ final class JavaBlockMappings{
 		if($block === null){
 			return null;
 		}
-		foreach(Utils::stringifyKeys($this->propertyRenames[$name] ?? []) as $property => $values){
+		[$renamedBefore, $renamedProperties] = $this->propertyRenames[$name] ?? [0, []];
+		foreach(Utils::stringifyKeys($dataVersion < $renamedBefore ? $renamedProperties : []) as $property => $values){
 			$value = $properties[$property] ?? null;
 			if($value !== null && isset($values[$value])){
 				[$newProperty, $newValue] = $values[$value];
@@ -300,6 +303,16 @@ final class JavaBlockMappings{
 			$all[] = $this->getBedrockState($index);
 		}
 		return $all;
+	}
+
+	/**
+	 * Java blocks with states that PocketMine does not support (the table maps them to air).
+	 *
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	public function unsupportedBlockNames() : array{
+		return array_keys($this->unsupported);
 	}
 
 	/**

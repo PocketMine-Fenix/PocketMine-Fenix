@@ -25,6 +25,7 @@ use pocketmine\data\bedrock\LegacyBiomeIdToStringIdMap;
 use pocketmine\world\format\io\GlobalBlockStateHandlers;
 use function count;
 use function implode;
+use function sort;
 
 /**
  * The generated table (resources/fenix-java/java-blocks.nbt) against the current Bedrock data: every Bedrock state it
@@ -83,6 +84,37 @@ final class JavaBlockMappingsTest extends TestCase{
 		self::assertNull($mappings->lookup("grass", [], 3698), "1.20.3 renamed grass to short_grass");
 		self::assertSame($mappings->lookup("short_grass", [], 3698), $mappings->lookup("grass", [], 3697));
 		self::assertSame($mappings->lookup("iron_chain", ["axis" => "x"], 4554), $mappings->lookup("chain", ["axis" => "x"], 4440));
+	}
+
+	/**
+	 * The generator turns every state that does not deserialize into air, so the check above passes whatever happens.
+	 * This pins which Java blocks are air because PocketMine lacks them: a change here (after regenerating the table
+	 * or an upstream Bedrock update) has to be looked at.
+	 */
+	public function testTheBlocksLeftOutAreTheExpectedOnes() : void{
+		$expected = [
+			"acacia_shelf", "bamboo_shelf", "bee_nest", "beehive", "birch_shelf", "bubble_column", "bush",
+			"calibrated_sculk_sensor", "chain_command_block", "cherry_sapling", "cherry_shelf", "closed_eyeblossom",
+			"command_block", "composter", "conduit", "copper_chest", "copper_golem_statue", "crafter", "creaking_heart",
+			"crimson_shelf", "dark_oak_shelf", "decorated_pot", "dispenser", "dried_ghast", "dripstone_block", "dropper",
+			"end_gateway", "end_portal", "exposed_copper_chest", "exposed_copper_golem_statue", "firefly_bush", "frogspawn",
+			"golden_dandelion", "grindstone", "honey_block", "jigsaw", "jungle_shelf", "kelp", "kelp_plant", "leaf_litter",
+			"lodestone", "mangrove_propagule", "mangrove_shelf", "moss_block", "moss_carpet", "moving_piston",
+			"mushroom_stem", "oak_shelf", "observer", "open_eyeblossom", "oxidized_copper_chest",
+			"oxidized_copper_golem_statue", "pale_hanging_moss", "pale_moss_block", "pale_moss_carpet", "pale_oak_sapling",
+			"pale_oak_shelf", "piston", "piston_head", "pointed_dripstone", "powder_snow", "powder_snow_cauldron",
+			"repeating_command_block", "scaffolding", "sculk_catalyst", "sculk_sensor", "sculk_shrieker", "sculk_vein",
+			"seagrass", "short_dry_grass", "sniffer_egg", "spruce_shelf", "sticky_piston", "structure_block",
+			"suspicious_gravel", "suspicious_sand", "tall_dry_grass", "tall_seagrass", "target", "test_block",
+			"test_instance_block", "trial_spawner", "turtle_egg", "vault", "warped_shelf", "waxed_copper_chest",
+			"waxed_copper_golem_statue", "waxed_exposed_copper_chest", "waxed_exposed_copper_golem_statue",
+			"waxed_oxidized_copper_chest", "waxed_oxidized_copper_golem_statue", "waxed_weathered_copper_chest",
+			"waxed_weathered_copper_golem_statue", "weathered_copper_chest", "weathered_copper_golem_statue", "wildflowers"
+		];
+		$actual = JavaBlockMappings::get()->unsupportedBlockNames();
+		sort($actual);
+		self::assertSame($expected, $actual);
+		self::assertCount(96, $actual);
 	}
 
 	public function testABrokenTableIsRefused() : void{

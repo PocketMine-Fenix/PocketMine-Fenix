@@ -170,14 +170,30 @@ final class JavaWorldImportTest extends TestCase{
 	}
 
 	public function testBlocksPocketMineLacksAreReportedAndUnderwaterOnesBecomeWater() : void{
-		$palette = [["minecraft:water", ["level" => "0"]], ["minecraft:kelp", ["age" => "4"]], ["minecraft:piston", ["extended" => "false", "facing" => "up"]], ["create:shaft", ["axis" => "y"]]];
-		$blocks = [JavaWorldBuilder::javaIndex(0, 0, 0) => 1, JavaWorldBuilder::javaIndex(1, 0, 0) => 2, JavaWorldBuilder::javaIndex(2, 0, 0) => 3];
+		$palette = [
+			["minecraft:water", ["level" => "0"]],
+			["minecraft:kelp", ["age" => "4"]],
+			["minecraft:piston", ["extended" => "false", "facing" => "up"]],
+			["create:shaft", ["axis" => "y"]],
+			["minecraft:copper_chest", ["facing" => "north", "type" => "single", "waterlogged" => "true"]],
+			["minecraft:oak_stairs", ["facing" => "north", "half" => "bottom", "shape" => "straight", "waterlogged" => "true"]],
+		];
+		$blocks = [];
+		foreach([1, 2, 3, 4, 5] as $x){
+			$blocks[JavaWorldBuilder::javaIndex($x - 1, 0, 0)] = $x;
+		}
 		$provider = $this->import([JavaWorldBuilder::chunk(0, 0, [JavaWorldBuilder::section(4, $palette, $blocks)])]);
 		$subChunk = self::subChunk($provider->loadChunk(0, 0), 4);
 
-		self::assertTrue(self::inWater($subChunk, 0, 0, 0), "kelp is not a PocketMine block, but the water it stood in stays");
-		self::assertSame(Block::EMPTY_STATE_ID, $subChunk->getBlockStateId(1, 0, 0));
-		self::assertSame(Block::EMPTY_STATE_ID, $subChunk->getBlockStateId(2, 0, 0));
+		//PocketMine's world logic reads the first layer only: where the block itself is lost, the water must be there
+		self::assertInstanceOf(Water::class, self::block($subChunk, 0, 0, 0), "kelp is not a PocketMine block: its water is in the first layer");
+		self::assertFalse(self::inWater($subChunk, 0, 0, 0), "and not again in the second layer");
+		self::assertSame(Block::EMPTY_STATE_ID, $subChunk->getBlockStateId(1, 0, 0), "a piston on land becomes air");
+		self::assertSame(Block::EMPTY_STATE_ID, $subChunk->getBlockStateId(2, 0, 0), "an unknown block becomes air");
+		self::assertInstanceOf(Water::class, self::block($subChunk, 3, 0, 0), "an unsupported waterlogged block becomes water");
+		self::assertFalse(self::inWater($subChunk, 3, 0, 0));
+		self::assertInstanceOf(Stair::class, self::block($subChunk, 4, 0, 0), "a supported waterlogged block stays itself");
+		self::assertTrue(self::inWater($subChunk, 4, 0, 0), "with its water in the second layer");
 		$summary = implode("\n", $provider->summary());
 		self::assertStringContainsString("Blocks PocketMine does not support yet were left out", $summary);
 		self::assertStringContainsString("minecraft:piston", $summary);

@@ -22,6 +22,8 @@ namespace pocketmine\fenix\world;
 use pocketmine\world\format\io\exception\CorruptedChunkException;
 use pocketmine\world\format\io\region\CorruptedRegionException;
 use Symfony\Component\Filesystem\Path;
+use function asort;
+use function basename;
 use function clearstatcache;
 use function count;
 use function dirname;
@@ -36,7 +38,10 @@ use function inflate_init;
 use function intdiv;
 use function is_file;
 use function is_resource;
+use function max;
+use function min;
 use function ord;
+use function str_contains;
 use function strlen;
 use function substr;
 use function unpack;
@@ -69,6 +74,13 @@ final class JavaRegionReader{
 	private const MAX_EXTERNAL_SIZE = 16 * 1024 * 1024;
 	/** Compressed input fed to zlib at a time, so that no single step can produce much more than 1 MiB. */
 	private const INFLATE_STEP = 1024;
+	/**
+	 * Decompressed bytes read from one region in total; past this, its remaining chunks are treated as corrupted.
+	 * A full region of normal chunks needs a few dozen MiB.
+	 */
+	public const MAX_REGION_BYTES = 256 * 1024 * 1024;
+
+	private int $bytesRead = 0;
 
 	/**
 	 * @param resource                    $handle
@@ -77,21 +89,23 @@ final class JavaRegionReader{
 	private function __construct(
 		private string $path,
 		private $handle,
-		private array $locations
+		private array $locations,
+		private int $maxRegionBytes
 	){}
 
 	/**
 	 * @throws CorruptedRegionException
 	 */
-	public static function open(string $path) : self{
+	public static function open(string $path, int $maxRegionBytes = self::MAX_REGION_BYTES) : self{
 		clearstatcache(true, $path);
-		$size = @filesize($path);
-		$handle = @fopen($path, "rb");
+		//a FIFO or device named like a region file would block or never end
+		$size = is_file($path) ? @filesize($path) : false;
+		$handle = $size !== false ? @fopen($path, "rb") : false;
 		if($size === false || $handle === false){
 			throw new CorruptedRegionException("Cannot read region file " . $path);
 		}
 		if($size === 0){
-			return new self($path, $handle, []); //Java leaves empty region files behind
+			return new self($path, $handle, [], $maxRegionBytes); //Java leaves empty region files behind
 		}
 		if($size < self::HEADER_SIZE){
 			fclose($handle);
@@ -114,7 +128,38 @@ final class JavaRegionReader{
 			//entries that point at the header or past the end are corrupted; reading those chunks fails, the rest work
 			$locations[$index] = $firstSector >= 2 && $sectorCount > 0 && $firstSector + $sectorCount <= $fileSectors ? [$firstSector, $sectorCount] : [-1, 0];
 		}
-		return new self($path, $handle, $locations);
+		return new self($path, $handle, self::rejectOverlaps($locations), $maxRegionBytes);
+	}
+
+	/**
+	 * Chunks whose sectors overlap another chunk's are corrupted (Java never shares sectors); otherwise one small payload
+	 * could be referenced by all 1024 entries and decompressed 1024 times.
+	 *
+	 * @param array<int, array{int, int}> $locations
+	 * @return array<int, array{int, int}>
+	 */
+	private static function rejectOverlaps(array $locations) : array{
+		$byStart = [];
+		foreach($locations as $index => [$firstSector, ]){
+			if($firstSector >= 0){
+				$byStart[$index] = $firstSector;
+			}
+		}
+		asort($byStart);
+		$furthestEnd = 0;
+		$furthestIndex = null;
+		foreach($byStart as $index => $firstSector){
+			$end = $firstSector + $locations[$index][1];
+			if($furthestIndex !== null && $firstSector < $furthestEnd){
+				$locations[$index] = [-1, 0];
+				$locations[$furthestIndex] = [-1, 0];
+			}
+			if($end > $furthestEnd){
+				$furthestEnd = $end;
+				$furthestIndex = $index;
+			}
+		}
+		return $locations;
 	}
 
 	public function chunkCount() : int{
@@ -169,13 +214,28 @@ final class JavaRegionReader{
 			}
 		}
 
-		return match($compression){
-			self::COMPRESSION_GZIP => self::inflate($data, ZLIB_ENCODING_GZIP),
-			self::COMPRESSION_ZLIB => self::inflate($data, ZLIB_ENCODING_DEFLATE),
-			self::COMPRESSION_NONE => strlen($data) <= self::MAX_CHUNK_SIZE ? $data : throw new CorruptedChunkException("Chunk is larger than " . self::MAX_CHUNK_SIZE . " bytes"),
-			self::COMPRESSION_LZ4 => throw new CorruptedChunkException("LZ4-compressed chunks (region-file-compression=lz4) are not supported; set it back to deflate in Java and let the world save once"),
-			default => throw new CorruptedChunkException("Unknown chunk compression type $compression")
-		};
+		$budget = $this->maxRegionBytes - $this->bytesRead;
+		if($budget <= 0){
+			throw new CorruptedChunkException("Region " . basename($this->path) . " has more than " . $this->maxRegionBytes . " bytes of chunk data; the rest of it is skipped");
+		}
+		$limit = min(self::MAX_CHUNK_SIZE, $budget);
+		try{
+			$nbt = match($compression){
+				self::COMPRESSION_GZIP => self::inflate($data, ZLIB_ENCODING_GZIP, $limit),
+				self::COMPRESSION_ZLIB => self::inflate($data, ZLIB_ENCODING_DEFLATE, $limit),
+				self::COMPRESSION_NONE => strlen($data) <= $limit ? $data : throw new CorruptedChunkException("Chunk is larger than $limit bytes"),
+				self::COMPRESSION_LZ4 => throw new CorruptedChunkException("LZ4-compressed chunks (region-file-compression=lz4) are not supported; set it back to deflate in Java and let the world save once"),
+				default => throw new CorruptedChunkException("Unknown chunk compression type $compression")
+			};
+		}catch(CorruptedChunkException $e){
+			if($limit < self::MAX_CHUNK_SIZE && str_contains($e->getMessage(), "larger than")){
+				$this->bytesRead = $this->maxRegionBytes; //the rest of the region is skipped too
+				throw new CorruptedChunkException("Region " . basename($this->path) . " has more than " . $this->maxRegionBytes . " bytes of chunk data; the rest of it is skipped", 0, $e);
+			}
+			throw $e;
+		}
+		$this->bytesRead += strlen($nbt);
+		return $nbt;
 	}
 
 	/**

@@ -199,7 +199,8 @@ level-settings:
   min-y: 0
   #PocketMine-Fenix: EXPERIMENTAL import of Java Edition 1.18+ worlds (converted to the default format on load).
   #Blocks (with all their states) and biomes are converted; block entities (chest contents, signs, ...) and entities
-  #are not converted yet. Worlds newer than the importer's Java version are refused. The original world is not modified.
+  #are not converted yet, nor are the Nether and the End. Worlds newer than the importer's Java version are refused.
+  #The importer only reads the Java world; when the conversion is done it is moved to backups/worlds.
   #Java worlds older than 1.13 are always imported; 1.13-1.17 worlds are not supported.
   experimental-java-import: false
 

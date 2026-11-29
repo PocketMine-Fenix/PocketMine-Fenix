@@ -80,7 +80,7 @@ use const ZLIB_ENCODING_GZIP;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 /** The Java version the table translates; Geyser and minecraft-data must both describe it. */
 const JAVA_VERSION = "26.1";
 /** Patch releases of JAVA_VERSION share its block registry; worlds up to the last of them are accepted. */
@@ -117,12 +117,12 @@ function removedBlocks() : array{
 }
 
 /**
- * Property values that were renamed; only used for worlds older than the version in which the change happened.
- * block => [old property => [old value => [new property, new value]]]
+ * Property values that were renamed; only used for chunks saved before the Java version in which the change happened.
+ * block => [Java version of the change, [old property => [old value => [new property, new value]]]]
  */
 const PROPERTY_RENAMES = [
-	//1.21.5: creaking_heart's active=true|false became creaking_heart_state=awake|uprooted (plus "dormant")
-	"creaking_heart" => ["active" => ["true" => ["creaking_heart_state", "awake"], "false" => ["creaking_heart_state", "uprooted"]]],
+	//creaking_heart's active=true|false became creaking_heart_state=awake|uprooted (plus "dormant")
+	"creaking_heart" => ["1.21.5", ["active" => ["true" => ["creaking_heart_state", "awake"], "false" => ["creaking_heart_state", "uprooted"]]]],
 ];
 
 /**
@@ -359,7 +359,10 @@ foreach(RENAMES as $old => $new){
 	}
 }
 $propertyRenamesTag = CompoundTag::create();
-foreach(PROPERTY_RENAMES as $block => $properties){
+foreach(PROPERTY_RENAMES as $block => [$since, $properties]){
+	if(!isset($dataVersions[$since])){
+		fail("PROPERTY_RENAMES uses $since, which has no data version");
+	}
 	$blockTag = CompoundTag::create();
 	foreach($properties as $property => $values){
 		$valuesTag = CompoundTag::create();
@@ -368,7 +371,7 @@ foreach(PROPERTY_RENAMES as $block => $properties){
 		}
 		$blockTag->setTag($property, $valuesTag);
 	}
-	$propertyRenamesTag->setTag($block, $blockTag);
+	$propertyRenamesTag->setTag($block, CompoundTag::create()->setInt("before_data_version", $dataVersions[$since])->setTag("properties", $blockTag));
 }
 
 //biomes: Java name => Bedrock numeric id, which PocketMine must know
