@@ -64,6 +64,9 @@ memory:
     chunk-radius: 4
 
 network:
+  #Use canonical block state hashes for network block IDs instead of sequential palette offsets.
+  #Leave this disabled unless block hash IDs are required by your setup.
+  block-network-ids-are-hashes: false
   #Threshold for batching packets, in bytes. Only these packets will be compressed
   #Set to 0 to compress everything, -1 to disable.
   batch-threshold: 256
@@ -146,6 +149,12 @@ transport:
       #  username: <username for the TURN server>
       #  password: <password for the TURN server>
 
+    #How long clients wait before retrying lost data over NetherNet connections.
+    #Can be conservative, balanced or fast, from the longest wait to the shortest.
+    #Conservative is the vanilla behavior.
+    #Fast reduces stalls on packet loss, but may waste bandwidth on unstable connections.
+    sctp-recovery-profile: fast
+
     #Built-in signaling channels: HTTP signaling endpoint (GET/POST /v1/join) and LAN broadcast discovery.
     builtin-signaling:
       #Disable if signaling is handled externally (e.g. by a custom signaling plugin using NetherNetInterface::acceptOffer()).
@@ -190,6 +199,9 @@ player:
   #If true, checks that joining players' Xbox user ID (XUID) match what was previously recorded.
   #This also prevents non-XBL players using XBL players' usernames to steal their data on servers with xbox-auth=off.
   verify-xuid: true
+  #Choose whether to force disable vibrant visuals for players.
+  #NOTE: This setting might be removed in the future if Mojang decides to remove control from the server.
+  force_disable_vibrant_visuals: true
 
 level-settings:
   #The default format that worlds will use when created
@@ -242,9 +254,14 @@ auto-report:
 
 anonymous-statistics:
   #Sends anonymous statistics for data aggregation, plugin usage tracking
+<<<<<<< HEAD
   #PocketMine-Fenix: the default host no longer answers, so keep this disabled.
   enabled: false #TODO: re-enable this when we have a new stats host
   host: stats.pocketmine.net
+=======
+  enabled: true
+  host: stats.axolotl-pm.org
+>>>>>>> bd3b58e9bb81aa064d662c1e5090bd0b6ab6e954
 
 auto-updater:
   #PocketMine-Fenix checks this project's GitHub Releases for newer versions and warns in the console.

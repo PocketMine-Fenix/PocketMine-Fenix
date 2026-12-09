@@ -30,8 +30,13 @@ use function is_int;
 use function str_repeat;
 
 final class VersionInfo{
+<<<<<<< HEAD
 	public const NAME = "PocketMine-Fenix";
 	public const BASE_VERSION = "5.51.2";
+=======
+	public const NAME = "NG-PocketMine-MP";
+	public const BASE_VERSION = "5.53.1";
+>>>>>>> bd3b58e9bb81aa064d662c1e5090bd0b6ab6e954
 	public const IS_DEVELOPMENT_BUILD = true;
 	public const BUILD_CHANNEL = "stable";
 	public const GITHUB_URL = "https://github.com/PocketMine-Fenix/PocketMine-Fenix";

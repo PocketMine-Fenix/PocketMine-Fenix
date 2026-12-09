@@ -27,6 +27,11 @@ use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\NetworkSettingsPacket;
 use pocketmine\network\mcpe\protocol\RequestNetworkSettingsPacket;
+<<<<<<< HEAD
+=======
+use pocketmine\network\mcpe\protocol\types\SCTPRecoveryProfile;
+use function in_array;
+>>>>>>> bd3b58e9bb81aa064d662c1e5090bd0b6ab6e954
 
 final class SessionStartPacketHandler extends PacketHandler{
 
@@ -35,7 +40,8 @@ final class SessionStartPacketHandler extends PacketHandler{
 	 */
 	public function __construct(
 		private NetworkSession $session,
-		private \Closure $onSuccess
+		private \Closure $onSuccess,
+		private SCTPRecoveryProfile $recoveryProfile = SCTPRecoveryProfile::FAST
 	){}
 
 	public function handleRequestNetworkSettings(RequestNetworkSettingsPacket $packet) : bool{
@@ -53,7 +59,8 @@ final class SessionStartPacketHandler extends PacketHandler{
 			$this->session->getCompressor()->getNetworkType(),
 			false,
 			0,
-			0
+			0,
+			$this->recoveryProfile
 		));
 		($this->onSuccess)();
 
