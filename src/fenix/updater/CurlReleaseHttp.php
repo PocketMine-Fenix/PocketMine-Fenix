@@ -111,6 +111,19 @@ final class CurlReleaseHttp implements ReleaseHttp{
 		}
 	}
 
+	/**
+	 * The error for a final response other than 200. GitHub answers 403 or 429 when the API rate limit (60 requests
+	 * per hour per IP address without an account, shared by every server and program behind that address) is used up.
+	 */
+	public static function statusError(int $status, string $url) : string{
+		$host = parse_url($url, PHP_URL_HOST);
+		$host = is_string($host) ? $host : "?";
+		if(($status === 403 || $status === 429) && $host === "api.github.com"){
+			return "GitHub refused the request (HTTP $status), most likely because of its rate limit: 60 requests per hour per IP address, shared with every other server or program on the same address. Try again in an hour";
+		}
+		return "HTTP $status from $host";
+	}
+
 	public function get(string $url, array $headers, int $timeoutSeconds, int $maxBytes) : string{
 		$body = "";
 		$this->fetch($url, $headers, $timeoutSeconds, $maxBytes, static function(string $chunk) use (&$body) : void{
@@ -151,7 +164,7 @@ final class CurlReleaseHttp implements ReleaseHttp{
 				continue;
 			}
 			if($status !== 200){
-				throw new UpdateException("HTTP $status from " . (parse_url($url, PHP_URL_HOST) ?? "?"));
+				throw new UpdateException(self::statusError($status, $url));
 			}
 			return;
 		}
