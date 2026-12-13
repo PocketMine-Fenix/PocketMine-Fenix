@@ -260,16 +260,146 @@ compressed with `libdeflate`, as `ZlibCompressor` does / 300 chunks del mundo de
 | 7 | 0.048 | 912 | 8.4% |
 | 9 | 0.126 | 902 | 8.3% |
 
-#### Flying over new terrain: a limit no setting fixes
+#### Moving fast over new terrain: the crash and the chunk memory guard
 
-With the 10 players moving at 40 blocks/s (elytra speed) over an empty world, the server ran out of main-thread
-memory (`memory.main-hard-limit` 1024 MB, "Allowed memory size … exhausted" in `PopulationTask`) and crashed after
-30-40 s in **every** configuration tried: 2, 8 and 30 workers at view distance 16, 8 workers at 10, 2 workers at 6,
-4 workers at 8 (12 runs; the 6 crash dumps that were kept all show the same error). Generation requests arrive faster than any number of workers finishes
-them and the pending chunks pile up in memory; neither the worker count, the view distance nor the population queue
-size changes the outcome, so no profile can prevent it. The simulated players never slow down the way a real client
-on a real connection does, so this should be confirmed with real clients before changing code; meanwhile the advice
-for open worlds is the usual one: pre-generate the map or use a world border. This is listed as a follow-up in the PR.
+**What crashed.** With enough players moving fast over terrain that was never generated, the main thread ran out of
+memory (`memory.main-hard-limit`, 1024 MB by default: "Allowed memory size of 1073741824 bytes exhausted", the last
+allocation usually in `PopulationTask`). An earlier version of this page blamed pending generation; that was wrong.
+Pending population requests stayed below 25 and generation kept up. The cause is unloading: upstream unloads a chunk
+only **30 seconds after the last player left it** (`World::unloadChunks()`), so every fast player drags a trail of
+chunks nobody uses (speed × view width × 30 s, about 2,000 chunks at 40 blocks/s and view distance 16) on top of its
+own view area (about 800 chunks), at about 0.05-0.06 MB each. Upstream's low-memory handling does not help:
+`MemoryManager` only queues more unloads, which wait the same 30 s, and `memory.main-limit` is off by default.
+Neither the worker count, the population queue size nor the view distance prevents it. The same code is in
+NetherGames and Axolotl-PM `stable`: it is an upstream bug, not a Fenix one.
+
+Traced once per second (10 players at 40 blocks/s, no guard):
+
+| second | main-thread memory | loaded chunks | with a loader | waiting < 30 s to unload | population requests |
+|---|---|---|---|---|---|
+| 2 | 158 MB | 799 | 478 | 325 | 21 |
+| 11 | 558 MB | 7,167 | 6,051 | 1,114 | 9 |
+| 20 | 964 MB | 14,165 | 8,417 | 5,741 | 5 |
+
+**How fast players really move** (Java Edition values, Bedrock is close; blocks per second): walking 4.3, sprinting
+5.6, sprint-jumping 7.1, minecart 8, horse up to 14.6, creative flight 11 (sprinting about 22), elytra gliding about
+30, elytra with firework rockets about 33.5, boat on packed ice about 40, boat on blue ice about 73. The server only
+rejects movements over 15 blocks in one movement packet, so none of these is stopped.
+
+**Threshold without the guard.** Simulated players flying apart over an empty world, view distance 16, defaults
+otherwise, 3 minutes; memory is what PHP had allocated at the end. Players moved per tick here; these servers stayed
+near 20 TPS until they crashed or finished (5 players at 30 blocks/s: 19.5 TPS), so the speeds are close to real:
+
+| players \ blocks/s | 10 | 20 | 30 | 40 |
+|---|---|---|---|---|
+| 1 | ok, 182 MB | ok, 216 MB | ok, 254 MB | ok, 288 MB |
+| 2 | ok, 256 MB | ok, 330 MB | ok, 406 MB | ok, 476 MB |
+| 5 | ok, 522 MB | ok, 704 MB | ok, 890 MB, 19.5 TPS | **crash at 44 s** |
+| 10 | ok, 916 MB (89%) | **crash at 42 s** | **crash at 28 s** | **crash at 21 s** |
+
+Walking, riding and normal flight are safe. It takes several players at elytra-and-rocket or ice-boat speed at the
+same time, far apart, on terrain that was never generated, which is realistic on an open survival server.
+
+**The fix: the chunk memory guard** (`src/fenix/world/ChunkMemoryGuard.php`, on by default). When the memory the main
+thread really uses reaches `start-percent` (55%) of `memory.main-hard-limit`, chunks that no player, plugin or other
+chunk loader holds are unloaded after a **grace time that shrinks with the pressure** instead of 30 seconds: 10 s
+while memory is at `start-percent`, falling in a straight line to 1 s as the memory PHP has *allocated* reaches 80% of
+the limit (the limit is enforced on allocated memory, which after much chunk churn is up to 40% more than the memory in
+use). Oldest first, taking turns between worlds, until memory is back below `stop-percent` (50%). Per tick it does at
+most 96 unloads (as upstream does) within a time limit that grows with the pressure: 5 ms at 55%, 50 ms from 70%, and
+150 ms once allocated memory reaches 80%. Long ticks are deliberate there: chunk requests and generation are per tick,
+so the server slows down. Chunks are saved as usual and `ChunkUnloadEvent` is fired; a chunk whose unload a plugin
+cancels is left alone for 30 s. Never touched: chunks with a chunk loader (players, generation in progress, plugins
+that registered one), spawn chunks, locked chunks, and chunks with unsaved block changes in a world whose autosave is
+off. Without a memory limit (`main-hard-limit: 0`) it does nothing; a limit it cannot read is reported once in the log.
+
+```yaml
+memory:
+  chunk-memory-guard:
+    enabled: true        # false: upstream behaviour (also --memory.chunk-memory-guard.enabled=false)
+    start-percent: 55    # 10-95
+    stop-percent: 50     # 5 to start-percent minus 1
+```
+
+Servers created before 5.50 do not have these lines in their `pocketmine.yml`; the defaults apply. The log says it
+once per episode, as a warning, the first time chunks are unloaded early after memory was fine for at least 10 minutes
+(memory hovering around the thresholds counts as one episode), then at most once an hour as a notice while it lasts,
+only if chunks were unloaded since. The text says memory use is high and how to raise `main-hard-limit`, tune the
+thresholds or turn the guard off.
+
+**For plugin developers.** A chunk a plugin reads or edits over several ticks (copying or scanning an area, arena
+snapshots, world-edit style tasks) must be held with a `ChunkLoader` (`World::registerChunkLoader()`) or
+`World::lockChunk()` while the plugin works on it. That was already the rule upstream: an unloaded chunk reads as air
+from `World::getBlockAt()` and `getChunk()` returns `null`. Upstream's 30 seconds usually hid a missing loader; under
+memory pressure the guard gives 10 s down to 1 s, so a missing loader shows up as holes.
+
+**Results at real speed** (second review, 2026-12-13). The first version of this page measured speed in blocks per
+*tick*, so the simulated players slowed down with the server: the guarded "10 players, 40 blocks/s" runs really moved
+at 15-16 blocks/s because the server ran at 8 TPS. The benchmark now moves players by real time (`--movement=wall`,
+the default; `--movement=tick` keeps the old mode) and reports the speed achieved. Single runs each, on a Ryzen 9
+9950X that was **not idle** (other projects' test suites, and the guard-on and guard-off runs of a case side by side).
+Survival, crash time and peak memory are what the runs show; tick times are indicative only.
+
+| case (speed really achieved) | guard off | guard on (this version) |
+|---|---|---|
+| 10 players, **40 blocks/s**, 3 min | **crash at 21 s** (peak 996 MB allocated / 862 MB in use) | **crash at 97 s** (peak 1012 / 822 MB). About 7 TPS from 22 s on, when allocated memory reached 80%; about 46% of the main thread spent unloading; 46,208 early unloads |
+| 10 players, 40 blocks/s, 3 min, previous guard (grace always 1-2 s) | | **crash at 47 s** (peak 1004 / 789 MB) |
+| 5 players, **33.5 blocks/s**, 5 min | ok, peak **958 MB allocated (94%)** / 765 MB in use, 17.5 TPS, mean / p95 tick 40.5 / 83 ms, one 36.4 s tick (autosave at tick 6000) | ok, peak **824 MB (80%)** / 648 MB, 16.9 TPS, mean / p95 42.5 / 136 ms, worst 727 ms (the run ended before tick 6000, so no autosave), 101,668 early unloads, about a third of the main thread spent unloading |
+
+So, at real speed: the guard does **not** stop 10 players at 40 blocks/s from crashing the server; it delays the crash
+(97 s instead of 21 s, single runs), and the server is at about 7 TPS meanwhile. With 5 players at 33.5 blocks/s the
+server survives either way; the guard keeps it at 80% of the limit instead of 94%, at the price of a worse p95 tick.
+
+Earlier runs, per-tick movement (speed really achieved = nominal × TPS / 20), first guard version (grace 1-2 s):
+
+| case | speed really achieved | without the guard | with the guard | TPS | peak allocated / max in use | chunks unloaded early |
+|---|---|---|---|---|---|---|
+| 1 player, 40 blocks/s, 3 min | 40 | ok, 288 MB | ok, guard never on | 20 | 290 / 212 MB | 0 |
+| 2 players, 40 blocks/s, 3 min | 40 | ok, 476 MB | ok, guard never on | 20 | 476 / 369 MB | 0 |
+| 10 players, 20 blocks/s, 3 min | ~20 off, 17.9 on | crash at 42 s | **ok** | 17.85 | 824 / 644 MB | 64,738 |
+| 10 players, 40 blocks/s, 3 min | ~40 off, **15.3** on | crash at 21 s | ok | 7.63 | 840 / 657 MB | 149,925 |
+| 10 players, 40 blocks/s, 5 min | ~40 off, **16.3** on | crash at 21 s | ok | 8.13 | 868 / 650 MB | 255,147 |
+| 5 players, 34 blocks/s, 5 min | 22.2 off, 31.0 on | ok, 13.3 TPS, 948 MB (93%) | ok | 18.49 | 800 / 623 MB | 96,023 |
+
+The guarded 40 blocks/s rows survived only because the players had slowed down to 15-16 blocks/s; they are not
+evidence for 40. The 10 players at 20 blocks/s row (17.9 achieved with the guard) is the case where the guard turned
+a crash into a survival; it was not repeated with the current grace curve. That earlier build also **crashed** with 10
+players at 40 blocks/s (per tick) after 86 s with a 50 ms cap and no 80% level: PHP had allocated 1022 MB while only
+737 MB were in use. That is why the 80% level exists.
+
+**A server that sits above the threshold for good** (many plugins or worlds, so more than 55% of the limit is used
+outside chunks): the guard then stays on. With the graduated grace, near `start-percent` a chunk waits about 10 s
+instead of 30, so the extra cost is small; the measurement below was made with the first version (grace 1-2 s) and
+`start-percent: 10` (always on), 10 players walking back and forth (turning every 5 s) on the fixed world, 45 s, 2 runs
+each, so it is the worst case:
+
+| guard | mean ms per tick (2 runs) | p95 ms | worst ms | chunks loaded at the end | chunks re-loaded from disk in 45 s | early unloads | guard time (unload + scan) |
+|---|---|---|---|---|---|---|---|
+| off | 11.3 / 10.8 | 23.1 / 19.8 | 96 / 47 | 2,287 | 0 | 0 | 0 |
+| always on | 15.5 / 8.3 | 32.5 / 15.1 | 213 / 58 | 2,213 | 780 | 1,006 | 45 + 184 ms / 35 + 137 ms |
+
+The tick times of the two runs went in opposite directions, so they are within noise; the counts are exact. The cost
+is bounded by how fast players leave and re-enter chunks. Owners who prefer upstream's behaviour set `enabled: false`;
+owners whose plugins legitimately use more memory can raise `start-percent` and `stop-percent` or `main-hard-limit`.
+
+**The very long tick at tick 6000 is autosave, not the guard.** Without the guard, 5 players at 33.5 blocks/s had one
+36.4 s tick in the run above (40.7 s in the earlier per-tick run): it was tick 6000 (`ticks-per.autosave`), with about
+16,000 freshly generated chunks loaded. Upstream's autosave writes every loaded chunk in one tick. With the guard (per
+tick, earlier run) the same moment took 24.6 s with 13,696 chunks loaded, and the guard's counters did not move during
+that tick. A long autosave with thousands of freshly generated chunks loaded is upstream behaviour, worth its own issue.
+
+What it does not fix: the view area itself still costs memory (players × view distance²), and saving a freshly
+generated chunk costs about 1 ms on the main thread, so when players generate terrain faster than the server can save
+it (10 players at a real 40 blocks/s on this machine) the guard only delays the crash. For open worlds with fast
+travel, pre-generating the map, a world border or `/perf profile survival` (view distance 10) still matter most.
+Simulated players never slow down the way a real client on a real connection does; this was not tried with real
+clients.
+
+Benchmarks: `php tools/fenix-bench/run.php --work=<new folder> --suite=oom-wall --repeat=1` runs the four real-speed
+cases above (guard on and off). `--suite=oom-long` is the older regression check, pinned to per-tick movement (two
+5-minute runs; exit code 2 if a run crashes or allocated memory goes over 920 MB for 10 players or 880 MB for 5; the
+bounds date from the first guard version and were not re-measured). `--suite=oom-before` runs those cases with the
+guard off, `--suite=oom-steady` the always-on comparison.
 
 #### Re-check on the final base (32 threads, 2 runs each)
 
@@ -316,7 +446,8 @@ for open worlds is the usual one: pre-generate the map or use a world border. Th
 
 #### New settings
 
-No new setting was added. Two real costs have no complete fix in a profile:
+One setting was added, for a crash rather than for speed: `memory.chunk-memory-guard` (see "Moving fast over new
+terrain" above). Two real costs have no complete fix in a profile:
 
 1. **`settings.async-workers: auto` on big machines.** "CPU threads − 2" gives a 32-thread PC 30 workers and ~3.1 GB
    once they have all worked, with no measured gain over 4. The profiles cap it at 4, but owners who choose no profile
@@ -346,7 +477,7 @@ The raw results of every run are in `tools/fenix-bench/results/` (`php tools/fen
   stopped (`/perf profile` also updates the running server's in-memory copy), `getSelected()`.
   `ProfileOverlay::preview($dataPath, $name)` tells what a profile would change without writing anything.
 - Run the benchmark: `php tools/fenix-bench/run.php --work=<new folder outside the repo> --suite=small --cores=4 --interleave`
-  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`; `--list` shows
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, and for the memory guard `oom`, `oom-matrix`, `oom-wall`, `oom-long`, `oom-before`, `oom-steady`; `--movement=wall|tick`; `--list` shows
   the variants). `php tools/fenix-bench/table.php <results.json>` prints a table. The raw results behind this page are
   in `tools/fenix-bench/results/`.
 
@@ -613,17 +744,160 @@ compressed with `libdeflate`, as `ZlibCompressor` does / 300 chunks del mundo de
 | 7 | 0.048 | 912 | 8.4% |
 | 9 | 0.126 | 902 | 8.3% |
 
-#### Volar sobre terreno nuevo: un límite que ningún ajuste arregla
+#### Moverse rápido sobre terreno nuevo: el cierre por memoria y el guardián de memoria de chunks
 
-Con los 10 jugadores a 40 bloques/s (velocidad de élitros) sobre un mundo vacío, el servidor se quedó sin memoria en el
-hilo principal (`memory.main-hard-limit` 1024 MB, "Allowed memory size … exhausted" en `PopulationTask`) y se cayó a los
-30-40 s en **todas** las configuraciones probadas: 2, 8 y 30 workers con distancia 16, 8 workers con 10, 2 workers con 6
-y 4 workers con 8 (12 ejecuciones; los 6 volcados de error que se guardaron muestran el mismo error). Las peticiones de generación llegan más rápido
-de lo que cualquier número de workers las termina y los chunks pendientes se acumulan en memoria; ni el número de
-workers, ni la distancia de visión, ni el tamaño de la cola de población cambian el resultado, así que ningún perfil
-puede evitarlo. Los jugadores simulados nunca frenan como lo hace un cliente real con una conexión real, así que habría
-que confirmarlo con clientes reales antes de cambiar código; mientras tanto, el consejo para mundos abiertos es el de
-siempre: pre-generar el mapa o usar un borde de mundo. Queda como tarea pendiente en el PR.
+**Qué se caía.** Con suficientes jugadores moviéndose rápido sobre terreno que nunca se había generado, el hilo
+principal se quedaba sin memoria (`memory.main-hard-limit`, 1024 MB por defecto: "Allowed memory size of 1073741824
+bytes exhausted", con la última reserva casi siempre en `PopulationTask`). Una versión anterior de esta página culpaba
+a la generación pendiente; era un error. Las peticiones de población pendientes no pasaron de 25 y la generación iba al
+día. La causa es la descarga: upstream descarga un chunk solo **30 segundos después de que el último jugador lo dejó**
+(`World::unloadChunks()`), así que cada jugador rápido arrastra una estela de chunks que nadie usa (velocidad × ancho de
+visión × 30 s, unos 2.000 chunks a 40 bloques/s con distancia 16) además de su propia zona de visión (unos 800 chunks),
+a unos 0,05-0,06 MB cada uno. La gestión de memoria baja de upstream no ayuda: `MemoryManager` solo pone más descargas
+en cola, que esperan los mismos 30 s, y `memory.main-limit` viene desactivado. Ni el número de workers, ni el tamaño de
+la cola de población, ni la distancia de visión lo evitan. El mismo código está en NetherGames y en Axolotl-PM
+`stable`: es un fallo de upstream, no de Fenix.
+
+Medido una vez por segundo (10 jugadores a 40 bloques/s, sin guardián):
+
+| segundo | memoria del hilo principal | chunks cargados | con cargador | esperando < 30 s para descargarse | peticiones de población |
+|---|---|---|---|---|---|
+| 2 | 158 MB | 799 | 478 | 325 | 21 |
+| 11 | 558 MB | 7.167 | 6.051 | 1.114 | 9 |
+| 20 | 964 MB | 14.165 | 8.417 | 5.741 | 5 |
+
+**A qué velocidad se mueven de verdad los jugadores** (valores de Java Edition, Bedrock es parecido; bloques por
+segundo): andar 4,3, correr 5,6, correr saltando 7,1, vagoneta 8, caballo hasta 14,6, vuelo en creativo 11 (corriendo
+unos 22), planear con élitros unos 30, élitros con cohetes unos 33,5, barca sobre hielo compacto unos 40, barca sobre
+hielo azul unos 73. El servidor solo rechaza movimientos de más de 15 bloques en un paquete, así que ninguno de estos se
+frena.
+
+**Umbral sin el guardián.** Jugadores simulados volando en direcciones distintas sobre un mundo vacío, distancia de
+visión 16, el resto por defecto, 3 minutos; la memoria es la que PHP tenía reservada al final. Aquí los jugadores se
+movían por tick; estos servidores estuvieron cerca de 20 TPS hasta caerse o terminar (5 jugadores a 30 bloques/s:
+19,5 TPS), así que las velocidades son casi las reales:
+
+| jugadores \ bloques/s | 10 | 20 | 30 | 40 |
+|---|---|---|---|---|
+| 1 | bien, 182 MB | bien, 216 MB | bien, 254 MB | bien, 288 MB |
+| 2 | bien, 256 MB | bien, 330 MB | bien, 406 MB | bien, 476 MB |
+| 5 | bien, 522 MB | bien, 704 MB | bien, 890 MB, 19,5 TPS | **se cae a los 44 s** |
+| 10 | bien, 916 MB (89%) | **se cae a los 42 s** | **se cae a los 28 s** | **se cae a los 21 s** |
+
+Andar, montar y volar normal no son un problema. Hace falta que varios jugadores vayan a la vez a velocidad de élitros
+con cohetes o de barca sobre hielo, lejos unos de otros, por terreno nunca generado, algo realista en un servidor de
+supervivencia de mundo abierto.
+
+**La solución: el guardián de memoria de chunks** (`src/fenix/world/ChunkMemoryGuard.php`, activado por defecto).
+Cuando la memoria que el hilo principal usa de verdad llega a `start-percent` (55%) de `memory.main-hard-limit`, los
+chunks que no retiene ningún jugador, plugin ni otro cargador de chunks se descargan tras una **espera que se acorta con
+la presión** en vez de 30 segundos: 10 s mientras la memoria está en `start-percent`, bajando en línea recta hasta 1 s
+cuando la memoria que PHP tiene *reservada* llega al 80% del límite (el límite se aplica a la memoria reservada, que
+tras mucho trasiego de chunks es hasta un 40% más que la usada). Los más antiguos primero y por turnos entre mundos,
+hasta volver por debajo de `stop-percent` (50%). En cada tick hace como mucho 96 descargas (como upstream) dentro de un
+límite de tiempo que crece con la presión: 5 ms al 55%, 50 ms desde el 70%, y 150 ms en cuanto la memoria reservada
+llega al 80%. Ahí los ticks largos son a propósito: las peticiones de chunks y la generación van por tick, así que el
+servidor va más lento. Los chunks se guardan como siempre y se lanza `ChunkUnloadEvent`; si un plugin cancela la
+descarga de un chunk, lo deja en paz 30 s. Nunca toca: chunks con un cargador (jugadores, generación en curso, plugins
+que registraron uno), chunks del spawn, chunks bloqueados y chunks con bloques sin guardar en un mundo con el
+autoguardado desactivado. Sin límite de memoria (`main-hard-limit: 0`) no hace nada; si no puede leer el límite, lo
+dice una vez en el registro.
+
+```yaml
+memory:
+  chunk-memory-guard:
+    enabled: true        # false: lo mismo que upstream (también --memory.chunk-memory-guard.enabled=false)
+    start-percent: 55    # 10-95
+    stop-percent: 50     # de 5 a start-percent menos 1
+```
+
+Los servidores creados antes de la 5.50 no tienen estas líneas en su `pocketmine.yml`; se usan los valores por
+defecto. El registro lo dice una vez por episodio, como aviso, la primera vez que descarga chunks antes de tiempo
+después de que la memoria estuviera bien al menos 10 minutos (la memoria que sube y baja alrededor de los umbrales
+cuenta como un solo episodio), y después como mucho una vez por hora, como nota, mientras dure y solo si descargó
+chunks desde entonces. El texto dice que el uso de memoria está alto y cómo subir `main-hard-limit`, ajustar los
+umbrales o desactivar el guardián.
+
+**Para quien desarrolla plugins.** Un chunk que un plugin lee o modifica durante varios ticks (copiar o recorrer una
+zona, instantáneas de arenas, tareas tipo world-edit) debe retenerse con un `ChunkLoader`
+(`World::registerChunkLoader()`) o con `World::lockChunk()` mientras el plugin trabaja en él. Esa ya era la regla en
+upstream: un chunk descargado se lee como aire en `World::getBlockAt()` y `getChunk()` devuelve `null`. Los 30 segundos
+de upstream solían tapar la falta de un cargador; con presión de memoria el guardián da de 10 s a 1 s, así que la falta
+de un cargador se nota como agujeros.
+
+**Resultados a velocidad real** (segunda revisión, 2026-12-13). La primera versión de esta página medía la velocidad en
+bloques por *tick*, así que los jugadores simulados frenaban con el servidor: las ejecuciones con guardián de
+"10 jugadores, 40 bloques/s" iban de verdad a 15-16 bloques/s porque el servidor iba a 8 TPS. Ahora el benchmark mueve
+a los jugadores según el tiempo real (`--movement=wall`, por defecto; `--movement=tick` conserva el modo antiguo) e
+indica la velocidad conseguida. Una ejecución por caso, en un Ryzen 9 9950X que **no estaba libre** (suites de pruebas
+de otros proyectos, y las ejecuciones con y sin guardián de un caso a la vez). Si aguanta, cuándo se cae y la memoria
+máxima son lo que muestran las ejecuciones; los tiempos de tick son solo orientativos.
+
+| caso (velocidad conseguida) | sin el guardián | con el guardián (esta versión) |
+|---|---|---|
+| 10 jugadores, **40 bloques/s**, 3 min | **se cae a los 21 s** (pico de 996 MB reservados / 862 MB en uso) | **se cae a los 97 s** (pico de 1012 / 822 MB). Unos 7 TPS desde los 22 s, cuando la memoria reservada llegó al 80%; un 46% del hilo principal descargando; 46.208 descargas antes de tiempo |
+| 10 jugadores, 40 bloques/s, 3 min, guardián anterior (espera siempre de 1-2 s) | | **se cae a los 47 s** (pico de 1004 / 789 MB) |
+| 5 jugadores, **33,5 bloques/s**, 5 min | bien, pico de **958 MB reservados (94%)** / 765 MB en uso, 17,5 TPS, tick medio / p95 40,5 / 83 ms, un tick de 36,4 s (autoguardado en el tick 6000) | bien, pico de **824 MB (80%)** / 648 MB, 16,9 TPS, media / p95 42,5 / 136 ms, peor 727 ms (la ejecución acabó antes del tick 6000, sin autoguardado), 101.668 descargas antes de tiempo, un tercio del hilo principal descargando |
+
+Así que, a velocidad real: el guardián **no** evita que 10 jugadores a 40 bloques/s tiren el servidor; retrasa la
+caída (97 s en vez de 21 s, una ejecución cada uno), y mientras tanto el servidor va a unos 7 TPS. Con 5 jugadores a
+33,5 bloques/s el servidor aguanta en los dos casos; el guardián lo deja en el 80% del límite en vez del 94%, a cambio
+de un p95 de tick peor.
+
+Ejecuciones anteriores, movimiento por tick (velocidad conseguida = nominal × TPS / 20), primera versión del guardián
+(espera de 1-2 s):
+
+| caso | velocidad conseguida | sin el guardián | con el guardián | TPS | pico reservado / máximo en uso | chunks descargados antes de tiempo |
+|---|---|---|---|---|---|---|
+| 1 jugador, 40 bloques/s, 3 min | 40 | bien, 288 MB | bien, el guardián no llega a activarse | 20 | 290 / 212 MB | 0 |
+| 2 jugadores, 40 bloques/s, 3 min | 40 | bien, 476 MB | bien, el guardián no llega a activarse | 20 | 476 / 369 MB | 0 |
+| 10 jugadores, 20 bloques/s, 3 min | ~20 sin, 17,9 con | se cae a los 42 s | **bien** | 17,85 | 824 / 644 MB | 64.738 |
+| 10 jugadores, 40 bloques/s, 3 min | ~40 sin, **15,3** con | se cae a los 21 s | bien | 7,63 | 840 / 657 MB | 149.925 |
+| 10 jugadores, 40 bloques/s, 5 min | ~40 sin, **16,3** con | se cae a los 21 s | bien | 8,13 | 868 / 650 MB | 255.147 |
+| 5 jugadores, 34 bloques/s, 5 min | 22,2 sin, 31,0 con | bien, 13,3 TPS, 948 MB (93%) | bien | 18,49 | 800 / 623 MB | 96.023 |
+
+Las filas de 40 bloques/s con guardián aguantaron solo porque los jugadores habían frenado a 15-16 bloques/s; no
+demuestran nada a 40. La fila de 10 jugadores a 20 bloques/s (17,9 conseguidos con el guardián) es el caso en el que el
+guardián convirtió una caída en un servidor que aguanta; no se repitió con la curva de espera actual. Esa versión
+anterior también **se cayó** con 10 jugadores a 40 bloques/s (por tick) a los 86 s con un tope de 50 ms y sin el nivel
+del 80%: PHP tenía reservados 1022 MB y solo usaba 737 MB. Por eso existe el nivel del 80%.
+
+**Un servidor que se queda por encima del umbral para siempre** (muchos plugins o mundos, de modo que más del 55% del
+límite se usa fuera de los chunks): el guardián se queda activo. Con la espera graduada, cerca de `start-percent` un
+chunk espera unos 10 s en vez de 30, así que el coste extra es pequeño; la medición de abajo se hizo con la primera
+versión (espera de 1-2 s) y `start-percent: 10` (siempre activo), 10 jugadores andando adelante y atrás (dan la vuelta
+cada 5 s) en el mundo fijo, 45 s, 2 ejecuciones cada uno, así que es el peor caso:
+
+| guardián | ms medios por tick (2 ejecuciones) | p95 ms | peor ms | chunks cargados al final | chunks vueltos a cargar del disco en 45 s | descargas antes de tiempo | tiempo del guardián (descargar + buscar) |
+|---|---|---|---|---|---|---|---|
+| desactivado | 11,3 / 10,8 | 23,1 / 19,8 | 96 / 47 | 2.287 | 0 | 0 | 0 |
+| siempre activo | 15,5 / 8,3 | 32,5 / 15,1 | 213 / 58 | 2.213 | 780 | 1.006 | 45 + 184 ms / 35 + 137 ms |
+
+Los tiempos de tick de las dos ejecuciones van en direcciones opuestas, así que están dentro del ruido; los recuentos
+son exactos. El coste está acotado por lo rápido que los jugadores salen de los chunks y vuelven a ellos. Quien prefiera
+el comportamiento de upstream pone `enabled: false`; quien tenga plugins que de verdad usan más memoria puede subir
+`start-percent` y `stop-percent` o `main-hard-limit`.
+
+**El tick larguísimo del tick 6000 es el autoguardado, no el guardián.** Sin el guardián, 5 jugadores a 33,5 bloques/s
+tuvieron un tick de 36,4 s en la ejecución de arriba (40,7 s en la ejecución anterior por tick): era el tick 6000
+(`ticks-per.autosave`), con unos 16.000 chunks recién generados cargados. El autoguardado de upstream escribe todos los
+chunks cargados en un solo tick. Con el guardián (por tick, ejecución anterior) el mismo momento duró 24,6 s con 13.696
+chunks cargados, y los contadores del guardián no se movieron durante ese tick. Un autoguardado largo con miles de
+chunks recién generados cargados es comportamiento de upstream, merece su propio issue.
+
+Lo que no arregla: la zona de visión en sí sigue costando memoria (jugadores × distancia de visión²), y guardar un chunk
+recién generado cuesta alrededor de 1 ms en el hilo principal, así que cuando los jugadores generan terreno más rápido de
+lo que el servidor puede guardarlo (10 jugadores a 40 bloques/s reales en esta máquina) el guardián solo retrasa la
+caída. Para mundos abiertos con viajes rápidos lo que más ayuda sigue siendo pre-generar el mapa, un borde de mundo o
+`/perf profile survival` (distancia de visión 10). Los jugadores simulados nunca frenan como un cliente real con una
+conexión real; no se probó con clientes reales.
+
+Benchmarks: `php tools/fenix-bench/run.php --work=<carpeta nueva> --suite=oom-wall --repeat=1` ejecuta los cuatro casos
+a velocidad real de arriba (con y sin guardián). `--suite=oom-long` es la comprobación de regresión anterior, fijada al
+movimiento por tick (dos ejecuciones de 5 minutos; sale con código 2 si una se cae o la memoria reservada pasa de 920 MB
+con 10 jugadores u 880 MB con 5; los límites son de la primera versión del guardián y no se volvieron a medir).
+`--suite=oom-before` ejecuta esos casos con el guardián desactivado y `--suite=oom-steady` la comparación con el
+guardián siempre activo.
 
 #### Comprobación sobre la base final (32 hilos, 2 ejecuciones cada uno)
 
@@ -676,7 +950,8 @@ siempre: pre-generar el mapa o usar un borde de mundo. Queda como tarea pendient
 
 #### Ajustes nuevos
 
-No se añadió ningún ajuste nuevo. Dos costes reales no tienen arreglo completo con un perfil:
+Se añadió un ajuste, para un cierre por memoria y no por velocidad: `memory.chunk-memory-guard` (ver "Moverse rápido
+sobre terreno nuevo" más arriba). Dos costes reales no tienen arreglo completo con un perfil:
 
 1. **`settings.async-workers: auto` en máquinas grandes.** "Hilos de CPU − 2" da a un PC de 32 hilos 30 workers y
    ~3,1 GB en cuanto todos han trabajado, sin ganancia medida frente a 4. Los perfiles lo limitan a 4, pero quien no elige
@@ -710,6 +985,6 @@ los imprime).
   servidor apagado (`/perf profile` además actualiza la copia en memoria del servidor encendido), `getSelected()`.
   `ProfileOverlay::preview($dataPath, $nombre)` dice qué cambiaría un perfil sin escribir nada.
 - Ejecutar el benchmark: `php tools/fenix-bench/run.php --work=<carpeta nueva fuera del repo> --suite=small --cores=4 --interleave`
-  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`; `--list` muestra
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, y para el guardián de memoria `oom`, `oom-matrix`, `oom-wall`, `oom-long`, `oom-before`, `oom-steady`; `--movement=wall|tick`; `--list` muestra
   las variantes). `php tools/fenix-bench/table.php <results.json>` imprime una tabla. Los datos en bruto de esta página
   están en `tools/fenix-bench/results/`.
