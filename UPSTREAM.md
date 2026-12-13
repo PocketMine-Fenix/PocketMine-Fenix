@@ -353,12 +353,21 @@ Reviewing such a pull request, before merging:
 1. Run `tools/fenix-check-action-pins.sh` on the pull request's branch. For every `uses: owner/repo@<sha> #<tag>` it
    checks, with read-only GitHub API calls, that `<sha>` is the commit `<tag>` points to **in `owner/repo` itself**
    (annotated tags are followed to their commit), and that no action from another repository is left unpinned. It
-   fails closed: every `uses:` (quoted keys and values, any blanks, `# v1` with a space too) that is not a local `./`
-   path is either `OK` or reported, tags and names with characters outside `A-Z a-z 0-9 . _ + -` (or with `..`) are
-   rejected before any API call, a `docker://` image needs an `@sha256:` digest, and a missing workflows folder or
-   nothing verified is an `ERROR`. Any `MISMATCH`, `NOT PINNED`, `UNVERIFIED` or `ERROR` line, or a non-zero exit code,
-   means: do not merge. Its offline regression test, `tests/phpunit/fenix/tools/check-action-pins-test.sh` (stub `gh`,
-   no network), runs in the coverage job of `fenix-multiversion.yml`; change both together.
+   is not a YAML parser; it reads the files byte-wise, line by line, and fails closed on whatever it cannot read
+   with certainty. What it guarantees: every line of every `*.yml`/`*.yaml` file that mentions `uses` in any letter
+   case is either a comment line, a local `./` path, a verified pin (`OK`) or reported. What it refuses: a whole file
+   with a NUL byte, a CR not followed by LF, or a NEL/LS/PS character (all can put several YAML lines on one
+   physical line) is `REJECTED`; anywhere in a file, an explicit key (`? `), a backslash escape in a double-quoted key
+   or an alias used as a key (`*name :`) is `UNVERIFIED`; so is any other line that mentions `uses` but is not a
+   plain `[- ]uses: <value> [# <tag>]` (quoted key or value, any blanks, `# v1` with or without a space), for
+   example `USES:`, a flow mapping, an anchor, a step name or `run:` text containing the word, or anything after the
+   tag. Tags must start with a letter or digit, and tags and names with characters outside `A-Z a-z 0-9 . _ + -` (or
+   with `..`) are rejected before any API call; a `docker://` image needs an `@sha256:` digest; a missing workflows
+   folder or nothing verified is an `ERROR`. Any `MISMATCH`, `NOT PINNED`, `UNVERIFIED`, `REJECTED` or `ERROR` line,
+   or a non-zero exit code, means: do not merge (rephrase a step name or `run:` text that trips it). Its offline
+   regression test, `tests/phpunit/fenix/tools/check-action-pins-test.sh` (stub `gh` that applies the `--jq` filter,
+   no network, one case per known bypass), runs in the coverage job of `fenix-multiversion.yml`; change both
+   together.
 2. Check that only the SHA and the tag comment changed on each line, and that no `uses:` now points to a different
    owner or repository.
 3. For a major version, read the action's release notes (changed inputs, new runtime) and look at the workflows that

@@ -4,20 +4,29 @@
 # is exactly the commit that <tag> points to in owner/repo itself (annotated tags are followed to their commit).
 # Use it before merging a Dependabot "github-actions" pull request (see UPSTREAM.md, "Pinned GitHub Actions").
 #
-# It fails closed: every "uses:" (quoted or not) that is not a local "./" path must end up verified, or reported as
-#   NOT PINNED  not pinned by a full commit SHA (a docker:// image: not pinned by @sha256 digest)
-#   UNVERIFIED  pinned, but it cannot be checked: no "#<tag>" comment, a name or tag with unexpected characters
-#               (only A-Z a-z 0-9 . _ + - are accepted, and never ".."), or a line it cannot read
+# It is not a YAML parser, so it fails closed instead: it reads the files line by line (byte-wise, LF-separated) and
+# refuses whatever it cannot read with certainty.
+#   REJECTED    a file with a NUL byte, a CR not followed by LF, or a NEL/LS/PS character (YAML 1.1 line breaks):
+#               one physical line could hold several YAML lines. The file is not checked further.
+#   UNVERIFIED  a line with an explicit key ("? "), a backslash escape in a double-quoted key, or an alias as a key
+#               ("*name :"), anywhere in a file; any line that mentions "uses" in any letter case and is neither a
+#               comment line nor a plain "[- ]uses: <value> [# <tag>]" (a quoted key or value is fine); a pin without
+#               a "# <tag>" comment, or with more than the tag in it; a name or tag with characters other than
+#               A-Z a-z 0-9 . _ + - (a tag must start with a letter or digit; never "." or ".." in a name, no "..")
+#   NOT PINNED  a value that is neither a local "./" path nor owner/repo[/path]@<40-hex SHA>; a docker:// image
+#               not pinned by @sha256 digest
 #   MISMATCH    the tag does not point to the pinned commit in owner/repo, or the tag could not be resolved
-#               (missing tag, network error, rate limit)
+#               (missing tag, network error, rate limit, an unexpected API answer)
 # A missing workflows folder, one without workflow files, or nothing verified at all is an ERROR too.
 #
 # usage: tools/fenix-check-action-pins.sh [workflows directory, default .github/workflows]
 # needs: gh (authenticated or not; read-only API calls)
-# exit code: 0 when every pin matches its tag, 1 otherwise
+# exit code: 0 when every pin matches its tag and nothing was rejected, 1 otherwise
 # test: tests/phpunit/fenix/tools/check-action-pins-test.sh (offline, with a stub gh)
 
 set -u
+# byte-wise matching everywhere: grep never guesses "binary file", character classes never depend on the locale
+export LC_ALL=C
 
 WORKFLOWS="${1:-.github/workflows}"
 status=0
@@ -37,20 +46,26 @@ if [ "${#files[@]}" -eq 0 ]; then
 fi
 
 q="'"
-# a "uses" key anywhere on a line, quoted or not, with any blanks before its colon
-key_re="(^|[^A-Za-z0-9_-])[\"$q]?uses[\"$q]?[[:space:]]*:"
-# the form a step or a job uses: "[- ]uses: value [#comment]"
-line_re="^(-[[:space:]]+)?[\"$q]?uses[\"$q]?[[:space:]]*:[[:space:]]*(.*)$"
-double_quoted_re='^"([^"]*)"(.*)$'
+# the form a step or a job uses, once its indentation and list dash are removed: "uses: value [# tag]"
+line_re="^[\"$q]?uses[\"$q]?[[:space:]]*:[[:space:]]*(.*)$"
+double_quoted_re='^"([^"\]*)"(.*)$'
 single_quoted_re="^$q([^$q]*)$q(.*)\$"
 plain_re='^([^[:space:]]+)(.*)$'
-comment_re='^[[:space:]]*#[[:space:]]*([^[:space:]]*)'
+comment_re='^[[:space:]]+#[[:space:]]*([^[:space:]]*)[[:space:]]*$'
 blank_re='^[[:space:]]*$'
+pure_comment_re='^[[:space:]]*#'
 pinned_re='^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)((/[A-Za-z0-9_.-]+)*)@([0-9a-f]{40})$'
-tag_re='^[A-Za-z0-9._+-]+$'
+tag_re='^[A-Za-z0-9][A-Za-z0-9._+-]*$'
 digest_re='^docker://[^@[:space:]]+@sha256:[0-9a-f]{64}$'
 tag_object_re='^tag ([0-9a-f]{40})$'
 commit_object_re='^commit ([0-9a-f]{40})$'
+# YAML constructs that can spell a "uses" key without the literal text "uses:" at the start of a line
+explicit_key_re='(^[[:space:]]*(-[[:space:]]+)*|[{,[][[:space:]]*)[?]([[:space:]]|$)'
+escaped_key_re='"[^"]*\\[^"]*"[[:space:]]*:'
+alias_key_re='(^|[[:space:]{,[?-])[*][^][:space:],{}[]+[[:space:]]*:'
+nel=$'\xc2\x85'
+line_separator=$'\xe2\x80\xa8'
+paragraph_separator=$'\xe2\x80\xa9'
 
 # resolve <owner/repo> <tag>: prints the commit the tag points to in that repository, following annotated tags;
 # fails on anything else (missing tag, network error, rate limit, an unexpected answer)
@@ -71,13 +86,41 @@ report(){
 	status=1
 }
 
-# every distinct "uses" line, without its indentation and list dash; lines that are only a YAML comment are skipped
+# reject_construct <file> <regex> <what>: reports every line of the file that matches
+reject_construct(){
+	local match
+	while IFS= read -r match; do
+		report UNVERIFIED "$1:${match%%:*}: $3, which this checker does not read: ${match#*:}"
+	done < <(grep -anE "$2" "$1" | tr -d '\r')
+}
+
+# files whose lines are really YAML lines; the rest is rejected as a whole
+readable=()
+for file in "${files[@]}"; do
+	if ! cmp -s <(tr -d '\000' < "$file") "$file"; then
+		report REJECTED "$file: contains a NUL byte; not checked"
+	elif grep -aqE $'\r.' "$file"; then
+		report REJECTED "$file: contains a CR that is not followed by LF (a line break in YAML); not checked"
+	elif grep -aqF -e "$nel" -e "$line_separator" -e "$paragraph_separator" "$file"; then
+		report REJECTED "$file: contains a NEL, LS or PS character (a line break in YAML 1.1); not checked"
+	else
+		readable+=("$file")
+		reject_construct "$file" "$explicit_key_re" "an explicit key ('? ')"
+		reject_construct "$file" "$escaped_key_re" "a backslash escape in a quoted key"
+		reject_construct "$file" "$alias_key_re" "an alias used as a key"
+	fi
+done
+
+# every distinct line that mentions "uses" in any letter case, without its CR, indentation and first list dash
 while IFS= read -r line; do
-	if ! [[ $line =~ $line_re ]]; then
-		report UNVERIFIED "cannot read this line: $line"
+	if [[ $line =~ $pure_comment_re ]]; then
 		continue
 	fi
-	rest="${BASH_REMATCH[2]}"
+	if ! [[ $line =~ $line_re ]]; then
+		report UNVERIFIED "a line that mentions 'uses' but is not a '[- ]uses: <value> [# <tag>]' line: $line"
+		continue
+	fi
+	rest="${BASH_REMATCH[1]}"
 	if [[ $rest =~ $double_quoted_re ]] || [[ $rest =~ $single_quoted_re ]] || [[ $rest =~ $plain_re ]]; then
 		value="${BASH_REMATCH[1]}"
 		after="${BASH_REMATCH[2]}"
@@ -89,7 +132,7 @@ while IFS= read -r line; do
 	if [[ $after =~ $comment_re ]]; then
 		tag="${BASH_REMATCH[1]}"
 	elif ! [[ $after =~ $blank_re ]]; then
-		report UNVERIFIED "$value: unexpected text after the value: $line"
+		report UNVERIFIED "$value: unexpected text after the value (only '# <tag>' is read): $line"
 		continue
 	fi
 
@@ -113,9 +156,9 @@ while IFS= read -r line; do
 	if [[ "/$action/" == *..* ]] || [[ "/$action/" == */./* ]]; then
 		report UNVERIFIED "$value: '.' or '..' in the name"
 	elif [ -z "$tag" ]; then
-		report UNVERIFIED "$value: no #<tag> comment to verify the commit against"
+		report UNVERIFIED "$value: no # <tag> comment to verify the commit against"
 	elif ! [[ $tag =~ $tag_re ]] || [[ $tag == *..* ]]; then
-		report UNVERIFIED "$value: tag '$tag' has characters other than A-Z a-z 0-9 . _ + - (or '..')"
+		report UNVERIFIED "$value: tag '$tag' is not a letter or digit followed by A-Z a-z 0-9 . _ + - (without '..')"
 	else
 		checked=$((checked + 1))
 		if commit="$(resolve "$repo" "$tag")" && [ "$commit" == "$sha" ]; then
@@ -123,10 +166,10 @@ while IFS= read -r line; do
 		elif [ -n "$commit" ]; then
 			report MISMATCH "$action $tag: pinned $sha, but the tag in $repo points to $commit"
 		else
-			report MISMATCH "$action $tag: pinned $sha, but the tag could not be resolved in $repo (missing tag, network error or rate limit)"
+			report MISMATCH "$action $tag: pinned $sha, but the tag could not be resolved in $repo (missing tag, network error, rate limit or an unexpected answer)"
 		fi
 	fi
-done < <(grep -hE "$key_re" "${files[@]}" | tr -d '\r' | grep -vE '^[[:space:]]*#' | sed -E 's/^[[:space:]]*(-[[:space:]]+)?//' | sort -u)
+done < <(if [ "${#readable[@]}" -gt 0 ]; then grep -ahiF uses "${readable[@]}"; fi | tr -d '\r' | sed -E 's/^[[:space:]]*(-[[:space:]]+)?//' | sort -u)
 
 echo "$checked pinned actions checked."
 if [ "$checked" -eq 0 ]; then
