@@ -55,11 +55,16 @@ final class JavaNbtReader{
 	private const TAG_LONG_ARRAY = 12;
 
 	private const MAX_DEPTH = 512;
-	/** Tags handed to the parser; a chunk of a normal world has a few thousand. */
-	public const DEFAULT_MAX_TAGS = 262144;
 	/**
-	 * Tags walked through while skipping a top-level tag. Skipping costs time but no memory, so the limit is higher;
-	 * lists of numbers are skipped in one step and do not count per element.
+	 * Tags handed to the parser (every element of a long array counts). A chunk of normal terrain has 2-8 thousand;
+	 * the densest chunk the tests could build (24 sections, each with 128 block states of 4 properties spread
+	 * evenly) has about 33 thousand. Twice that; a chunk at the limit costs about 60 ms and 10 MiB.
+	 */
+	public const DEFAULT_MAX_TAGS = 65536;
+	/**
+	 * Tags walked through while skipping a top-level tag (block entities, structures, ...). Skipping costs time but
+	 * no memory and is about five times cheaper than parsing, so the limit is higher: a storage room full of shulker
+	 * boxes must not cost the blocks of its chunk. Lists of numbers are skipped in one step and count once.
 	 */
 	public const MAX_SKIPPED_TAGS = 1048576;
 	/** Fixed payload size of the numeric tag types, for skipping and copying lists of them in one step. */
@@ -84,12 +89,14 @@ final class JavaNbtReader{
 
 	/**
 	 * @param string[]|null $keepRootTags names of the root compound's tags to keep, or null for all of them
+	 * @param int|null      $tagsWalked   set to the number of tags parsed and skipped, also when an exception is thrown
 	 * @phpstan-param list<string>|null $keepRootTags
+	 * @phpstan-param-out int $tagsWalked
 	 *
 	 * @throws NbtDataException
 	 */
-	public static function read(string $buffer, ?array $keepRootTags = null, int $maxTags = self::DEFAULT_MAX_TAGS) : TreeRoot{
-		return (new BigEndianNbtSerializer())->read(self::rewriteLongArrays($buffer, $keepRootTags, $maxTags));
+	public static function read(string $buffer, ?array $keepRootTags = null, int $maxTags = self::DEFAULT_MAX_TAGS, ?int &$tagsWalked = null) : TreeRoot{
+		return (new BigEndianNbtSerializer())->read(self::rewriteLongArrays($buffer, $keepRootTags, $maxTags, $tagsWalked));
 	}
 
 	/**
@@ -97,20 +104,26 @@ final class JavaNbtReader{
 	 * compound's tags that are not in $keepRootTags.
 	 *
 	 * @param string[]|null $keepRootTags
+	 * @param int|null      $tagsWalked   set to the number of tags parsed and skipped, also when an exception is thrown
 	 * @phpstan-param list<string>|null $keepRootTags
+	 * @phpstan-param-out int $tagsWalked
 	 *
 	 * @throws NbtDataException
 	 */
-	public static function rewriteLongArrays(string $buffer, ?array $keepRootTags = null, int $maxTags = self::DEFAULT_MAX_TAGS) : string{
+	public static function rewriteLongArrays(string $buffer, ?array $keepRootTags = null, int $maxTags = self::DEFAULT_MAX_TAGS, ?int &$tagsWalked = null) : string{
 		$rewriter = new self($buffer, $keepRootTags === null ? null : array_fill_keys($keepRootTags, true), $maxTags);
-		$type = $rewriter->byte();
-		if($type === self::TAG_END){
-			return $buffer;
+		try{
+			$type = $rewriter->byte();
+			if($type === self::TAG_END){
+				return $buffer;
+			}
+			$rewriter->out .= chr($type === self::TAG_LONG_ARRAY ? self::TAG_LIST : $type);
+			$rewriter->copy($rewriter->unsignedShort()); //root name
+			$rewriter->payload($type, 0);
+			return $rewriter->out;
+		}finally{
+			$tagsWalked = $rewriter->tags + $rewriter->skippedTags;
 		}
-		$rewriter->out .= chr($type === self::TAG_LONG_ARRAY ? self::TAG_LIST : $type);
-		$rewriter->copy($rewriter->unsignedShort()); //root name
-		$rewriter->payload($type, 0);
-		return $rewriter->out;
 	}
 
 	private function countTag() : void{

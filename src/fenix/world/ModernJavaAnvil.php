@@ -44,14 +44,42 @@ final class ModernJavaAnvil extends BaseWorldProvider{
 	/** Region coordinates beyond this are outside the playable world (30 million blocks). */
 	private const MAX_REGION_COORDINATE = 58594;
 
+	/**
+	 * NBT tags (parsed and skipped) the chunks of one region may cost together; past it, the rest of the region is
+	 * skipped like a region over its decompressed budget. A region of normal terrain has 3-8 million, a region whose
+	 * every chunk is the densest build the tests could construct about 34 million. At the limit a region costs
+	 * about as much time as a region of dense builds (40-50 s).
+	 */
+	public const MAX_REGION_TAGS = 48 * 1024 * 1024;
+	/**
+	 * The whole import may cost this many NBT tags, plus IMPORT_TAGS_PER_COMPRESSED_BYTE for each byte of chunk data
+	 * read from the region files; past it, every remaining chunk is skipped. Terrain has well under one tag per
+	 * compressed byte (packed block data barely compresses); the most repetitive chunk the tests could build (24
+	 * identical sections of a regular pattern, no light data) has about 10. So a real world never gets near the
+	 * limit whatever its size, while a small download of tiny chunks that expand into many tags (a hostile chunk has
+	 * hundreds per byte) stops after about 8 seconds on a desktop instead of blocking the server for hours. The fixed
+	 * part only has to absorb the first chunks; it is several times what the largest chunk accepted may cost.
+	 */
+	public const IMPORT_BASE_TAGS = 4 * 1024 * 1024;
+	public const IMPORT_TAGS_PER_COMPRESSED_BYTE = 16;
+
 	/** @phpstan-var array<int, JavaRegionReader> */
 	private array $regions = [];
 	private JavaBlockStateTranslator $translator;
 	private ModernJavaChunkReader $reader;
 	private int $corruptedChunks = 0;
+	/** Compressed chunk data read from regions that are finished. */
+	private int $compressedBytesRead = 0;
+	private bool $importOverBudget = false;
 	private bool $closed = false;
 
-	public function __construct(string $path, \Logger $logger, ?JavaBlockMappings $mappings = null){
+	public function __construct(
+		string $path,
+		\Logger $logger,
+		?JavaBlockMappings $mappings = null,
+		private int $maxRegionTags = self::MAX_REGION_TAGS,
+		private int $importBaseTags = self::IMPORT_BASE_TAGS
+	){
 		parent::__construct($path, $logger);
 		$mappings ??= JavaBlockMappings::get();
 		$this->translator = new JavaBlockStateTranslator($mappings);
@@ -117,6 +145,10 @@ final class ModernJavaAnvil extends BaseWorldProvider{
 
 	public function getAllChunks(bool $skipCorrupted = false, ?\Logger $logger = null) : \Generator{
 		foreach($this->regionCoordinates() as [$regionX, $regionZ]){
+			if($this->importOverBudget){
+				$this->corruptedChunks += $this->countChunks($regionX, $regionZ);
+				continue;
+			}
 			try{
 				$region = $this->region($regionX, $regionZ);
 			}catch(CorruptedRegionException $e){
@@ -129,9 +161,27 @@ final class ModernJavaAnvil extends BaseWorldProvider{
 			if($region === null){
 				continue;
 			}
+			$regionTagsStart = $this->reader->tagsWalked;
+			$regionOverBudget = false;
 			for($localZ = 0; $localZ < 32; ++$localZ){
 				for($localX = 0; $localX < 32; ++$localX){
 					if(!$region->hasChunk($localX, $localZ)){
+						continue;
+					}
+					if(!$this->importOverBudget){
+						$importBudget = $this->importBaseTags + self::IMPORT_TAGS_PER_COMPRESSED_BYTE * ($this->compressedBytesRead + $region->getCompressedBytesRead());
+						if($this->reader->tagsWalked > $importBudget){
+							$this->importOverBudget = true;
+							$logger?->warning("This world needs far more work than its size justifies (more than $importBudget NBT tags for " . ($this->compressedBytesRead + $region->getCompressedBytesRead()) . " bytes of chunk data); every remaining chunk is skipped and counted as corrupted. Real worlds never get here: this one is damaged or made to stall the server.");
+						}
+					}
+					if(!$regionOverBudget && $this->reader->tagsWalked - $regionTagsStart > $this->maxRegionTags){
+						$regionOverBudget = true;
+						$logger?->warning("Region $regionX,$regionZ needs more than $this->maxRegionTags NBT tags; its remaining chunks are skipped and counted as corrupted");
+					}
+					if($this->importOverBudget || $regionOverBudget || $region->isOverBudget()){
+						//the reason was logged once; a line per chunk would flood the log
+						++$this->corruptedChunks;
 						continue;
 					}
 					$chunkX = ($regionX << 5) | $localX;
@@ -151,21 +201,28 @@ final class ModernJavaAnvil extends BaseWorldProvider{
 					}
 				}
 			}
+			$this->compressedBytesRead += $region->getCompressedBytesRead();
 			//one region at a time: the next one is opened when needed
 			$this->doGarbageCollection();
 		}
 	}
 
+	/** Chunks listed in a region's header (reads only the header). */
+	private function countChunks(int $regionX, int $regionZ) : int{
+		try{
+			$region = JavaRegionReader::open(Path::join($this->getPath(), "region", "r.$regionX.$regionZ.mca"));
+		}catch(CorruptedRegionException){
+			return 0;
+		}
+		$count = $region->chunkCount();
+		$region->close();
+		return $count;
+	}
+
 	public function calculateChunkCount() : int{
 		$count = 0;
 		foreach($this->regionCoordinates() as [$regionX, $regionZ]){
-			try{
-				$region = JavaRegionReader::open(Path::join($this->getPath(), "region", "r.$regionX.$regionZ.mca"));
-			}catch(CorruptedRegionException){
-				continue;
-			}
-			$count += $region->chunkCount();
-			$region->close();
+			$count += $this->countChunks($regionX, $regionZ);
 		}
 		return $count;
 	}
@@ -184,7 +241,7 @@ final class ModernJavaAnvil extends BaseWorldProvider{
 	 * @phpstan-return list<string>
 	 */
 	public function summary() : array{
-		$lines = ["Converted " . $this->reader->chunksRead . " chunks of the Overworld (blocks and biomes). Not converted yet: block entities (chests and their items, signs, banners, ...), entities, the Nether and the End."];
+		$lines = ["Converted " . $this->reader->chunksRead . " chunks of the Overworld (blocks and biomes). Not converted yet: block entities (bed colours, flower pot contents, chests and their items, signs, banners, ...), entities, players' inventories and positions (playerdata), the Nether and the End."];
 		if($this->reader->skippedOldFormat > 0){
 			$lines[] = $this->reader->skippedOldFormat . " chunks were last saved before Java 1.18 and were skipped; open the world once in Java (or use \"Optimize World\") to upgrade every chunk, then import again";
 		}

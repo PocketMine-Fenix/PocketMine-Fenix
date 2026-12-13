@@ -71,6 +71,8 @@ final class ModernJavaChunkReader{
 	public int $sectionsOutsideWorld = 0;
 	/** Sections whose Y appeared earlier in the same chunk; the first one is kept. */
 	public int $repeatedSections = 0;
+	/** NBT tags parsed and skipped by read(), including chunks that turned out to be damaged: the work done so far. */
+	public int $tagsWalked = 0;
 
 	public function __construct(
 		private JavaBlockStateTranslator $translator,
@@ -85,11 +87,14 @@ final class ModernJavaChunkReader{
 	 * @throws CorruptedChunkException
 	 */
 	public function read(string $nbt) : ?LoadedChunkData{
+		$walked = 0;
 		try{
-			return $this->readNbt(JavaNbtReader::read($nbt, self::ROOT_TAGS)->mustGetCompoundTag());
+			return $this->readNbt(JavaNbtReader::read($nbt, self::ROOT_TAGS, JavaNbtReader::DEFAULT_MAX_TAGS, $walked)->mustGetCompoundTag());
 		}catch(NbtException $e){
 			//wrong tag types and missing tags mean the chunk is damaged
 			throw new CorruptedChunkException("Invalid Java chunk: " . $e->getMessage(), 0, $e);
+		}finally{
+			$this->tagsWalked += $walked;
 		}
 	}
 

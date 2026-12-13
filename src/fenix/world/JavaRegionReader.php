@@ -81,6 +81,7 @@ final class JavaRegionReader{
 	public const MAX_REGION_BYTES = 256 * 1024 * 1024;
 
 	private int $bytesRead = 0;
+	private int $compressedBytesRead = 0;
 
 	/**
 	 * @param resource                    $handle
@@ -166,6 +167,16 @@ final class JavaRegionReader{
 		return count($this->locations);
 	}
 
+	/** Chunk data read from the file (or from c.X.Z.mcc files) so far, before decompression. */
+	public function getCompressedBytesRead() : int{
+		return $this->compressedBytesRead;
+	}
+
+	/** Whether the decompressed budget is used up, so that every further chunk of this region would be refused. */
+	public function isOverBudget() : bool{
+		return $this->bytesRead >= $this->maxRegionBytes;
+	}
+
 	public function hasChunk(int $localX, int $localZ) : bool{
 		return isset($this->locations[($localZ << 5) | $localX]);
 	}
@@ -213,6 +224,8 @@ final class JavaRegionReader{
 				throw new CorruptedChunkException("Chunk data is cut off");
 			}
 		}
+
+		$this->compressedBytesRead += strlen($data);
 
 		$budget = $this->maxRegionBytes - $this->bytesRead;
 		if($budget <= 0){
