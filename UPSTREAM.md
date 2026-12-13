@@ -99,7 +99,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
 | `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()` |
 | `build/server-phar-stub.php`, `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
-| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning; `start.sh` stops with a clear message when run by `sh` (dash) instead of bash |
+| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning; `start.sh` stops with a clear message when run by `sh` (dash) instead of bash; `start.cmd` quotes its folder in `cd` |
 | `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
 | `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `main.yml` runs with a read-only token |
 | `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks; the PHP matrix stays at 8.1–8.5 (see below) |
