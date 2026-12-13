@@ -22,12 +22,14 @@ namespace pocketmine\fenix\performance;
 use pocketmine\player\GameMode;
 use pocketmine\utils\Config;
 use pocketmine\utils\Utils;
+use function ceil;
 use function file_get_contents;
 use function in_array;
 use function intdiv;
 use function is_numeric;
 use function is_scalar;
 use function is_string;
+use function max;
 use function min;
 use function preg_match;
 use function strtolower;
@@ -124,9 +126,52 @@ final class PerformanceProfiles{
 	 * At most 2 CPU cores, or at most 2 GB of memory when that is known.
 	 */
 	public static function isLowResourceMachine(?int $totalRamMb = null, ?int $cores = null) : bool{
-		$cores ??= Utils::getCoreCount();
+		$cores ??= self::detectCores();
 		$totalRamMb ??= self::detectTotalMemoryMb();
 		return ($cores > 0 && $cores <= 2) || ($totalRamMb !== null && $totalRamMb <= 2048);
+	}
+
+	/**
+	 * CPU cores available to this server: the machine's cores, lowered to the container's CPU limit when there is one
+	 * (a 1-CPU Docker or Pterodactyl container on a 32-core host has 1, not 32). 0 when unknown.
+	 */
+	public static function detectCores(string $cgroupRoot = "/sys/fs/cgroup") : int{
+		$cores = Utils::getCoreCount();
+		$limit = self::detectCpuLimit($cgroupRoot);
+		if($limit === null){
+			return $cores;
+		}
+		$limited = max(1, (int) ceil($limit));
+		return $cores > 0 ? min($cores, $limited) : $limited;
+	}
+
+	/**
+	 * The container's CPU limit in CPUs (quota / period, e.g. 1.5), from cgroup v2 `cpu.max` or cgroup v1
+	 * `cpu.cfs_quota_us` / `cpu.cfs_period_us`. Null when there is no limit or it cannot be read (not Linux, no cgroup
+	 * files, "max", -1).
+	 */
+	public static function detectCpuLimit(string $cgroupRoot = "/sys/fs/cgroup") : ?float{
+		$v2 = @file_get_contents($cgroupRoot . "/cpu.max");
+		if(is_string($v2)){
+			if(preg_match('/^(\d+)\s+(\d+)\s*$/', $v2, $m) === 1){
+				return self::cpuQuota((int) $m[1], (int) $m[2]);
+			}
+			return null; //"max 100000": no limit
+		}
+		foreach(["cpu", "cpu,cpuacct", "cpuacct,cpu"] as $controller){
+			$quota = @file_get_contents($cgroupRoot . "/" . $controller . "/cpu.cfs_quota_us");
+			$period = @file_get_contents($cgroupRoot . "/" . $controller . "/cpu.cfs_period_us");
+			if(is_string($quota) && is_string($period)){
+				$quota = trim($quota);
+				$period = trim($period);
+				return preg_match('/^\d+$/', $quota) === 1 && preg_match('/^\d+$/', $period) === 1 ? self::cpuQuota((int) $quota, (int) $period) : null;
+			}
+		}
+		return null;
+	}
+
+	private static function cpuQuota(int $quota, int $period) : ?float{
+		return $quota > 0 && $period > 0 ? $quota / $period : null;
 	}
 
 	/**
