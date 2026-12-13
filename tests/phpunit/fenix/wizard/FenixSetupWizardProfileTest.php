@@ -20,9 +20,11 @@ declare(strict_types=1);
 namespace pocketmine\fenix\wizard;
 
 use PHPUnit\Framework\TestCase;
+use pocketmine\fenix\lang\FenixLanguage;
 use pocketmine\fenix\performance\PerformanceCommand;
 use pocketmine\fenix\performance\PerformanceProfiles;
 use pocketmine\fenix\performance\ProfileSelectionFile;
+use pocketmine\utils\Internet;
 use pocketmine\utils\TextFormat;
 use Symfony\Component\Filesystem\Path;
 use function file_get_contents;
@@ -42,6 +44,12 @@ use function unlink;
 
 final class FenixSetupWizardProfileTest extends TestCase{
 	private const PROPERTIES = "motd=Test server\nserver-port=19132\nlanguage=eng\nview-distance=16\n";
+
+	/**
+	 * Answers up to the performance-profile step: language, licence, "skip the set-up?", then the default (Enter) for
+	 * server name, both ports, game mode, max players, view distance, operator, whitelist and Query.
+	 */
+	private const ANSWERS_BEFORE_PROFILE = "eng\ny\nn\n" . "\n\n\n\n\n\n\n\n\n";
 
 	private string $dir;
 
@@ -169,6 +177,56 @@ final class FenixSetupWizardProfileTest extends TestCase{
 		[$selected, $output] = $this->runStep("1\n", "eng", false);
 		self::assertSame("survival", $selected);
 		self::assertStringContainsString("Values you set yourself stay: view-distance", $output);
+	}
+
+	/**
+	 * Runs the whole wizard with the given typed answers, without looking up the public IP address.
+	 *
+	 * @return array{bool, string} what run() returned, console output without colours
+	 */
+	private function runWizard(string $answers) : array{
+		$input = fopen("php://memory", "r+");
+		self::assertNotFalse($input);
+		fwrite($input, $answers);
+		rewind($input);
+		$wizard = new FenixSetupWizard($this->dir, $input, false);
+		$online = Internet::$online;
+		Internet::$online = false;
+		ob_start();
+		try{
+			$finished = $wizard->run();
+		}finally{
+			$output = (string) ob_get_clean();
+			Internet::$online = $online;
+		}
+		return [$finished, TextFormat::clean($output)];
+	}
+
+	public function testRunReachesThePerformanceProfileStep() : void{
+		[$finished, $output] = $this->runWizard(self::ANSWERS_BEFORE_PROFILE . "3\n" . "\n");
+		self::assertTrue($finished);
+		$fenix = new FenixLanguage("eng");
+		self::assertStringContainsString(TextFormat::clean($fenix->get("pocketmine.fenix.wizard.profileHint")), $output);
+		self::assertSame("lobby", ProfileSelectionFile::read($this->propertiesFile()));
+		self::assertStringContainsString(TextFormat::clean($fenix->get("pocketmine.fenix.wizard.done")), $output);
+	}
+
+	/**
+	 * Closed standard input (end of file) at the profile step selects the default, "not sure / skip", once: fgets()
+	 * keeps returning false, so a step that asked again would never end.
+	 */
+	public function testEndOfInputSelectsTheDefaultWithoutAskingAgain() : void{
+		[$selected, $output] = $this->runStep("", "eng", false);
+		self::assertNull($selected);
+		self::assertStringContainsString("No performance profile selected", $output);
+		self::assertStringNotContainsString("Please type a number", $output);
+		self::assertSame(self::PROPERTIES, file_get_contents($this->propertiesFile()));
+
+		[$finished, $output] = $this->runWizard(self::ANSWERS_BEFORE_PROFILE);
+		self::assertTrue($finished);
+		self::assertStringContainsString("No performance profile selected", $output);
+		self::assertStringNotContainsString("Please type a number", $output);
+		self::assertNull(ProfileSelectionFile::read($this->propertiesFile()));
 	}
 
 	/**
