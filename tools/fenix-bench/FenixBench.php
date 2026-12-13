@@ -104,6 +104,11 @@ use const ZLIB_ENCODING_RAW;
  * encodes them through the real ChunkCache (serialisation + compression on the async pool, once per protocol),
  * and walks through the world so new terrain is loaded and generated. Optional mobs and item entities add entity load.
  *
+ * Movement (--fenixbench.movement): "wall" (default) moves the players by `speed` x 20 blocks per second of real time,
+ * so a server that falls behind (TPS below 20) sees them move as fast as real players would, and the warm-up and
+ * measurement last `warmup` / `measure` seconds of real time. "tick" is the old mode: `speed` blocks per tick and
+ * durations in ticks, so players slow down together with the server. Results report the speed really achieved.
+ *
  * All knobs are read from the command line as --fenixbench.<name>=<value> (see run.php). Results are written as JSON.
  *
  * @name FenixBench
@@ -133,6 +138,15 @@ class Main extends PluginBase implements Listener{
 	private int $chunksEncoded = 0;
 	private bool $measuring = false;
 	private float $entityMotion;
+	/** true: players move by real time (blocks per second), false: by ticks (blocks per tick) */
+	private bool $wallMovement = true;
+	/** blocks per tick at 20 TPS */
+	private float $speed = 0.0;
+	private int $firstTickHr = 0;
+	private int $lastMoveHr = 0;
+	/** blocks every player moved since the start, and during the measurement */
+	private float $distance = 0.0;
+	private float $distanceMeasured = 0.0;
 	/** hrtime of the last WorldSaveEvent (autosave), until the next tick measures how long the save took */
 	private ?int $saveStartedAt = null;
 	/** milliseconds from WorldSaveEvent to the start of the next tick (the save and the rest of that tick), this second */
@@ -162,7 +176,13 @@ class Main extends PluginBase implements Listener{
 		$this->measureTicks = (int) ((float) $this->opt("measure", "60") * 20);
 		$playerCount = (int) $this->opt("players", "10");
 		$spread = (float) $this->opt("spread", "160");
-		$speed = (float) $this->opt("speed", "0.2158"); // blocks per tick; 0.2158 = walking (4.3 blocks/s)
+		$speed = (float) $this->opt("speed", "0.2158"); // blocks per tick at 20 TPS; 0.2158 = walking (4.3 blocks/s)
+		$this->speed = $speed;
+		$movement = $this->opt("movement", "wall");
+		if($movement !== "wall" && $movement !== "tick"){
+			throw new \RuntimeException("--fenixbench.movement must be wall or tick");
+		}
+		$this->wallMovement = $movement === "wall";
 		$clientRadius = (int) $this->opt("client-radius", "16");
 		$entities = (int) $this->opt("entities", "0");
 		$items = (int) $this->opt("items", "0");
@@ -199,7 +219,7 @@ class Main extends PluginBase implements Listener{
 
 		$server->getPluginManager()->registerEvents($this, $this);
 		$this->getScheduler()->scheduleRepeatingTask(new ClosureTask(fn() => $this->onTick($entities, $items)), 1);
-		$this->getLogger()->info("players=$playerCount view=$viewRadius tick-radius=$tickRadius per-tick=$perTick protocols=" . count($this->converters) . " entities=$entities items=$items");
+		$this->getLogger()->info("movement=$movement speed=" . round($speed * 20, 1) . " blocks/s players=$playerCount view=$viewRadius tick-radius=$tickRadius per-tick=$perTick protocols=" . count($this->converters) . " entities=$entities items=$items");
 	}
 
 	public function onChunkLoad(ChunkLoadEvent $event) : void{
@@ -249,6 +269,7 @@ class Main extends PluginBase implements Listener{
 			$this->saves++;
 			$this->saveStartedAt = null;
 		}
+		// "second" in the trace is ticks / 20; wall_s is real time since the first tick
 		if($this->tick % 20 === 0 && $this->opt("trace", "0") === "1"){
 			$this->trace($server->getDataPath() . "trace.csv");
 		}
@@ -264,8 +285,19 @@ class Main extends PluginBase implements Listener{
 		}
 		$this->lastHr = $now;
 
+		if($this->firstTickHr === 0){
+			$this->firstTickHr = $now;
+			$this->lastMoveHr = $now;
+		}
+		// steps of `speed` blocks to move this tick: one per tick, or one per 50 ms of real time since the last tick
+		$steps = $this->wallMovement ? ($now - $this->lastMoveHr) / 50e6 : 1.0;
+		$this->lastMoveHr = $now;
+		$this->distance += $steps * $this->speed;
+		if($this->measuring){
+			$this->distanceMeasured += $steps * $this->speed;
+		}
 		foreach($this->players as $p){
-			$p->tick();
+			$p->tick($steps);
 		}
 
 		$world = $server->getWorldManager()->getDefaultWorld();
@@ -283,7 +315,14 @@ class Main extends PluginBase implements Listener{
 			}
 		}
 
-		if($this->tick === $this->warmupTicks){
+		if($this->wallMovement){
+			$startMeasuring = !$this->measuring && $this->wallStart === 0 && $now - $this->firstTickHr >= $this->warmupTicks * 50e6;
+			$stopMeasuring = $this->measuring && $now - $this->wallStart >= $this->measureTicks * 50e6;
+		}else{
+			$startMeasuring = $this->tick === $this->warmupTicks;
+			$stopMeasuring = $this->tick === $this->warmupTicks + $this->measureTicks;
+		}
+		if($startMeasuring){
 			$this->measuring = true;
 			$this->cpuStart = self::cpuSeconds();
 			$this->wallStart = $now;
@@ -291,7 +330,7 @@ class Main extends PluginBase implements Listener{
 			if($this->opt("timings", "0") === "1" && class_exists(TimingsBreakdown::class)){
 				TimingsHandler::setEnabled();
 			}
-		}elseif($this->tick === $this->warmupTicks + $this->measureTicks){
+		}elseif($stopMeasuring){
 			$this->measuring = false;
 			$this->finish($world, $now);
 		}
@@ -350,9 +389,11 @@ class Main extends PluginBase implements Listener{
 			count($lastTicks) > 0 ? round(array_sum($lastTicks) / count($lastTicks), 2) : 0,
 			count($lastTicks) > 0 ? round(max($lastTicks), 1) : 0,
 			round($this->saveMsThisSecond, 1),
+			round((hrtime(true) - $this->firstTickHr) / 1e9, 1),
+			round($this->distance),
 		];
 		if(!is_file($file)){
-			file_put_contents($file, "second,mem_mb,mem_used_mb,loaded_chunks,populated_chunks,chunks_with_loader,unload_queue,unload_waiting_30s,population_requests,population_queue,population_running,locked_chunks,async_queued,populated_total,guard_active,guard_unloaded,guard_unload_ms_total,tick_ms_mean_1s,tick_ms_max_1s,world_save_ms_1s\n");
+			file_put_contents($file, "second,mem_mb,mem_used_mb,loaded_chunks,populated_chunks,chunks_with_loader,unload_queue,unload_waiting_30s,population_requests,population_queue,population_running,locked_chunks,async_queued,populated_total,guard_active,guard_unloaded,guard_unload_ms_total,tick_ms_mean_1s,tick_ms_max_1s,world_save_ms_1s,wall_s,blocks_moved\n");
 		}
 		file_put_contents($file, implode(",", $row) . "\n", FILE_APPEND);
 	}
@@ -437,6 +478,10 @@ class Main extends PluginBase implements Listener{
 			"ticks" => count($this->tickMs),
 			"wall_s" => round($wall, 2),
 			"tps" => round(count($this->tickMs) / max(0.001, $wall), 2),
+			"movement" => $this->wallMovement ? "wall" : "tick",
+			"speed_set_bps" => round($this->speed * 20, 2),
+			// blocks per second of real time every player really moved during the measurement
+			"speed_effective_bps" => round($this->distanceMeasured / max(0.001, $wall), 2),
 			"mspt_mean" => round(array_sum($sorted) / max(1, count($sorted)), 3),
 			"mspt_p50" => round(self::percentile($sorted, 50), 3),
 			"mspt_p95" => round(self::percentile($sorted, 95), 3),
@@ -513,17 +558,20 @@ final class SimPlayer{
 		$this->selector = new ChunkSelector();
 	}
 
-	private int $ticks = 0;
+	private float $steps = 0.0;
 
-	public function tick() : void{
-		// --fenixbench.reverse-every=N: walk back and forth (turn around every N ticks), so chunks leave and re-enter
-		// the view area over and over
-		if($this->reverseEvery > 0 && ++$this->ticks % $this->reverseEvery === 0){
+	/** @param float $steps how far to move, in units of the per-tick speed (1 = one tick at 20 TPS) */
+	public function tick(float $steps = 1.0) : void{
+		// --fenixbench.reverse-every=N: walk back and forth (turn around every N steps, i.e. N ticks at 20 TPS), so chunks
+		// leave and re-enter the view area over and over
+		$before = $this->steps;
+		$this->steps += $steps;
+		if($this->reverseEvery > 0 && floor($this->steps / $this->reverseEvery) > floor($before / $this->reverseEvery)){
 			$this->dx = -$this->dx;
 			$this->dz = -$this->dz;
 		}
-		$this->x += $this->dx;
-		$this->z += $this->dz;
+		$this->x += $this->dx * $steps;
+		$this->z += $this->dz * $steps;
 		$cx = ((int) floor($this->x)) >> 4;
 		$cz = ((int) floor($this->z)) >> 4;
 		if($cx !== $this->lastChunkX || $cz !== $this->lastChunkZ){

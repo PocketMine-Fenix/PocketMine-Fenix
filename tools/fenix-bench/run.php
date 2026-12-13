@@ -26,6 +26,12 @@ declare(strict_types=1);
  *
  * Usage:
  *   php tools/fenix-bench/run.php --work=<dir> [--suite=settings] [--only=a,b] [--repeat=3] [--warmup=20] [--measure=60] [--port=19182]
+ *       [--movement=wall|tick]
+ *
+ * --movement=wall (default): simulated players move `speed` x 20 blocks per second of real time whatever the TPS, and
+ * --warmup / --measure are seconds of real time. --movement=tick: the mode used before 2026-12-13, `speed` blocks per
+ * tick and durations in ticks, so players slow down when the server does (a "40 blocks/s" run at 8 TPS really moved
+ * at 16 blocks/s). Every result has speed_set_bps and speed_effective_bps.
  *
  * For every variant of the chosen suite it creates a fresh server folder under <work>, copies the fixed benchmark world
  * into it (generated once, seed 20261128), writes pocketmine.yml / server.properties with the variant's overrides,
@@ -38,7 +44,7 @@ declare(strict_types=1);
  */
 
 $root = dirname(__DIR__, 2);
-$opts = getopt("", ["work:", "suite::", "only::", "repeat::", "warmup::", "measure::", "cores::", "port::", "interleave", "list"]);
+$opts = getopt("", ["work:", "suite::", "only::", "repeat::", "warmup::", "measure::", "cores::", "port::", "movement::", "interleave", "list"]);
 
 /**
  * @param array<string, mixed> $opts
@@ -63,6 +69,11 @@ $interleave = isset($opts["interleave"]);
 // --port=N: server port of the benchmark servers (N and N+1 for IPv6), to run two benchmarks side by side
 define("BENCH_PORT", (int) option($opts, "port", "19182"));
 const WORK_MARKER = ".fenix-bench-work";
+$movement = option($opts, "movement", "wall");
+if($movement !== "wall" && $movement !== "tick"){
+	fwrite(STDERR, "--movement must be wall or tick\n");
+	exit(1);
+}
 
 const SEED = "20261128";
 
@@ -70,7 +81,7 @@ const SEED = "20261128";
  * Base load: 10 simulated players walking (4.3 blocks/s) 160 blocks around spawn, client asking for 16 chunks,
  * 60 wandering mobs and 300 dropped items, one protocol. Each variant changes exactly one thing.
  */
-$base = ["players" => "10", "spread" => "160", "speed" => "0.2158", "client-radius" => "16", "entities" => "60", "items" => "300", "protocols" => "1", "fresh" => "0"];
+$base = ["players" => "10", "spread" => "160", "speed" => "0.2158", "client-radius" => "16", "entities" => "60", "items" => "300", "protocols" => "1", "fresh" => "0", "movement" => $movement];
 
 $suites = [
 	"settings" => [
@@ -144,14 +155,25 @@ $suites = [
 	// 5 minutes. Measured 2026-12-13 (peak memory PHP allocated, limit 1024 MB): p10-v40-long crashes after 21 s without
 	// the guard and peaked at 868 MB with it; p5-v34-long survives without the guard but reaches 948 MB (93%), and
 	// peaked at 800 MB with it. The bounds sit ~6-10% above the guarded peaks and below the unguarded ones.
+	// These use the old per-tick movement (pinned below): players slow down with the server, so the guarded p10-v40 run
+	// really moved at ~16 blocks/s (8 TPS) and p5-v34 at ~31. At real 40 blocks/s see "oom-wall". The bounds were set
+	// with the 1-2 s grace of the first version and were not re-measured after the grace became 1-10 s.
 	"oom-long" => [
-		"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 920]],
-		"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 880]],
+		"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "expect" => ["max_mem_mb" => 920]],
+		"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "expect" => ["max_mem_mb" => 880]],
 	],
-	// "Before": the same cases with the guard switched off through its setting.
+	// The fast-travel evidence (2026-12-13, second review): players move by real time, so "40 blocks/s" is 40 blocks per
+	// second even when the server falls behind. Guard on (defaults) and off, 3 minutes for p10-v40, 5 for p5-v34.
+	"oom-wall" => [
+		"p10-v40-3min-on" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "180"]],
+		"p10-v40-3min-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "180"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+		"p5-v34-5min-on" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"]],
+		"p5-v34-5min-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+	],
+	// "Before" of oom-long: the same cases with the guard switched off through its setting (per-tick movement too).
 	"oom-before" => [
-		"p10-v40-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
-		"p5-v34-long-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+		"p10-v40-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+		"p5-v34-long-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
 	],
 	// A server that stays above the guard's threshold for good (start-percent 10): players on the fixed world walking
 	// back and forth (turning every 5 s), so chunks leave and re-enter their view all the time. Compare with the guard off.

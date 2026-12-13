@@ -21,9 +21,6 @@ namespace pocketmine\fenix\world;
 
 use pocketmine\fenix\lang\FenixLanguage;
 use pocketmine\Server;
-use pocketmine\world\format\Chunk;
-use pocketmine\world\World;
-use function abs;
 use function array_keys;
 use function array_pop;
 use function array_reverse;
@@ -38,7 +35,9 @@ use function memory_get_usage;
 use function microtime;
 use function min;
 use function preg_match;
+use function round;
 use function strtoupper;
+use function trim;
 
 /**
  * Keeps players who move fast over new terrain (elytra with rockets ~33 blocks/s, boats on ice 40-72 blocks/s) from
@@ -50,15 +49,23 @@ use function strtoupper;
  * unloads, which wait the same 30 seconds.
  *
  * When the memory PHP is really using reaches start-percent of the hard limit (`memory.chunk-memory-guard` in
- * pocketmine.yml, 55% by default), this unloads chunks that have been unused for one to two seconds instead of 30,
- * oldest first and taking turns between worlds, every tick within a budget (UNLOADS_PER_TICK chunks and a time that
- * grows with the pressure, much more when the allocated memory nears the limit), and stops below stop-percent (50%).
+ * pocketmine.yml, 55% by default), this unloads chunks that have had no chunk loader for a grace time instead of 30
+ * seconds. The grace time shrinks with the pressure (graceSeconds()): 10 seconds at start-percent, down to 1 second as
+ * the memory PHP has allocated nears EMERGENCY_ALLOCATED_FRACTION of the limit. Oldest first and taking turns between
+ * worlds, every tick within a budget (UNLOADS_PER_TICK chunks and a time that grows with the pressure, much more when
+ * the allocated memory nears the limit), and it stops below stop-percent (50%).
+ *
  * Unloads go through World::unloadChunk(), so chunks are saved and ChunkUnloadEvent is fired as usual (an exception
  * from saving or from a plugin propagates exactly as it does from upstream's own unloads); a chunk whose unload a
  * plugin cancels is left alone for REFUSED_RETRY_TICKS. Never touched: chunks with a chunk loader (players,
- * population in progress), spawn chunks, locked chunks, and chunks with unsaved block or biome changes in a world
- * whose autosave is off (upstream discards those on unload too, but only after 30 s; entity and tile changes do not
- * mark a chunk dirty, so they are not covered). Below the threshold, and with the setting off, nothing changes.
+ * population in progress, plugins that registered one), spawn chunks, locked chunks, and chunks with unsaved block or
+ * biome changes in a world whose autosave is off (upstream discards those on unload too, but only after 30 s; entity
+ * and tile changes do not mark a chunk dirty, so they are not covered). Below the threshold, and with the setting off,
+ * nothing changes.
+ *
+ * Plugins: as upstream, a chunk a plugin reads or edits over several ticks must be held with a ChunkLoader
+ * (World::registerChunkLoader()) or World::lockChunk(); without one, World::getBlockAt() returns air and getChunk()
+ * null once the chunk was unloaded. Upstream's 30 seconds hid a missing loader; under memory pressure this does not.
  */
 final class ChunkMemoryGuard{
 	/** At most this many unloads per tick (the same number World::unloadChunks() allows)... */
@@ -81,20 +88,36 @@ final class ChunkMemoryGuard{
 	public const EMERGENCY_ALLOCATED_FRACTION = 0.80;
 	public const EMERGENCY_MS_PER_TICK = 150.0;
 	/**
-	 * Looking for unused chunks walks every loaded chunk, so it is done at most once per second. A chunk is only
-	 * unloaded when two scans in a row found it unused, so it has been unused for at least this long.
+	 * How long a chunk must have had no chunk loader before the guard unloads it: MAX_GRACE_SECONDS while the memory is
+	 * at start-percent, shrinking linearly to MIN_GRACE_SECONDS as the allocated memory reaches
+	 * EMERGENCY_ALLOCATED_FRACTION of the limit (see graceSeconds()). Counted in server ticks (20 per second), so a plugin
+	 * that works on a chunk over a number of ticks gets the same margin when the server is lagging.
+	 */
+	public const MAX_GRACE_SECONDS = 10.0;
+	public const MIN_GRACE_SECONDS = 1.0;
+	public const TICKS_PER_SECOND = 20;
+	/**
+	 * Looking for unused chunks walks every loaded chunk, so it is done at most once per second; how long each chunk has
+	 * been unused is known to within this interval.
 	 */
 	public const SCAN_EVERY_TICKS = 20;
 	/** A chunk whose unload was cancelled (ChunkUnloadEvent) is not tried again for this long (30 s). */
 	public const REFUSED_RETRY_TICKS = 600;
-	/** At most one warning per this many seconds, and only when chunks were unloaded since the previous one. */
+	/**
+	 * Logging: one WARNING per episode, when chunks are first unloaded early; an episode starts when the guard becomes
+	 * active after having been inactive for at least WARN_EVERY_SECONDS (memory hovering around the thresholds goes in
+	 * and out every few seconds: that is the same episode). While it lasts, a NOTICE at most every REMIND_EVERY_SECONDS,
+	 * and only if chunks were unloaded since the previous message.
+	 */
 	public const WARN_EVERY_SECONDS = 600;
+	public const REMIND_EVERY_SECONDS = 3600;
 
 	public const RESULT_UNLOADED = 1;
 	public const RESULT_REFUSED = 2;
 	public const RESULT_SKIPPED = 3;
 
 	private static ?ChunkMemoryGuardSettings $settings = null;
+	private static ?ChunkMemoryGuardWorlds $worlds = null;
 	private static bool $active = false;
 	private static int $ticks = 0;
 	private static int $lastScan = -self::SCAN_EVERY_TICKS;
@@ -105,21 +128,24 @@ final class ChunkMemoryGuard{
 	 */
 	private static array $queues = [];
 	/**
-	 * world id => chunk hash => true: the chunks the previous scan found unused
-	 * @var true[][]
-	 * @phpstan-var array<int, array<int, true>>
+	 * world id => chunk hash => tick of the first scan (of the ones in a row) that found it unused
+	 * @var int[][]
+	 * @phpstan-var array<int, array<int, int>>
 	 */
-	private static array $previousUnused = [];
+	private static array $unusedSince = [];
 	/**
 	 * world id => chunk hash => tick from which it may be tried again
 	 * @var int[][]
 	 * @phpstan-var array<int, array<int, int>>
 	 */
 	private static array $refusedUntil = [];
-	private static bool $warningPending = false;
-	private static float $lastWarning = -self::WARN_EVERY_SECONDS;
+	private static bool $episodeLogged = false;
+	/** when the guard was last active (an activation more than WARN_EVERY_SECONDS later starts a new episode) */
+	private static float $lastActive = -self::WARN_EVERY_SECONDS;
+	private static float $lastMessage = -self::REMIND_EVERY_SECONDS;
+	private static bool $limitProblemLogged = false;
 	private static int $unloaded = 0;
-	private static int $unloadedSinceWarning = 0;
+	private static int $unloadedSinceMessage = 0;
 	private static int $refused = 0;
 	private static int $unloadNs = 0;
 	private static int $scanNs = 0;
@@ -131,7 +157,7 @@ final class ChunkMemoryGuard{
 	}
 
 	/**
-	 * Hook for FenixHooks::onTick(). While memory is fine this only reads PHP's memory counter; with the setting off it
+	 * Hook for FenixHooks::onTick(). While memory is fine this only reads PHP's memory counters; with the setting off it
 	 * does nothing at all.
 	 */
 	public static function tick(Server $server) : void{
@@ -139,25 +165,55 @@ final class ChunkMemoryGuard{
 		if(!$settings->enabled || !$server->isRunning()){
 			return;
 		}
-		++self::$ticks;
 		$limit = self::memoryLimitBytes();
-		$used = memory_get_usage(false);
+		if($limit === 0 && !self::$limitProblemLogged){
+			self::$limitProblemLogged = true;
+			$ini = ini_get("memory_limit");
+			if(!self::isUnlimited($ini)){
+				$server->getLogger()->warning(self::language($server)->get("pocketmine.fenix.world.memoryGuardNoLimit", ["value" => is_string($ini) ? $ini : "?"]));
+			}
+		}
+		self::step(
+			$settings,
+			$limit,
+			memory_get_usage(false),
+			memory_get_usage(true),
+			microtime(true),
+			self::$worlds ??= new ChunkMemoryGuardWorldManager($server->getWorldManager()),
+			$server->getLogger(),
+			static fn(string $key, array $params) : string => self::language($server)->get($key, $params)
+		);
+	}
+
+	private static function language(Server $server) : FenixLanguage{
+		return new FenixLanguage($server->getLanguage()->getLang());
+	}
+
+	/**
+	 * The body of tick(), with everything it reads from the server passed in.
+	 *
+	 * @internal tick() is the entry point; this is public so tests can drive the guard without a Server
+	 * @phpstan-param \Closure(string, array<string, string>) : string $translate
+	 */
+	public static function step(ChunkMemoryGuardSettings $settings, int $limit, int $used, int $allocated, float $now, ChunkMemoryGuardWorlds $worlds, \Logger $logger, \Closure $translate) : void{
+		++self::$ticks;
 		$active = self::shouldBeActive($settings, self::$active, $used, $limit);
 		if($active !== self::$active){
 			self::$active = $active;
 			self::$queues = [];
-			self::$previousUnused = [];
-			if($active){
-				self::$warningPending = true;
-			}else{
+			self::$unusedSince = [];
+			if($active && $now - self::$lastActive >= self::WARN_EVERY_SECONDS){
+				self::$episodeLogged = false; // memory was fine for a while: a new episode, worth a new warning
+			}
+			if(!$active){
 				self::$refusedUntil = [];
-				$server->getLogger()->debug("Chunk memory guard: main-thread memory back below the stop threshold (" . intdiv($used, 1048576) . " MB), " . self::$unloaded . " chunks unloaded early so far");
+				$logger->debug("Chunk memory guard: main-thread memory back below the stop threshold (" . intdiv($used, 1048576) . " MB), " . self::$unloaded . " chunks unloaded early so far");
 			}
 		}
 		if(!self::$active){
 			return;
 		}
-		self::maybeWarn($server, $used, $limit);
+		self::$lastActive = $now;
 
 		if(count(self::$queues) === 0){
 			if(self::$ticks - self::$lastScan < self::SCAN_EVERY_TICKS){
@@ -165,27 +221,15 @@ final class ChunkMemoryGuard{
 			}
 			self::$lastScan = self::$ticks;
 			$scanStart = hrtime(true);
-			self::$queues = self::scan($server);
+			self::$queues = self::scan($worlds, self::graceTicks($settings, $used, $limit, $allocated));
 			self::$scanNs += hrtime(true) - $scanStart;
 		}
 
 		$start = hrtime(true);
-		$deadline = $start + (int) (self::budgetMilliseconds($settings, $used, $limit, memory_get_usage(true)) * 1e6);
-		$worldManager = $server->getWorldManager();
+		$deadline = $start + (int) (self::budgetMilliseconds($settings, $used, $limit, $allocated) * 1e6);
 		$result = self::unloadFromQueues(
 			self::$queues,
-			static function(int $worldId, int $hash) use ($worldManager) : int{
-				$world = $worldManager->getWorld($worldId);
-				if($world === null || !$world->isLoaded()){
-					return self::RESULT_SKIPPED;
-				}
-				World::getXZ($hash, $x, $z);
-				if(!$world->isChunkLoaded($x, $z) || !self::isUnloadable($world, $x, $z)){
-					return self::RESULT_SKIPPED;
-				}
-				// unloadChunk() saves the chunk (when autosave is on) and fires ChunkUnloadEvent, like upstream's unloads
-				return $world->unloadChunk($x, $z, true) ? self::RESULT_UNLOADED : self::RESULT_REFUSED;
-			},
+			static fn(int $worldId, int $hash) : int => $worlds->unload($worldId, $hash),
 			self::UNLOADS_PER_TICK,
 			static fn() : bool => hrtime(true) < $deadline
 		);
@@ -193,9 +237,11 @@ final class ChunkMemoryGuard{
 			self::$refusedUntil[$worldId][$hash] = self::$ticks + self::REFUSED_RETRY_TICKS;
 		}
 		self::$unloaded += $result["unloaded"];
-		self::$unloadedSinceWarning += $result["unloaded"];
+		self::$unloadedSinceMessage += $result["unloaded"];
 		self::$refused += count($result["refused"]);
 		self::$unloadNs += hrtime(true) - $start;
+
+		self::maybeLog($logger, $translate, $now, $used, $limit);
 	}
 
 	private static function loadSettings(Server $server) : ChunkMemoryGuardSettings{
@@ -206,23 +252,29 @@ final class ChunkMemoryGuard{
 		return $settings;
 	}
 
-	private static function maybeWarn(Server $server, int $used, int $limit) : void{
-		if(!self::$warningPending && self::$unloadedSinceWarning === 0){
-			return; // active but nothing to do (memory outside chunks is above the threshold): stay quiet
+	/**
+	 * @phpstan-param \Closure(string, array<string, string>) : string $translate
+	 */
+	private static function maybeLog(\Logger $logger, \Closure $translate, float $now, int $used, int $limit) : void{
+		if(self::$unloadedSinceMessage === 0){
+			return; // nothing unloaded early since the last message (memory outside chunks is high): nothing to say
 		}
-		$now = microtime(true);
-		if($now - self::$lastWarning < self::WARN_EVERY_SECONDS){
-			return;
-		}
-		self::$lastWarning = $now;
-		self::$warningPending = false;
-		$lang = new FenixLanguage($server->getLanguage()->getLang());
-		$server->getLogger()->warning($lang->get("pocketmine.fenix.world.memoryGuard", [
+		$params = [
 			"used" => (string) intdiv($used, 1048576),
 			"limit" => (string) intdiv($limit, 1048576),
-			"unloaded" => (string) self::$unloadedSinceWarning,
-		]));
-		self::$unloadedSinceWarning = 0;
+			"unloaded" => (string) self::$unloadedSinceMessage,
+			"minutes" => (string) (int) round(($now - self::$lastMessage) / 60),
+		];
+		if(!self::$episodeLogged){
+			self::$episodeLogged = true;
+			$logger->warning($translate("pocketmine.fenix.world.memoryGuard", $params));
+		}elseif($now - self::$lastMessage >= self::REMIND_EVERY_SECONDS){
+			$logger->notice($translate("pocketmine.fenix.world.memoryGuardStill", $params));
+		}else{
+			return;
+		}
+		self::$lastMessage = $now;
+		self::$unloadedSinceMessage = 0;
 	}
 
 	/**
@@ -239,74 +291,54 @@ final class ChunkMemoryGuard{
 		return $autoSave || !$terrainDirty;
 	}
 
-	private static function isUnloadable(World $world, int $x, int $z, ?bool $spawnChunk = null) : bool{
-		return self::mayUnload(
-			$world->isChunkInUse($x, $z),
-			$spawnChunk ?? $world->isSpawnChunk($x, $z),
-			$world->isChunkLocked($x, $z),
-			$world->getAutoSave(),
-			$world->getChunk($x, $z)?->isTerrainDirty()
-		);
-	}
-
 	/**
 	 * @return int[][] world id => chunk hashes to unload, the next one at the end
 	 * @phpstan-return array<int, list<int>>
 	 */
-	private static function scan(Server $server) : array{
-		$unusedByWorld = [];
+	private static function scan(ChunkMemoryGuardWorlds $worlds, int $graceTicks) : array{
 		$refused = [];
-		foreach($server->getWorldManager()->getWorlds() as $world){
-			$worldId = $world->getId();
-			$refused[$worldId] = [];
-			foreach(self::$refusedUntil[$worldId] ?? [] as $hash => $until){
+		foreach(self::$refusedUntil as $worldId => $chunks){
+			foreach($chunks as $hash => $until){
 				if($until > self::$ticks){
 					$refused[$worldId][$hash] = $until; // drop the expired ones
 				}
 			}
-			$unused = [];
-			// same as World::isSpawnChunk(), computed once per world instead of once per chunk
-			$spawn = $world->getSpawnLocation();
-			$spawnX = ((int) $spawn->x) >> Chunk::COORD_BIT_SIZE;
-			$spawnZ = ((int) $spawn->z) >> Chunk::COORD_BIT_SIZE;
-			foreach($world->getLoadedChunks() as $hash => $_){
-				if(isset($refused[$worldId][$hash])){
-					continue;
-				}
-				World::getXZ($hash, $x, $z);
-				if(self::isUnloadable($world, $x, $z, abs($x - $spawnX) <= 1 && abs($z - $spawnZ) <= 1)){
-					$unused[] = $hash;
-				}
-			}
-			$unusedByWorld[$worldId] = $unused;
 		}
-		self::$refusedUntil = $refused; // also forgets worlds that were unloaded
-		[$queues, self::$previousUnused] = self::selectCandidates($unusedByWorld, self::$previousUnused);
+		$unusedByWorld = $worlds->findUnloadable($refused);
+		$kept = [];
+		foreach($unusedByWorld as $worldId => $_){
+			if(isset($refused[$worldId])){
+				$kept[$worldId] = $refused[$worldId];
+			}
+		}
+		self::$refusedUntil = $kept; // also forgets worlds that were unloaded
+		[$queues, self::$unusedSince] = self::selectCandidates($unusedByWorld, self::$unusedSince, self::$ticks, $graceTicks);
 		return $queues;
 	}
 
 	/**
-	 * Only chunks the previous scan also found unused are candidates (so a chunk is unused for at least one scan
-	 * interval before it goes, which spares chunks a plugin loads and uses for a moment). Within a world the order is
-	 * the order the chunks were loaded in, oldest first.
+	 * Candidates are the chunks every scan since at least $graceTicks ago found unused (a chunk that was in use at one
+	 * scan starts over). Within a world the order is the order the chunks were loaded in, oldest first. The first scan
+	 * after switching on never selects anything.
 	 *
-	 * @param int[][]  $unusedByWorld world id => unused chunk hashes in load order
-	 * @param true[][] $previous      world id => chunk hash => true, from the previous scan
-	 * @phpstan-param array<int, list<int>>          $unusedByWorld
-	 * @phpstan-param array<int, array<int, true>>   $previous
+	 * @param int[][] $unusedByWorld world id => unused chunk hashes in load order
+	 * @param int[][] $unusedSince   world id => chunk hash => tick, from the previous scan
+	 * @phpstan-param array<int, list<int>>        $unusedByWorld
+	 * @phpstan-param array<int, array<int, int>>  $unusedSince
 	 *
-	 * @return array{0: int[][], 1: true[][]} the queues (world id => hashes, next one at the end) and the new "previous"
-	 * @phpstan-return array{0: array<int, list<int>>, 1: array<int, array<int, true>>}
+	 * @return array{0: int[][], 1: int[][]} the queues (world id => hashes, next one at the end) and the new $unusedSince
+	 * @phpstan-return array{0: array<int, list<int>>, 1: array<int, array<int, int>>}
 	 */
-	public static function selectCandidates(array $unusedByWorld, array $previous) : array{
+	public static function selectCandidates(array $unusedByWorld, array $unusedSince, int $now, int $graceTicks) : array{
 		$queues = [];
 		$seen = [];
 		foreach($unusedByWorld as $worldId => $hashes){
 			$queue = [];
 			$seen[$worldId] = [];
 			foreach($hashes as $hash){
-				$seen[$worldId][$hash] = true;
-				if(isset($previous[$worldId][$hash])){
+				$since = $unusedSince[$worldId][$hash] ?? $now;
+				$seen[$worldId][$hash] = $since;
+				if($since < $now && $now - $since >= $graceTicks){
 					$queue[] = $hash;
 				}
 			}
@@ -377,6 +409,30 @@ final class ChunkMemoryGuard{
 	}
 
 	/**
+	 * How long a chunk must have been unused before the guard unloads it: MAX_GRACE_SECONDS when the memory (the larger of
+	 * used and allocated; allocated is never smaller in practice) is at or below start-percent of the limit, falling in a
+	 * straight line to MIN_GRACE_SECONDS at EMERGENCY_ALLOCATED_FRACTION, and MIN_GRACE_SECONDS above it. With a
+	 * start-percent at or above the emergency level it is MAX_GRACE_SECONDS below that level and MIN_GRACE_SECONDS from it.
+	 */
+	public static function graceSeconds(ChunkMemoryGuardSettings $settings, int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : float{
+		if($limitBytes <= 0){
+			return self::MAX_GRACE_SECONDS;
+		}
+		$fraction = max($usedBytes, $allocatedBytes) / $limitBytes;
+		$span = self::EMERGENCY_ALLOCATED_FRACTION - $settings->startFraction;
+		if($span <= 0.0){
+			return $fraction >= self::EMERGENCY_ALLOCATED_FRACTION ? self::MIN_GRACE_SECONDS : self::MAX_GRACE_SECONDS;
+		}
+		$pressure = max(0.0, min(1.0, ($fraction - $settings->startFraction) / $span));
+		return self::MAX_GRACE_SECONDS - (self::MAX_GRACE_SECONDS - self::MIN_GRACE_SECONDS) * $pressure;
+	}
+
+	/** graceSeconds() in server ticks, at least one scan interval. */
+	public static function graceTicks(ChunkMemoryGuardSettings $settings, int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : int{
+		return max(self::SCAN_EVERY_TICKS, (int) round(self::graceSeconds($settings, $usedBytes, $limitBytes, $allocatedBytes) * self::TICKS_PER_SECOND));
+	}
+
+	/**
 	 * Starts at the start fraction of the limit, stops below the stop fraction (the gap avoids switching on and off
 	 * every second). Never active without a limit or with the setting off.
 	 */
@@ -387,7 +443,10 @@ final class ChunkMemoryGuard{
 		return $usedBytes >= $limitBytes * ($active ? $settings->stopFraction : $settings->startFraction);
 	}
 
-	/** The PHP memory limit of the main thread in bytes (set from memory.main-hard-limit); 0 when unlimited or unknown. */
+	/**
+	 * The PHP memory limit of the main thread in bytes (PocketMine sets it from memory.main-hard-limit as "<n>M", or -1
+	 * for no limit); 0 when unlimited or not understood. tick() logs once when a limit is set but not understood.
+	 */
 	public static function memoryLimitBytes(?string $iniValue = null) : int{
 		$value = $iniValue ?? ini_get("memory_limit");
 		if($iniValue === null && $value === self::$cachedIni){
@@ -408,6 +467,11 @@ final class ChunkMemoryGuard{
 			self::$cachedLimit = $bytes;
 		}
 		return $bytes;
+	}
+
+	/** Whether a memory_limit value means "no limit" (-1, what PocketMine sets for memory.main-hard-limit: 0). */
+	public static function isUnlimited(string|false $iniValue) : bool{
+		return $iniValue !== false && trim($iniValue) === "-1";
 	}
 
 	/** The settings in use (read from pocketmine.yml on the first tick), or null before the first tick. */
@@ -444,16 +508,19 @@ final class ChunkMemoryGuard{
 	 */
 	public static function reset(?ChunkMemoryGuardSettings $settings = null) : void{
 		self::$settings = $settings;
+		self::$worlds = null;
 		self::$active = false;
 		self::$ticks = 0;
 		self::$lastScan = -self::SCAN_EVERY_TICKS;
 		self::$queues = [];
-		self::$previousUnused = [];
+		self::$unusedSince = [];
 		self::$refusedUntil = [];
-		self::$warningPending = false;
-		self::$lastWarning = -self::WARN_EVERY_SECONDS;
+		self::$episodeLogged = false;
+		self::$lastActive = -self::WARN_EVERY_SECONDS;
+		self::$lastMessage = -self::REMIND_EVERY_SECONDS;
+		self::$limitProblemLogged = false;
 		self::$unloaded = 0;
-		self::$unloadedSinceWarning = 0;
+		self::$unloadedSinceMessage = 0;
 		self::$refused = 0;
 		self::$unloadNs = 0;
 		self::$scanNs = 0;
