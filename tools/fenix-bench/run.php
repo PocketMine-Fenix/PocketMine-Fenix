@@ -345,7 +345,11 @@ function loadResults(string $file) : array{
 			if(is_array($runs)){
 				foreach($runs as $run){
 					if(is_array($run)){
-						$list[] = $run;
+						$entry = [];
+						foreach(array_keys($run) as $key){
+							$entry[(string) $key] = $run[$key]; //JSON object keys; numeric ones decode as int
+						}
+						$list[] = $entry;
 					}
 				}
 			}
