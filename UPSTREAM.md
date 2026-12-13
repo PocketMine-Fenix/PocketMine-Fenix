@@ -251,9 +251,12 @@ Troubleshooting a client that cannot join:
   the real client (default, LAN-only and loopback-only `advertise-addresses`, and a 15 s data channel
   timeout through the test plugin next to the probe).
 - `tests/phpunit/fenix/multiversion/smoke/nethernet-real-client-trials.php` runs that procedure: a fresh
-  server from source per trial, conditions interleaved, the person only presses Play; it reads the
-  NetherNet DEBUG lines (`<peer>: POST /v1/join/<id> -> <status>`, `Session N opened for network id`,
-  `Negotiation for <id> failed:`) and the Fenix WARNING, so a change to those messages needs a change there.
+  server from source per trial, conditions interleaved, the person only presses Play. Its log parser,
+  `tests/phpunit/fenix/multiversion/smoke/NetherNetTrialObservation.php` (tested with fixture lines in
+  `NetherNetTrialObservationTest.php`), reads the NetherNet DEBUG lines (`Signaling connection opened from <peer>`,
+  `<peer>: POST /v1/join/<id> -> <status>`, `Session N opened for network id`, `Negotiation for <id> failed:`), the
+  Fenix WARNING, PocketMine's `logged in with entity id` line and the test plugin's `Data channel timeout: 15 s`, so a
+  change to those messages needs a change there.
 - A first attempt can fail on the client with a "multiplayer services" error and nothing in the
   server log; retrying after a minute or two has worked.
 
