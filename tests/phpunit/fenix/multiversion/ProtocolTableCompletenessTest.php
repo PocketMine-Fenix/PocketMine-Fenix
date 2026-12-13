@@ -21,6 +21,8 @@ namespace pocketmine\fenix\multiversion;
 
 use PHPUnit\Framework\TestCase;
 use pocketmine\data\bedrock\BedrockDataFiles;
+use pocketmine\data\bedrock\DataDrivenBlockPalette;
+use pocketmine\data\bedrock\item\BlockItemIdMap;
 use pocketmine\data\bedrock\ItemTagToIdMap;
 use pocketmine\data\bedrock\WorldDataVersions;
 use pocketmine\fenix\multiversion\fixture\KnownProtocols;
@@ -32,6 +34,7 @@ use pocketmine\network\mcpe\protocol\serializer\NetworkNbtSerializer;
 use pocketmine\utils\Filesystem;
 use pocketmine\utils\Utils;
 use function array_diff;
+use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_unique;
@@ -72,19 +75,20 @@ final class ProtocolTableCompletenessTest extends TestCase{
 	 * @phpstan-var array<string, string> family => reason
 	 */
 	private const KNOWN_UNSELECTED_FAMILIES = [
-		"block_id_to_item_id_map" => "BlockItemIdMap always loads the unsuffixed (current) file for every protocol. " .
-			"ItemTranslator::fromNetworkId() then checks downgraded (old) item names against the current map and throws " .
-			"TypeConversionException('Item X is not a blockitem') for items renamed since (see ItemTranslationTest).",
 		"r12_to_current_block_map" => "Only the unsuffixed file is loaded (world-data upgrade path, not network); the suffixed copies are dead weight.",
 	];
 
 	/**
-	 * Data file family => per-protocol table that selects its suffix.
+	 * Data file family => per-protocol table that selects its suffix. "since" is the oldest protocol the table must
+	 * cover (null = every known protocol), for data that older clients never receive.
 	 *
-	 * @phpstan-return array<string, array{class: class-string, file: string, index: int|null}>
+	 * @phpstan-return array<string, array{class: class-string, file: string, index: int|null, since?: int}>
 	 */
 	private static function tables() : array{
 		return [
+			"block_id_to_item_id_map" => ["class" => BlockItemIdMap::class, "file" => BedrockDataFiles::BLOCK_ID_TO_ITEM_ID_MAP_JSON, "index" => null],
+			//the start game packet carries a data driven block palette since 1.26.50 (see PreSpawnPacketHandler)
+			"data_driven_blocks" => ["class" => DataDrivenBlockPalette::class, "file" => BedrockDataFiles::DATA_DRIVEN_BLOCKS_NBT, "index" => null, "since" => ProtocolInfo::PROTOCOL_1_26_50],
 			"canonical_block_states" => ["class" => BlockTranslator::class, "file" => BedrockDataFiles::CANONICAL_BLOCK_STATES_NBT, "index" => BlockTranslator::CANONICAL_BLOCK_STATES_PATH],
 			"block_state_meta_map" => ["class" => BlockTranslator::class, "file" => BedrockDataFiles::BLOCK_STATE_META_MAP_JSON, "index" => BlockTranslator::BLOCK_STATE_META_MAP_PATH],
 			"required_item_list" => ["class" => ItemTypeDictionaryFromDataHelper::class, "file" => BedrockDataFiles::REQUIRED_ITEM_LIST_JSON, "index" => null],
@@ -115,6 +119,15 @@ final class ProtocolTableCompletenessTest extends TestCase{
 		return $result;
 	}
 
+	/**
+	 * @phpstan-param array{since?: int} $table
+	 * @phpstan-return list<int>
+	 */
+	private static function requiredProtocols(array $table) : array{
+		$since = $table["since"] ?? null;
+		return array_values(array_filter(KnownProtocols::all(), static fn(int $protocolId) : bool => $since === null || $protocolId >= $since));
+	}
+
 	private static function suffixedPath(string $basePath, string $suffix) : string{
 		$extension = substr($basePath, (int) strrpos($basePath, "."));
 		return str_replace($extension, $suffix . $extension, $basePath);
@@ -139,14 +152,15 @@ final class ProtocolTableCompletenessTest extends TestCase{
 			self::markTestSkipped("{$table["class"]} has no PATHS table in this codebase");
 		}
 
-		$missing = array_values(array_diff(KnownProtocols::all(), array_keys($suffixes)));
+		$required = self::requiredProtocols($table);
+		$missing = array_values(array_diff($required, array_keys($suffixes)));
 		self::assertSame([], $missing, "{$table["class"]}::PATHS has no entry for protocol(s) " . implode(", ", $missing) . " ($family)");
 
 		$extra = array_values(array_diff(array_keys($suffixes), KnownProtocols::all()));
 		self::assertSame([], $extra, "{$table["class"]}::PATHS has entries for protocol(s) ProtocolInfo does not know: " . implode(", ", $extra));
 
 		$parsed = [];
-		foreach(KnownProtocols::all() as $protocolId){
+		foreach($required as $protocolId){
 			$path = self::suffixedPath($table["file"], $suffixes[$protocolId]);
 			self::assertFileExists($path, "$family for protocol $protocolId resolves to a missing file");
 			if(isset($parsed[$path])){
