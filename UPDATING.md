@@ -14,10 +14,12 @@ This guide is written for **three audiences**. Pick yours:
 
 ### How do I know which Minecraft versions my server accepts?
 
-Run this in your server folder:
+Run this in your server folder, with the PHP the installer put there (a `php` from elsewhere usually lacks the
+extensions PocketMine-Fenix needs):
 
 ```
-php PocketMine-Fenix.phar --version
+bin\php\php.exe PocketMine-Fenix.phar --version          (Windows)
+./bin/php7/bin/php PocketMine-Fenix.phar --version       (Linux/macOS)
 ```
 
 You will see something like:
