@@ -56,6 +56,10 @@ jobs:
 
       - name: Run ShellCheck
         uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38 #2.0.0
+        with:
+          #PocketMine-Fenix: same pin as upstream (NetherGamesMC/PocketMine-MP 938ab537c). Without it the action
+          #installs the newest ShellCheck, and a new release can fail this required check on unchanged files.
+          version: v0.11.0
 
   translations:
     name: Translation checks
