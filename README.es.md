@@ -259,7 +259,9 @@ Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar`
 <details>
 <summary><b>¿Puedo importar mundos de Java Edition?</b></summary>
 
-Los mundos antiguos de Java, sí: los de Java 1.12.2 o anteriores se convierten al formato Bedrock la primera vez que se cargan (se guarda una copia de los archivos originales). Importar mundos modernos de Java (1.18+) es **experimental**: muchos bloques todavía no se convierten bien, así que pruébalo solo con una copia de un mundo que no te importe perder.
+Los mundos antiguos de Java, sí: los de Java 1.12.2 o anteriores se convierten al formato Bedrock la primera vez que se cargan (se guarda una copia de los archivos originales). Importar mundos modernos de Java (1.18+) es **experimental** y está desactivado por defecto (`level-settings.experimental-java-import` en `pocketmine.yml`). Se convierten los bloques y biomas del Overworld, pero todavía no nada de lo que se guarda en una entidad de bloque o en una entidad: las camas pierden su color, las macetas quedan vacías, los cofres están pero vacíos y no se pueden usar, los carteles y estandartes quedan en blanco. No se importan los inventarios ni las posiciones de los jugadores (`playerdata`), ni el Nether ni el End. Pruébalo solo con una copia de un mundo que no te importe perder.
+
+Antes de convertir cualquier mundo en un formato antiguo (de Java o no), Fenix lo rechaza si la carpeta del mundo, una carpeta `<mundo>_converted` junto a ella o su destino de copia de seguridad contiene un enlace simbólico, una unión (junction) o un archivo especial, porque el conversor los seguiría. El registro dice qué hay que quitar.
 </details>
 
 <details>

@@ -258,7 +258,9 @@ Servers on **5.48.0 or older** must replace `PocketMine-Fenix.phar` by hand once
 <details>
 <summary><b>Can I import Java Edition worlds?</b></summary>
 
-Old Java worlds, yes: worlds from Java 1.12.2 or older are converted to the Bedrock format the first time they load (the original files are backed up). Importing modern Java worlds (1.18+) is **experimental**: many blocks don't convert correctly yet, so only try it on a copy of a world you don't mind losing.
+Old Java worlds, yes: worlds from Java 1.12.2 or older are converted to the Bedrock format the first time they load (the original files are backed up). Importing modern Java worlds (1.18+) is **experimental** and off by default (`level-settings.experimental-java-import` in `pocketmine.yml`). Blocks and biomes of the Overworld are converted, but not yet anything stored in a block entity or entity: beds lose their colour, flower pots come out empty, chests are there but empty and cannot be used, signs and banners are blank. Players' inventories and positions (`playerdata`), the Nether and the End are not imported. Only try it on a copy of a world you don't mind losing.
+
+Before any old-format world is converted (Java or not), Fenix refuses it if the world folder, a `<world>_converted` folder next to it or its backup destination contains a symbolic link, a junction or a special file, because the converter would follow them. The log says what to remove.
 </details>
 
 <details>
