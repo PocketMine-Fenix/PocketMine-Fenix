@@ -34,7 +34,7 @@
 ---
 
 **PocketMine-Fenix** es un servidor PocketMine listo para usar en *Minecraft: Bedrock Edition* donde
-jugadores en <!--v:count-->32<!--/v--> versiones del cliente, desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.66<!--/v-->, entran al **mismo servidor al mismo tiempo**:
+jugadores en <!--v:count-->33<!--/v--> versiones del cliente, desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.70<!--/v-->, entran al **mismo servidor al mismo tiempo**:
 sin obligar a nadie a actualizar y sin proxy delante. El motor multiversión es el
 [PocketMine-MP multiprotocolo de NetherGames](https://github.com/NetherGamesMC/PocketMine-MP), que sigue a
 [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), la continuación activa de PocketMine-MP.
@@ -51,7 +51,7 @@ documentación en inglés y español, y se mantiene al día con ellos para que t
 
 | | |
 |---|---|
-| 🌉 **Multiversión nativa** | <!--v:count-->32<!--/v--> protocolos de cliente en un mismo servidor, gracias al motor multiprotocolo de NetherGames. Paquetes, paletas de bloques y tablas de ítems se traducen por jugador. |
+| 🌉 **Multiversión nativa** | <!--v:count-->33<!--/v--> protocolos de cliente en un mismo servidor, gracias al motor multiprotocolo de NetherGames. Paquetes, paletas de bloques y tablas de ítems se traducen por jugador. |
 | 🔌 **Plugins de PocketMine-MP 5.x** | La misma API de plugins. Los plugins hechos para PocketMine-MP 5 van en `plugins/` y funcionan tal cual. |
 | 🔄 **Se actualiza solo** | `updatepm` descarga la versión más reciente y la instala, `whatsnew` muestra qué cambió y los OP reciben un aviso al entrar cuando hay una nueva. |
 | 🎛️ **Tú decides quién entra** | Limita las versiones aceptadas con `network.accepted-protocols`; una etiqueta opcional `[MV]` en la lista de servidores indica que la multiversión está activa. |
@@ -122,7 +122,8 @@ Los jugadores con cualquiera de estas versiones pueden entrar. Los clientes más
 
 | Versión del juego | Protocolo | Estado |
 |---|---|---|
-| **26.60 – 26.66** | 2225 | 🔥 Más reciente |
+| **26.70** | 2259 | 🔥 Más reciente |
+| 26.60 – 26.66 | 2225 | ✅ Compatible |
 | 26.50 – 26.52 | 2193 | ✅ Compatible |
 | 26.40 – 26.45 | 2168 – 2169 | ✅ Compatible |
 | 26.30 | 1001 | ✅ Compatible |
@@ -133,10 +134,11 @@ Los jugadores con cualquiera de estas versiones pueden entrar. Los clientes más
 | 1.20.0 – 1.20.80 (8 versiones) | 589 – 671 | ✅ Compatible (la más antigua) |
 
 <details>
-<summary>Las 32 versiones y sus números de protocolo</summary>
+<summary>Las 33 versiones y sus números de protocolo</summary>
 
 | Versión del juego | Protocolo |
 |---|---|
+| 26.70 | 2259 |
 | 26.60 – 26.66 | 2225 |
 | 26.50 – 26.52 | 2193 |
 | 26.45 | 2169 |
@@ -234,7 +236,7 @@ una consola más amigable y documentación en inglés y español. [UPSTREAM.md](
 <details>
 <summary><b>¿Pueden entrar jugadores con versiones antiguas de Minecraft?</b></summary>
 
-Sí, es la función principal. Clientes desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.66<!--/v--> juegan en el mismo mundo al mismo tiempo.
+Sí, es la función principal. Clientes desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.70<!--/v--> juegan en el mismo mundo al mismo tiempo.
 La traducción de paquetes, paletas de bloques y tablas de ítems se hace por jugador, automáticamente.
 </details>
 

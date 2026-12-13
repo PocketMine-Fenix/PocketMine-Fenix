@@ -46,6 +46,7 @@ use pocketmine\network\mcpe\protocol\types\CacheableNbt;
 use pocketmine\network\mcpe\protocol\types\command\CommandOriginData;
 use pocketmine\network\mcpe\protocol\types\DimensionNameIds;
 use pocketmine\network\mcpe\protocol\types\inventory\FullContainerName;
+use pocketmine\network\mcpe\protocol\types\inventory\ItemStackWrapper;
 use pocketmine\network\mcpe\protocol\types\MapImage;
 use pocketmine\network\mcpe\protocol\types\MapTrackedObject;
 use pocketmine\network\mcpe\protocol\types\PlayerAuthInputFlags;
@@ -57,6 +58,8 @@ use pocketmine\network\mcpe\protocol\types\ServerAuthMovementMode;
 use pocketmine\network\mcpe\protocol\types\shape\PrimitiveShapeType;
 use pocketmine\network\mcpe\protocol\types\skin\SkinImage;
 use pocketmine\network\mcpe\protocol\types\sound\SoundDataEvent;
+use pocketmine\network\mcpe\protocol\VirtualContainerClosePacket;
+use pocketmine\network\mcpe\protocol\VirtualContainerOpenPacket;
 use Ramsey\Uuid\Uuid;
 use Ramsey\Uuid\UuidInterface;
 use function array_key_first;
@@ -306,6 +309,20 @@ final class PacketFixtures{
 			ClientboundUpdateSoundDataPacket::class => function(DataPacket $pk, int $protocolId, int $mode, ValueFactory $factory) : void{
 				if(ValueFactory::getProperty($pk, "event") === null){
 					ValueFactory::setProperty($pk, "event", $factory->forClass(SoundDataEvent::class, ValueFactory::MODE_SAMPLE, "ClientboundUpdateSoundDataPacket::\$event"));
+				}
+			},
+
+			//session IDs start at 1: both directions reject 0
+			VirtualContainerClosePacket::class => function(DataPacket $pk, int $protocolId, int $mode) : void{
+				if(ValueFactory::getProperty($pk, "sessionId") === 0){
+					ValueFactory::setProperty($pk, "sessionId", 1);
+				}
+			},
+
+			//a virtual container has at least one slot (encode and decode reject an empty list)
+			VirtualContainerOpenPacket::class => function(DataPacket $pk, int $protocolId, int $mode, ValueFactory $factory) : void{
+				if(ValueFactory::getProperty($pk, "slots") === []){
+					ValueFactory::setProperty($pk, "slots", [$factory->forClass(ItemStackWrapper::class, $mode, "VirtualContainerOpenPacket::\$slots")]);
 				}
 			},
 

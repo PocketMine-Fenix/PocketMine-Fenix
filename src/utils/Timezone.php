@@ -88,6 +88,8 @@ abstract class Timezone{
 			return;
 		}
 
+		if(\pocketmine\fenix\privacy\TimezoneFallback::useUtc()) return; //PocketMine-Fenix: no online lookup (ip-api.com reveals the server's IP over plain HTTP); UTC and a hint instead
+
 		if(($response = Internet::getURL("http://ip-api.com/json")) !== null //If system timezone detection fails or timezone is an invalid value.
 			&& is_array($ip_geolocation_data = json_decode($response->getBody(), true))
 			&& isset($ip_geolocation_data['status'])

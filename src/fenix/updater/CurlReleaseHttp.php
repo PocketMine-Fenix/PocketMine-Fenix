@@ -81,9 +81,18 @@ final class CurlReleaseHttp implements ReleaseHttp{
 		"/usr/local/etc/openssl/cert.pem",
 	];
 
-	public function __construct(
-		private string $userAgent
-	){}
+	/** @phpstan-var non-empty-string */
+	private string $userAgent;
+
+	/**
+	 * @throws UpdateException if the user agent is empty (every caller of the updater already handles UpdateException)
+	 */
+	public function __construct(string $userAgent){
+		if($userAgent === ""){
+			throw new UpdateException("The user agent must not be empty");
+		}
+		$this->userAgent = $userAgent;
+	}
 
 	/**
 	 * @throws UpdateException if the URL is not HTTPS on an allowed host
@@ -157,6 +166,9 @@ final class CurlReleaseHttp implements ReleaseHttp{
 	 * @throws UpdateException
 	 */
 	private function request(string $url, array $headers, int $timeoutSeconds, int $maxBytes, \Closure $sink) : array{
+		if($url === ""){
+			throw new UpdateException("Refusing an empty update URL");
+		}
 		$ch = curl_init();
 		if($ch === false){
 			throw new UpdateException("Unable to create a curl handle");
