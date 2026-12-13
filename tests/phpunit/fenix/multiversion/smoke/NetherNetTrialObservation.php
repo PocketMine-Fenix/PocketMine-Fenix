@@ -25,7 +25,6 @@ use function max;
 use function preg_match;
 use function preg_replace;
 use function round;
-use function str_contains;
 use function strtolower;
 use function trim;
 
@@ -39,10 +38,18 @@ use function trim;
  *   - "NetherNet: a join (offered candidates: ...) did not complete: <stage> (after ...)..." (Fenix WARNING)
  *   - "<name>[/<address>] logged in with entity id ..." (PocketMine)
  *   - "Data channel timeout: 15 s" (the test plugin of condition B)
+ * Every pattern is anchored to the logger's prefix ("[HH:MM:SS.mmm] [<thread>/<LEVEL>]: ") and to the thread that
+ * writes the line, so a chat message or a /say ("[Server thread/INFO]: <name> ..." or "[Server] ...") cannot pass for
+ * one of them. NetherNet's own lines may carry a "[component] " prefix after it (e.g. "[HTTP signaling] ").
  */
 final class NetherNetTrialObservation{
 	/** Outcome of a trial that needed the timeout test plugin when the plugin did not configure NetherNet. */
 	public const INVALID_PLUGIN_NOT_ACTIVE = "invalid-plugin-not-active";
+
+	/** The time at the start of every log line. */
+	private const TIME = '\[\d{2}:\d{2}:\d{2}\.\d{3}\] ';
+	/** Start of a pattern for a line of the NetherNet thread, any level, with or without a "[component] " prefix. */
+	private const NETHERNET = '/^' . self::TIME . '\[NetherNet thread\/[A-Z]+\]: (?:\[[A-Za-z0-9 _-]+\] )?';
 
 	/** The tester who logged in (or, with no tester name given, the first player who did), or null. */
 	public ?string $player = null;
@@ -86,12 +93,12 @@ final class NetherNetTrialObservation{
 				$previous = $time;
 				$time += $dayOffset;
 			}
-			if(preg_match('/Signaling connection opened from (\S+)/', $line, $m) === 1){
+			if(preg_match(self::NETHERNET . 'Signaling connection opened from (\S+)$/', $line, $m) === 1){
 				++$observation->events;
 				if($time !== null){
 					$requestStart[$m[1]] = $time;
 				}
-			}elseif(preg_match('/(\S+): (\S+) (\S+) -> (\d{3})/', $line, $m) === 1){
+			}elseif(preg_match(self::NETHERNET . '(\S+): (\S+) (\S+) -> (\d{3})(?: |$)/', $line, $m) === 1){
 				//a connection may carry several requests (GET /v1/join first, then the offer): the next one starts after this response
 				$peer = $m[1];
 				$start = $requestStart[$peer] ?? null;
@@ -107,32 +114,32 @@ final class NetherNetTrialObservation{
 					];
 					$lastAnswer = (int) $m[4] === 200 ? $time : null;
 				}
-			}elseif(preg_match('/Session \d+ opened for network id/', $line) === 1){
+			}elseif(preg_match(self::NETHERNET . 'Session \d+ opened for network id /', $line) === 1){
 				++$observation->events;
 				$observation->sessionOpened = true;
 				$last = count($observation->offers) - 1;
 				if($last >= 0 && $lastAnswer !== null && $time !== null && $observation->offers[$last]["answer_to_channels_ms"] === null){
 					$observation->offers[$last]["answer_to_channels_ms"] = self::milliseconds($time - $lastAnswer);
 				}
-			}elseif(preg_match('/Negotiation for \S+ failed: (.*)$/', $line, $m) === 1){
+			}elseif(preg_match(self::NETHERNET . 'Negotiation for \S+ failed: (.*)$/', $line, $m) === 1){
 				++$observation->events;
 				++$observation->failedNegotiations;
 				$observation->failureReason ??= trim($m[1]);
-			}elseif(preg_match('/(NetherNet: a join .*? did not complete: (.*))$/', $line, $m) === 1){
+			}elseif(preg_match('/^' . self::TIME . '\[Server thread\/WARNING\]: (NetherNet: a join .*? did not complete: (.*))$/', $line, $m) === 1){
 				++$observation->events;
 				$observation->warning ??= trim($m[1]);
 				if($observation->warningStage === null){
 					$stage = preg_replace('/ \(after [^)]*\)\..*$/', "", $m[2]);
 					$observation->warningStage = trim(is_string($stage) ? $stage : $m[2]);
 				}
-			}elseif(preg_match('/\]: (.+?)\[\/[^\]]*\] logged in with entity id/', $line, $m) === 1){
+			}elseif(preg_match('/^' . self::TIME . '\[Server thread\/INFO\]: ([A-Za-z0-9_ ]{1,16})\[\/[^\]]*\] logged in with entity id /', $line, $m) === 1){
 				if($observation->player === null && ($tester === null || strtolower($m[1]) === strtolower($tester))){
 					++$observation->events;
 					$observation->player = $m[1];
 				}else{
 					$observation->otherPlayers[] = $m[1];
 				}
-			}elseif(str_contains($line, "Data channel timeout: 15")){
+			}elseif(preg_match('/^' . self::TIME . '\[NetherNet thread\/NOTICE\]: Data channel timeout: 15 s$/', $line) === 1){
 				$observation->timeoutPluginActive = true;
 			}
 		}

@@ -207,9 +207,12 @@ Las condiciones se turnan (A, B, C, D, A, B, …), así que 5 pruebas por condic
 Al final imprime una tabla por condición (entradas al primer intento, entradas tras un reintento del propio
 juego, fallos, otros, y las medianas en ms de *oferta → respuesta* y *respuesta → los dos canales abiertos*) y
 guarda en `nethernet-trials-<fecha>-<hora>/` el `results.json` con todos los datos y el log de cada prueba.
+Las pruebas cuyo servidor no llegó a arrancar (`server-did-not-start`) tampoco entran en la tabla; si el servidor se
+cierra nada más arrancar, el script lo dice y muestra las últimas líneas de su log.
 Opciones: `--conditions=A,B` (elige y ordena), `--wait=S`, `--port=N`, `--out=CARPETA` (una carpeta que ya tenga
-un `results.json` se rechaza, para no sobrescribirlo). El script no toca nada fuera de esa carpeta y de las
-carpetas temporales que crea y borra; solo detiene los servidores que él mismo arrancó (si uno no se para con
+un `results.json` o logs de pruebas `round*.log` se rechaza, para no sobrescribirlos). El script no toca nada fuera
+de esa carpeta y de las carpetas temporales que crea y borra (los enlaces y *junctions* que haya dentro se quitan sin
+seguirlos); solo detiene los servidores que él mismo arrancó (si uno no se para con
 `stop` en 30 s, lo termina, y 10 s después lo mata). Ctrl+C detiene el servidor de la prueba en curso y borra sus
 carpetas temporales antes de salir (un segundo Ctrl+C sale en el acto). `--self-test` lo comprueba sin el juego (el
 cliente de prueba hace de jugador).

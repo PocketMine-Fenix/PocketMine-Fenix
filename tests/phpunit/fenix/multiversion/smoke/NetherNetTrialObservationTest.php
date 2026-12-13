@@ -122,4 +122,46 @@ LOG);
 		$withPlugin = NetherNetTrialObservation::fromLog(self::log("[12:00:00.000] [NetherNet thread/NOTICE]: Data channel timeout: 15 s"));
 		self::assertSame("failed", $withPlugin->validatedOutcome("failed", true));
 	}
+
+	/**
+	 * Lines as a real self-test run wrote them (NetherNet's HTTP signaling puts "[HTTP signaling] " after the prefix).
+	 */
+	public function testRealLineFormat() : void{
+		$observation = NetherNetTrialObservation::fromLog(self::log(<<<'LOG'
+[13:15:09.694] [NetherNet thread/NOTICE]: Data channel timeout: 15 s
+[13:15:10.170] [Server thread/INFO]: Done (5.978s)! For help, type "help" or "?"
+[13:15:10.463] [NetherNet thread/DEBUG]: [HTTP signaling] Signaling connection opened from 127.0.0.1:53866
+[13:15:10.599] [NetherNet thread/DEBUG]: [HTTP signaling] 127.0.0.1:53866: POST /v1/join/6993978486249682032 -> 200 OK
+[13:15:10.677] [NetherNet thread/DEBUG]: Session 0 opened for network id 6993978486249682032 from [fd7a:115c:a1e0::e936:270c]:59053 (client 127.0.0.1)
+LOG));
+		self::assertTrue($observation->timeoutPluginActive);
+		self::assertTrue($observation->sessionOpened);
+		self::assertSame([["status" => 200, "offer_to_answer_ms" => 136, "answer_to_channels_ms" => 78]], $observation->offers);
+	}
+
+	/**
+	 * Anyone can join (no whitelist), so what players type must not count as a server line: a chat message or a /say
+	 * that contains one of the read texts changes nothing.
+	 */
+	public function testChatAndSayLinesAreIgnored() : void{
+		$observation = NetherNetTrialObservation::fromLog(self::log(<<<'LOG'
+[12:00:00.000] [Server thread/INFO]: Done (4.2s)!
+[12:00:01.000] [Server thread/INFO]: <Stranger> Data channel timeout: 15 s
+[12:00:01.100] [Server thread/INFO]: [Stranger] Data channel timeout: 15 s
+[12:00:01.200] [Server thread/INFO]: <Stranger> Tester[/127.0.0.1:1] logged in with entity id 9 at (world, 0, 0, 0)
+[12:00:01.300] [Server thread/INFO]: * Stranger Tester[/127.0.0.1:1] logged in with entity id 9 at (world, 0, 0, 0)
+[12:00:01.400] [Server thread/INFO]: <Stranger> Negotiation for x failed: fake
+[12:00:01.500] [Server thread/INFO]: <Stranger> NetherNet: a join (x) did not complete: fake
+[12:00:01.600] [Server thread/INFO]: <Stranger> Session 1 opened for network id 1
+[12:00:01.700] [Server thread/INFO]: <Stranger> 1.2.3.4:5: POST /v1/join/x -> 200 OK
+LOG), "Tester");
+		self::assertFalse($observation->timeoutPluginActive);
+		self::assertSame(NetherNetTrialObservation::INVALID_PLUGIN_NOT_ACTIVE, $observation->validatedOutcome("joined", true));
+		self::assertNull($observation->player);
+		self::assertSame([], $observation->otherPlayers);
+		self::assertFalse($observation->sessionOpened);
+		self::assertFalse($observation->failed());
+		self::assertSame([], $observation->offers);
+		self::assertSame(0, $observation->events);
+	}
 }

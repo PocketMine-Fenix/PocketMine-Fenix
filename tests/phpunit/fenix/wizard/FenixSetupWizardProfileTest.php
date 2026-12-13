@@ -27,15 +27,13 @@ use pocketmine\fenix\performance\ProfileSelectionFile;
 use pocketmine\utils\Internet;
 use pocketmine\utils\TextFormat;
 use Symfony\Component\Filesystem\Path;
+use function fgets;
 use function file_get_contents;
 use function file_put_contents;
-use function fopen;
-use function fwrite;
 use function is_dir;
 use function mkdir;
 use function ob_get_clean;
 use function ob_start;
-use function rewind;
 use function rmdir;
 use function scandir;
 use function sys_get_temp_dir;
@@ -87,11 +85,7 @@ final class FenixSetupWizardProfileTest extends TestCase{
 	 * @return array{?string, string} selected profile, console output without colours
 	 */
 	private function runStep(string $answers, string $lang, bool $lowResourceMachine) : array{
-		$input = fopen("php://memory", "r+");
-		self::assertNotFalse($input);
-		fwrite($input, $answers);
-		rewind($input);
-		$wizard = new FenixSetupWizard($this->dir, $input, $lowResourceMachine, $lang);
+		$wizard = new FenixSetupWizard($this->dir, BoundedInputStream::open($answers), $lowResourceMachine, $lang);
 		ob_start();
 		$selected = $wizard->askPerformanceProfile();
 		$output = (string) ob_get_clean();
@@ -185,11 +179,7 @@ final class FenixSetupWizardProfileTest extends TestCase{
 	 * @return array{bool, string} what run() returned, console output without colours
 	 */
 	private function runWizard(string $answers) : array{
-		$input = fopen("php://memory", "r+");
-		self::assertNotFalse($input);
-		fwrite($input, $answers);
-		rewind($input);
-		$wizard = new FenixSetupWizard($this->dir, $input, false);
+		$wizard = new FenixSetupWizard($this->dir, BoundedInputStream::open($answers), false);
 		$online = Internet::$online;
 		Internet::$online = false;
 		ob_start();
@@ -212,8 +202,21 @@ final class FenixSetupWizardProfileTest extends TestCase{
 	}
 
 	/**
+	 * The input of these tests ends instead of hanging when something keeps asking at the end of input.
+	 */
+	public function testInputGuardStopsEndlessAsking() : void{
+		$input = BoundedInputStream::open("one\n");
+		self::assertSame("one\n", fgets($input));
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage("read past its end");
+		for($i = 0; $i <= BoundedInputStream::MAX_READS_AT_END; ++$i){
+			self::assertFalse(fgets($input));
+		}
+	}
+
+	/**
 	 * Closed standard input (end of file) at the profile step selects the default, "not sure / skip", once: fgets()
-	 * keeps returning false, so a step that asked again would never end.
+	 * keeps returning false, so a step that asked again would never end (BoundedInputStream makes that a failure).
 	 */
 	public function testEndOfInputSelectsTheDefaultWithoutAskingAgain() : void{
 		[$selected, $output] = $this->runStep("", "eng", false);

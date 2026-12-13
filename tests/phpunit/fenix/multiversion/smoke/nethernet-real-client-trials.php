@@ -48,7 +48,7 @@ declare(strict_types=1);
  *   --conditions  conditions to run, in this order every round (default A,B,C,D)
  *   --wait        seconds to wait for the join after the server is ready (default 60)
  *   --out         folder for results.json and the log of every trial (default nethernet-trials-<date>-<time>); a
- *                 folder that already has a results.json is refused
+ *                 folder that already has a results.json or trial logs (round*.log) is refused
  *   --self-test   no person needed: the NetherNet join probe plays the client. The probe never logs in, so a trial
  *                 counts as joined once both data channels are open. Checks this script, not the game.
  *   --self-test-delay=S  the same, with the probe applying the answer S seconds late (more than 5 s makes the
@@ -67,6 +67,7 @@ namespace pocketmine\fenix\smoke\nethernet_real_client_trials;
 use pocketmine\fenix\multiversion\smoke\NetherNetTrialObservation as Observation;
 use function array_filter;
 use function array_map;
+use function array_slice;
 use function array_unique;
 use function array_values;
 use function bin2hex;
@@ -90,6 +91,7 @@ use function getenv;
 use function gethostbynamel;
 use function gethostname;
 use function getopt;
+use function glob;
 use function implode;
 use function in_array;
 use function intdiv;
@@ -97,6 +99,7 @@ use function is_array;
 use function is_dir;
 use function is_file;
 use function is_int;
+use function is_link;
 use function is_resource;
 use function is_string;
 use function json_encode;
@@ -123,6 +126,7 @@ use function sprintf;
 use function str_contains;
 use function str_pad;
 use function str_replace;
+use function str_starts_with;
 use function stream_context_create;
 use function stream_select;
 use function stream_socket_client;
@@ -187,6 +191,11 @@ final class TrialError extends \RuntimeException{
 final class TrialRunner{
 	/** Set on Ctrl+C. Every waiting loop checks it, so the finally blocks stop the server and remove its files. */
 	public static bool $interrupted = false;
+
+	/** Outcome of a trial whose server never got ready; such trials are left out of the table. */
+	private const SERVER_DID_NOT_START = "server-did-not-start";
+	/** Lines of the log shown when a server exits before it is ready. */
+	private const LOG_LINES_SHOWN = 15;
 
 	/** @var list<array<string, mixed>> */
 	private array $results = [];
@@ -324,7 +333,7 @@ final class TrialRunner{
 			"settings" => $this->settings($condition),
 			"tester" => $this->player,
 			"started" => date("c"),
-			"outcome" => "server-did-not-start",
+			"outcome" => self::SERVER_DID_NOT_START,
 		];
 		$observation = new Observation();
 		try{
@@ -352,7 +361,11 @@ final class TrialRunner{
 				self::terminate($probe);
 			}
 			$result["stopped"] = self::stop($server, $console);
+			//never overwrite a log: main() refuses a folder with trial logs, and a name taken meanwhile gets a number
 			$kept = $this->out . DIRECTORY_SEPARATOR . sprintf("round%02d-%s.log", $round, $condition);
+			for($n = 2; file_exists($kept); ++$n){
+				$kept = $this->out . DIRECTORY_SEPARATOR . sprintf("round%02d-%s-%d.log", $round, $condition, $n);
+			}
 			if(is_file($log)){
 				copy($log, $kept);
 			}
@@ -385,11 +398,21 @@ final class TrialRunner{
 	 */
 	private function waitUntilReady($server, string $log) : bool{
 		$deadline = microtime(true) + START_TIMEOUT;
-		while(microtime(true) < $deadline && proc_get_status($server)["running"]){
+		while(microtime(true) < $deadline){
 			self::checkInterrupted();
+			//read the status before the log, so that a server that wrote "Done" and then exited is still seen as ready
+			$status = proc_get_status($server);
 			$text = file_get_contents($log);
 			if(is_string($text) && str_contains($text, "Done (") && str_contains($text, "Started HTTP signaling on")){
 				return true;
+			}
+			if(!$status["running"]){
+				$lines = array_values(array_filter(self::lines($log), fn(string $line) : bool => trim($line) !== ""));
+				say("[trials] the server exited before it was ready (exit code " . $status["exitcode"] . "); the end of its log (all of it is kept in $this->out):");
+				foreach(array_slice($lines, -self::LOG_LINES_SHOWN) as $line){
+					say("    | $line");
+				}
+				return false;
 			}
 			usleep(200_000);
 		}
@@ -522,10 +545,13 @@ final class TrialRunner{
 		say("");
 		say(str_pad("Condition", 36) . str_pad("Joined at once", 16) . str_pad("After retry", 13) . str_pad("Failed", 8) . str_pad("Other", 7) . "Median ms: offer->answer / answer->channels");
 		$invalid = 0;
+		$notStarted = 0;
 		foreach($this->conditions as $condition){
 			$all = array_values(array_filter($this->results, fn(array $r) : bool => $r["condition"] === $condition));
-			$rows = array_values(array_filter($all, fn(array $r) : bool => $r["outcome"] !== Observation::INVALID_PLUGIN_NOT_ACTIVE));
-			$invalid += count($all) - count($rows);
+			$invalid += count(array_filter($all, fn(array $r) : bool => $r["outcome"] === Observation::INVALID_PLUGIN_NOT_ACTIVE));
+			$notStarted += count(array_filter($all, fn(array $r) : bool => $r["outcome"] === self::SERVER_DID_NOT_START));
+			//neither kind tells anything about joining under this condition
+			$rows = array_values(array_filter($all, fn(array $r) : bool => $r["outcome"] !== Observation::INVALID_PLUGIN_NOT_ACTIVE && $r["outcome"] !== self::SERVER_DID_NOT_START));
 			$count = fn(string $outcome) : int => count(array_filter($rows, fn(array $r) : bool => $r["outcome"] === $outcome));
 			$joined = $count("joined");
 			$retried = $count("joined-after-retry");
@@ -536,6 +562,9 @@ final class TrialRunner{
 		}
 		if($invalid > 0){
 			say("[trials] $invalid trial(s) of condition B are not in the table: the log does not show the timeout test plugin configuring NetherNet (\"Data channel timeout: 15 s\"), so they ran with the defaults (" . Observation::INVALID_PLUGIN_NOT_ACTIVE . " in results.json).");
+		}
+		if($notStarted > 0){
+			say("[trials] $notStarted trial(s) are not in the table because their server did not start (" . self::SERVER_DID_NOT_START . " in results.json; see their logs).");
 		}
 		say("");
 		$folder = realpath($this->out);
@@ -617,20 +646,44 @@ final class TrialRunner{
 		return $folder;
 	}
 
-	private static function removeTree(string $path) : void{
-		if(!is_dir($path)){
-			if(file_exists($path)){
-				@unlink($path);
-			}
+	/**
+	 * Deletes a folder this script created, with everything in it. Links are removed, never followed: a symbolic link
+	 * (or, on Windows, a junction) inside the folder, which a plugin or the server could have made, must not lead the
+	 * deletion out of it. PHP on Windows sees a junction as neither a link nor a folder, so anything that is not a
+	 * folder is removed as an entry, and as a second guard a folder whose real path is not inside the folder being
+	 * deleted is removed as an entry too.
+	 *
+	 * @param string|null $root real path of the folder the deletion started at (null: $path itself)
+	 */
+	private static function removeTree(string $path, ?string $root = null) : void{
+		if(is_link($path) || !is_dir($path)){
+			self::removeEntry($path);
+			return;
+		}
+		$real = realpath($path);
+		$root ??= $real;
+		if($real === false || $root === false || ($real !== $root && !str_starts_with($real, $root . DIRECTORY_SEPARATOR))){
+			self::removeEntry($path);
 			return;
 		}
 		$entries = scandir($path);
 		foreach(is_array($entries) ? $entries : [] as $entry){
 			if($entry !== "." && $entry !== ".."){
-				self::removeTree($path . DIRECTORY_SEPARATOR . $entry);
+				self::removeTree($path . DIRECTORY_SEPARATOR . $entry, $root);
 			}
 		}
 		@rmdir($path);
+	}
+
+	/**
+	 * Removes a file or a link itself, never what a link points to: unlink() for a file, a link to a file and any link
+	 * outside Windows; rmdir() for a link to a folder or a junction on Windows (it removes the link without entering
+	 * it, and it never removes a folder that still has something in it).
+	 */
+	private static function removeEntry(string $path) : void{
+		if(!@unlink($path)){
+			@rmdir($path);
+		}
 	}
 }
 
@@ -729,8 +782,9 @@ function main() : int{
 	}
 	$port = (int) $option("port", "19132");
 	$out = $option("out", "nethernet-trials-" . date("Ymd-His"));
-	if(is_file($out . DIRECTORY_SEPARATOR . "results.json")){
-		say("[trials] ERROR: $out already has a results.json from an earlier run; choose another --out folder");
+	$earlierLogs = is_dir($out) ? glob($out . DIRECTORY_SEPARATOR . "round*.log") : [];
+	if(is_file($out . DIRECTORY_SEPARATOR . "results.json") || (is_array($earlierLogs) && count($earlierLogs) > 0)){
+		say("[trials] ERROR: $out already has results.json or trial logs (round*.log) from an earlier run; choose another --out folder");
 		return 1;
 	}
 
