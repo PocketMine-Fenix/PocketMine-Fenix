@@ -29,16 +29,22 @@ use pocketmine\YmlServerProperties as Yml;
 use Symfony\Component\Filesystem\Path;
 use function bin2hex;
 use function copy;
+use function fclose;
 use function file_get_contents;
 use function glob;
 use function is_array;
 use function is_dir;
+use function json_decode;
 use function mkdir;
 use function preg_match_all;
+use function proc_close;
+use function proc_open;
 use function random_bytes;
 use function rmdir;
+use function stream_get_contents;
 use function sys_get_temp_dir;
 use function unlink;
+use const PHP_BINARY;
 
 final class ExternalReportsTest extends TestCase{
 	private string $dir;
@@ -186,28 +192,140 @@ final class ExternalReportsTest extends TestCase{
 		self::assertNull(ExternalReports::getActive()?->getNotice(new FenixLanguage("eng")));
 	}
 
-	public function testCommandLineValuesAreNotReportedAsIgnored() : void{
+	public function testCommandLineOffIsNotReportedAsIgnored() : void{
 		$yml = [Yml::ANONYMOUS_STATISTICS_ENABLED => true, Yml::AUTO_REPORT_ENABLED => true];
 		$guard = ExternalReports::evaluate(
 			fn(string $key) : mixed => $yml[$key] ?? null,
-			fn(string $key) : ?string => $key === Yml::AUTO_REPORT_ENABLED ? "0" : null
+			fn(string $key) : mixed => $key === Yml::AUTO_REPORT_ENABLED ? "0" : null
 		);
 		self::assertSame([Yml::ANONYMOUS_STATISTICS_ENABLED => "stats.pocketmine.net"], $guard->getIgnored());
 
 		$optedIn = ExternalReports::evaluate(
 			fn(string $key) : mixed => $yml[$key] ?? null,
-			fn(string $key) : ?string => $key === Yml::FENIX_ALLOW_EXTERNAL_REPORTS ? "true" : null
+			fn(string $key) : mixed => $key === Yml::FENIX_ALLOW_EXTERNAL_REPORTS ? "true" : null
 		);
 		self::assertTrue($optedIn->isOptedIn());
 		self::assertSame([], $optedIn->getIgnored());
 	}
 
+	public function testCommandLineFalseWordsAreOff() : void{
+		foreach(["false", "off", "no", "0", "", "FALSE", false] as $no){
+			$cli = [Yml::ANONYMOUS_STATISTICS_ENABLED => $no, Yml::AUTO_REPORT_ENABLED => $no];
+			$guard = ExternalReports::evaluate(fn(string $key) : mixed => null, fn(string $key) : mixed => $cli[$key] ?? null);
+			self::assertSame([], $guard->getIgnored());
+			self::assertNull($guard->getNotice(new FenixLanguage("eng")));
+		}
+	}
+
+	public function testCommandLineOnNeedsTheOptIn() : void{
+		$cli = [Yml::ANONYMOUS_STATISTICS_ENABLED => "true", Yml::ANONYMOUS_STATISTICS_HOST => "127.0.0.1:9"];
+		$guard = ExternalReports::evaluate(fn(string $key) : mixed => null, fn(string $key) : mixed => $cli[$key] ?? null);
+		self::assertFalse($guard->isOptedIn());
+		self::assertSame([Yml::ANONYMOUS_STATISTICS_ENABLED => "127.0.0.1:9"], $guard->getIgnored());
+		$notice = $guard->getNotice(new FenixLanguage("eng"));
+		self::assertNotNull($notice);
+		self::assertStringContainsString("--anonymous-statistics.enabled on the command line", $notice);
+		self::assertStringContainsString("--" . Yml::FENIX_ALLOW_EXTERNAL_REPORTS . "=true", $notice);
+		$spanish = $guard->getNotice(new FenixLanguage("spa"));
+		self::assertNotNull($spanish);
+		self::assertStringContainsString("línea de comandos", $spanish);
+
+		// a strict "yes" on the command line counts as opt-in, anything else does not
+		foreach(["yes", "ON", "1"] as $yes){
+			$cli = [Yml::FENIX_ALLOW_EXTERNAL_REPORTS => $yes];
+			self::assertTrue(ExternalReports::evaluate(fn(string $key) : mixed => null, fn(string $key) : mixed => $cli[$key] ?? null)->isOptedIn());
+		}
+		foreach(["2", "y", false] as $no){
+			$cli = [Yml::FENIX_ALLOW_EXTERNAL_REPORTS => $no];
+			$yml = [Yml::FENIX_ALLOW_EXTERNAL_REPORTS => true];
+			// the command line wins over the file, so "--fenix.allow-external-reports=y" is a no even when the file says yes
+			self::assertFalse(ExternalReports::evaluate(fn(string $key) : mixed => $yml[$key] ?? null, fn(string $key) : mixed => $cli[$key] ?? null)->isOptedIn());
+		}
+	}
+
+	public function testCommandLinePropertyHook() : void{
+		$this->group([], ["fenix"]);
+		$file = Path::join($this->dir, "pocketmine.yml");
+
+		$yml = new Config($file, Config::YAML);
+		foreach(["true", "1", "yes", "false", "off", false] as $value){
+			self::assertFalse(ExternalReports::commandLineProperty($yml, Yml::ANONYMOUS_STATISTICS_ENABLED, $value));
+			self::assertFalse(ExternalReports::commandLineProperty($yml, Yml::AUTO_REPORT_ENABLED, $value));
+		}
+		// unrelated keys are returned as given
+		self::assertSame("off", ExternalReports::commandLineProperty($yml, Yml::ANONYMOUS_STATISTICS_HOST, "off"));
+		self::assertSame("false", ExternalReports::commandLineProperty($yml, "settings.enable-dev-builds", "false"));
+		self::assertNotNull(ExternalReports::getActive());
+
+		ExternalReports::reset();
+		$this->group([Yml::FENIX_ALLOW_EXTERNAL_REPORTS => true]);
+		$optedIn = new Config($file, Config::YAML);
+		self::assertTrue(ExternalReports::commandLineProperty($optedIn, Yml::ANONYMOUS_STATISTICS_ENABLED, "true"));
+		self::assertTrue(ExternalReports::commandLineProperty($optedIn, Yml::AUTO_REPORT_ENABLED, "ON"));
+		// upstream would read (bool) "false" as true; with the opt-in the command line is still read strictly
+		self::assertFalse(ExternalReports::commandLineProperty($optedIn, Yml::ANONYMOUS_STATISTICS_ENABLED, "false"));
+		self::assertFalse(ExternalReports::commandLineProperty($optedIn, Yml::AUTO_REPORT_ENABLED, "off"));
+	}
+
+	/**
+	 * The real command-line path: ServerConfigGroup::getProperty() reads getopt(), which only sees the process's own
+	 * arguments, so this runs a separate PHP process with the options under test.
+	 *
+	 * @return mixed[]
+	 */
+	private function runWithArguments(string ...$arguments) : array{
+		$command = [PHP_BINARY, Path::join(__DIR__, "fixtures", "command-line-switches.php")];
+		// options first: getopt() stops at the first argument that is not an option
+		foreach($arguments as $argument){
+			$command[] = $argument;
+		}
+		$command[] = Path::join(__DIR__, "..", "..", "..", "..", "vendor", "autoload.php");
+		$command[] = $this->dir;
+		$process = proc_open($command, [1 => ["pipe", "w"], 2 => ["pipe", "w"]], $pipes);
+		self::assertIsResource($process);
+		$stdout = stream_get_contents($pipes[1]);
+		$stderr = stream_get_contents($pipes[2]);
+		fclose($pipes[1]);
+		fclose($pipes[2]);
+		self::assertSame(0, proc_close($process), (string) $stderr);
+		$result = json_decode((string) $stdout, true);
+		self::assertIsArray($result, (string) $stdout . $stderr);
+		return $result;
+	}
+
+	public function testCommandLineFalseIsOffWithoutOptIn() : void{
+		$this->group([Yml::ANONYMOUS_STATISTICS_HOST => "127.0.0.1:9", Yml::AUTO_REPORT_HOST => "127.0.0.1:9"]);
+		$result = $this->runWithArguments("--anonymous-statistics.enabled=false", "--auto-report.enabled=off");
+		self::assertSame(["statistics" => false, "autoReport" => false, "active" => true, "notice" => null], $result);
+	}
+
+	public function testCommandLineTrueIsIgnoredWithoutOptIn() : void{
+		$this->group([Yml::ANONYMOUS_STATISTICS_HOST => "127.0.0.1:9"]);
+		$result = $this->runWithArguments("--anonymous-statistics.enabled=true");
+		self::assertFalse($result["statistics"]);
+		self::assertFalse($result["autoReport"]);
+		self::assertIsString($result["notice"]);
+		self::assertStringContainsString("--anonymous-statistics.enabled on the command line", $result["notice"]);
+		self::assertStringContainsString("127.0.0.1:9", $result["notice"]);
+		self::assertStringNotContainsString("auto-report", $result["notice"]);
+	}
+
+	public function testCommandLineWithOptInIsReadStrictly() : void{
+		$this->group([]);
+		$result = $this->runWithArguments("--fenix.allow-external-reports=true", "--anonymous-statistics.enabled=false", "--auto-report.enabled=yes");
+		self::assertSame(["statistics" => false, "autoReport" => true, "active" => true, "notice" => null], $result);
+
+		$this->group([Yml::FENIX_ALLOW_EXTERNAL_REPORTS => true]);
+		$result = $this->runWithArguments("--anonymous-statistics.enabled=1", "--auto-report.enabled=false");
+		self::assertSame(["statistics" => true, "autoReport" => false, "active" => true, "notice" => null], $result);
+	}
+
 	public function testOptInIsStrict() : void{
 		foreach([true, 1, "1", "true", "TRUE", " yes ", "on"] as $yes){
-			self::assertTrue(ExternalReports::isOptIn($yes));
+			self::assertTrue(ExternalReports::isYes($yes));
 		}
 		foreach([false, null, 0, 2, "", "0", "false", "no", "off", "maybe", [], 1.0] as $no){
-			self::assertFalse(ExternalReports::isOptIn($no));
+			self::assertFalse(ExternalReports::isYes($no));
 		}
 	}
 }

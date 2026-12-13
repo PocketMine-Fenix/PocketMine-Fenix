@@ -43,9 +43,11 @@ use function trim;
  * from such an install says `true` without the operator ever choosing it. Without the opt-in, both switches read as
  * false (in memory only: the operator's file is never changed) and the server logs one line saying what was ignored.
  *
- * Hooked from ServerConfigGroup::getProperty() through ProfileOverlay::property(), the hook every pocketmine.yml read
- * already goes through. A value given on the command line (`--auto-report.enabled=1`) does not reach that hook and is
- * used as given, like every other command-line setting: it is typed by the operator for that launch.
+ * Hooked from ServerConfigGroup::getProperty(): values from pocketmine.yml through ProfileOverlay::property(), values
+ * from the command line (`--auto-report.enabled=1`) through commandLineProperty(). The opt-in is required for both:
+ * the command line only decides the switch when the opt-in is given (in pocketmine.yml or as
+ * `--fenix.allow-external-reports=true`). Command-line values of the two switches are read strictly, like the opt-in,
+ * so `--anonymous-statistics.enabled=false` means off (upstream's `(bool) "false"` would mean on).
  */
 final class ExternalReports{
 	public const OPT_IN_KEY = YmlServerProperties::FENIX_ALLOW_EXTERNAL_REPORTS;
@@ -71,38 +73,48 @@ final class ExternalReports{
 	private static ?\WeakReference $active = null;
 
 	/**
-	 * @param string[] $ignored switch => host it would have sent to
+	 * @param string[] $ignored         switch => host it would have sent to
+	 * @param string[] $fromCommandLine ignored switches that were turned on on the command line
 	 * @phpstan-param array<string, string> $ignored
+	 * @phpstan-param list<string>          $fromCommandLine
 	 */
 	private function __construct(
 		private bool $optedIn,
-		private array $ignored
+		private array $ignored,
+		private array $fromCommandLine = []
 	){}
 
 	/**
 	 * @phpstan-param \Closure(string) : mixed       $ymlValue    value of a pocketmine.yml key in the operator's file, null if missing
-	 * @phpstan-param (\Closure(string) : ?string)|null $commandLine value given on the command line, null if none
+	 * @phpstan-param (\Closure(string) : mixed)|null $commandLine value given on the command line (as getopt() returns it), null if none
 	 */
 	public static function evaluate(\Closure $ymlValue, ?\Closure $commandLine = null) : self{
 		$commandLine ??= self::commandLineValue(...);
-		$optedIn = self::isOptIn($commandLine(self::OPT_IN_KEY) ?? $ymlValue(self::OPT_IN_KEY));
+		$optedIn = self::isYes($commandLine(self::OPT_IN_KEY) ?? $ymlValue(self::OPT_IN_KEY));
 		$ignored = [];
+		$fromCommandLine = [];
 		if(!$optedIn){
 			foreach(self::GUARDED as $key => [$hostKey, $fallbackHost]){
-				// (bool) is how upstream's getPropertyBool() reads the switch, so this is exactly what it would have done
-				if($commandLine($key) === null && (bool) $ymlValue($key)){
-					$host = $ymlValue($hostKey);
+				$given = $commandLine($key);
+				// a command-line value wins, read strictly (see commandLineProperty()); a pocketmine.yml value is read with
+				// (bool), which is how upstream's getPropertyBool() reads it, so this is exactly what it would have done
+				if($given !== null ? self::isYes($given) : (bool) $ymlValue($key)){
+					$host = $commandLine($hostKey) ?? $ymlValue($hostKey);
 					$ignored[$key] = is_string($host) && trim($host) !== "" ? $host : $fallbackHost;
+					if($given !== null){
+						$fromCommandLine[] = $key;
+					}
 				}
 			}
 		}
-		return new self($optedIn, $ignored);
+		return new self($optedIn, $ignored, $fromCommandLine);
 	}
 
 	/**
-	 * Whether a value enables the opt-in. Strict on purpose: only an unmistakable "yes" counts.
+	 * Whether a value means "yes". Strict on purpose: only an unmistakable "yes" counts (true, 1, or the strings "1",
+	 * "true", "on", "yes" in any case). Used for the opt-in and for command-line values of the guarded switches.
 	 */
-	public static function isOptIn(mixed $value) : bool{
+	public static function isYes(mixed $value) : bool{
 		if(is_bool($value)){
 			return $value;
 		}
@@ -112,9 +124,13 @@ final class ExternalReports{
 		return is_string($value) && in_array(strtolower(trim($value)), ["1", "true", "on", "yes"], true);
 	}
 
-	private static function commandLineValue(string $key) : ?string{
+	/**
+	 * The value of a command-line option as getopt() returns it (a string, false for an option without a value, an
+	 * array when repeated), or null when it was not given.
+	 */
+	private static function commandLineValue(string $key) : mixed{
 		$v = getopt("", ["$key::"]);
-		return isset($v[$key]) && is_string($v[$key]) ? $v[$key] : null;
+		return $v[$key] ?? null;
 	}
 
 	public static function for(Config $pocketmineYml) : self{
@@ -151,6 +167,21 @@ final class ExternalReports{
 		return $value;
 	}
 
+	/**
+	 * Hook for ServerConfigGroup::getProperty() when the value came from the command line (`--key=value`, as getopt()
+	 * returns it). Without the opt-in a guarded switch reads as false; with it, it reads strictly (isYes()), so
+	 * `--anonymous-statistics.enabled=false` is off. Every other key is returned as given.
+	 */
+	public static function commandLineProperty(Config $pocketmineYml, string $key, mixed $value) : mixed{
+		if(array_key_exists($key, self::GUARDED)){
+			return self::for($pocketmineYml)->optedIn && self::isYes($value);
+		}
+		if(in_array($key, self::SECTIONS, true)){
+			return self::property($pocketmineYml, $key, $value);
+		}
+		return $value;
+	}
+
 	/** The guard of the running server, once a guarded setting or the opt-in has been read. */
 	public static function getActive() : ?self{
 		return self::$active?->get();
@@ -169,7 +200,8 @@ final class ExternalReports{
 	}
 
 	/**
-	 * Switches the operator's pocketmine.yml turns on that are being ignored, with the host each would have sent to.
+	 * Switches the operator turned on (in pocketmine.yml or on the command line) that are being ignored, with the host
+	 * each would have sent to.
 	 *
 	 * @return string[]
 	 * @phpstan-return array<string, string>
@@ -187,7 +219,10 @@ final class ExternalReports{
 		}
 		$services = [];
 		foreach(Utils::stringifyKeys($this->ignored) as $key => $host){
-			$services[] = $lang->get(self::GUARDED[$key][2], ["host" => $host]);
+			$source = in_array($key, $this->fromCommandLine, true) ?
+				$lang->get("pocketmine.fenix.externalReports.fromCommandLine", ["key" => $key]) :
+				$lang->get("pocketmine.fenix.externalReports.fromFile", ["key" => $key]);
+			$services[] = $lang->get(self::GUARDED[$key][2], ["host" => $host, "source" => $source]);
 		}
 		return $lang->get("pocketmine.fenix.externalReports.ignored", [
 			"services" => implode(", ", $services),

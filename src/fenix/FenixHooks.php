@@ -26,6 +26,7 @@ use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\fenix\network\NetherNetCheck;
 use pocketmine\fenix\performance\diagnosis\DiagnosisSampler;
 use pocketmine\fenix\privacy\ExternalReports;
+use pocketmine\fenix\privacy\TimezoneFallback;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\fenix\world\JavaWorldFormats;
 use pocketmine\Server;
@@ -54,11 +55,18 @@ final class FenixHooks{
 			$logger->info($line);
 		}
 
+		$fenixLang = new FenixLanguage($server->getLanguage()->getLang());
+		$timezoneNotice = TimezoneFallback::getNotice($fenixLang);
+		if($timezoneNotice !== null){
+			$logger->warning($timezoneNotice);
+		}
+
 		$config = $server->getConfigGroup();
-		// reading these goes through ExternalReports (see ProfileOverlay::property()), which forces them off without the opt-in
+		// reading these goes through ExternalReports (the pocketmine.yml value through ProfileOverlay::property(), a
+		// command-line value through ExternalReports::commandLineProperty()), which forces them off without the opt-in
 		$statistics = $config->getPropertyBool(YmlServerProperties::ANONYMOUS_STATISTICS_ENABLED, false);
 		$autoReport = $config->getPropertyBool(YmlServerProperties::AUTO_REPORT_ENABLED, false);
-		$notice = ExternalReports::getActive()?->getNotice(new FenixLanguage($server->getLanguage()->getLang()));
+		$notice = ExternalReports::getActive()?->getNotice($fenixLang);
 		if($notice !== null){
 			$logger->warning($notice);
 		}
