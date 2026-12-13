@@ -35,7 +35,8 @@ final class KnownTranslationBugs{
 	public const OMINOUS_BANNER_REASON =
 		"Ominous banners come back from netItemStackToCore() as a plain Banner on every protocol (including the current one): " .
 		"the ominous variant is lost in the network -> core direction. Not multiversion-specific, but a real round-trip loss. " .
-		"Present upstream (NetherGamesMC/PocketMine-MP).";
+		"Present upstream (NetherGamesMC/PocketMine-MP). It is in the translation code, not the protocol library, so none of the " .
+		"NetherGamesMC/BedrockProtocol pull requests #128-#132 covers it, and no upstream issue or pull request is linked to it here yet.";
 
 	/**
 	 * Items that deserialize to a different item type (not the documented fallback) on every protocol.

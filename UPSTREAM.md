@@ -100,7 +100,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning |
 | `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
 | `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `main.yml` runs with a read-only token |
-| `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks |
+| `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks; the PHP matrix stays at 8.1–8.5 (see below) |
 | `.github/ISSUE_TEMPLATE/*` | Fenix links |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
@@ -170,6 +170,10 @@ and join with a client of the newest version. Push the branch and open a pull re
 - **`.github/`**: keep Fenix's. Workflows run with this repository's token and secrets, so upstream's
   changes there are ported by hand after reading them, never merged as they are; deleted files stay
   deleted (`git rm <file>`).
+  **Not ported (on purpose, for now):** upstream's PHP 8.6 entry in the `main.yml` matrix (ffc5d5259 "CI: Add PHP
+  8.6", arrived with the 5.53.1 sync). Each matrix entry creates new job names, and the branch ruleset on `next`
+  lists the required checks by name, so a repository owner has to add the 8.6 jobs to the required checks first;
+  then add `"8.6"` to the matrix. Until then Fenix CI tests PHP 8.1–8.5.
 - **`composer.lock`**: take upstream's (`git checkout --theirs composer.lock`), then
   `composer update --lock` to refresh the content hash for Fenix's `composer.json`.
 - **`composer.json`**: take upstream's dependency changes; keep Fenix's `name`, `description`,
@@ -268,8 +272,8 @@ Status checked on 2026-12-13.
 
 What is guaranteed: upstream's two automatic uploads, crash auto-report and anonymous statistics, are sent only when
 `pocketmine.yml` has **both** `fenix.allow-external-reports: true` (a Fenix-only setting that upstream never ships, so
-no inherited file can contain it; default `false`, and `false` when missing) **and** the feature's own `enabled: true`. Without the opt-in,
-`src/fenix/privacy/ExternalReports.php` makes both switches read as `false` whatever the file says (in memory only,
+no inherited file can contain it; default `false`, and `false` when missing) **and** the feature's own
+`enabled: true`. Without the opt-in, `src/fenix/privacy/ExternalReports.php` makes both switches read as `false` whatever the file says (in memory only,
 the operator's `pocketmine.yml` is never rewritten), and when the file asked for either of them the server logs one
 WARNING at startup naming what was ignored and the setting that enables it. This matters for every `pocketmine.yml`
 carried over from Axolotl-PM 5.52+ or NetherGames `stable`, where upstream turned statistics on by default. With the

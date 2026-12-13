@@ -84,9 +84,12 @@ final class CurlReleaseHttp implements ReleaseHttp{
 	/** @phpstan-var non-empty-string */
 	private string $userAgent;
 
+	/**
+	 * @throws UpdateException if the user agent is empty (every caller of the updater already handles UpdateException)
+	 */
 	public function __construct(string $userAgent){
 		if($userAgent === ""){
-			throw new \InvalidArgumentException("The user agent must not be empty");
+			throw new UpdateException("The user agent must not be empty");
 		}
 		$this->userAgent = $userAgent;
 	}
