@@ -57,6 +57,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task |
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixHooks.php` | every call `src/Server.php` makes into Fenix code |
+| `src/fenix/privacy/ExternalReports.php` | `fenix.allow-external-reports`: crash auto-report and anonymous statistics stay off without it (see "External services") |
 | `src/fenix/console/StartupBanner.php` | startup banner (from `PocketMine.php`) and the "ready" summary (from `FenixHooks::onNetworkStarted()`) |
 | `src/fenix/network/SupportedVersions.php` | Minecraft version names (e.g. `1.20.0 - 1.26.70`) for protocol numbers |
 | `src/fenix/wizard/FenixSetupWizard.php` | first-run set-up wizard (replaces upstream's `SetupWizard`, which stays untouched) |
@@ -84,7 +85,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 |------|--------|
 | `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
-| `src/ServerConfigGroup.php` | 4 one-line hooks: settings are read through `ProfileOverlay` (performance profiles) |
+| `src/ServerConfigGroup.php` | 4 one-line hooks: settings are read through `ProfileOverlay` (performance profiles; its pocketmine.yml hook also applies `ExternalReports`) |
 | `src/command/defaults/TimingsCommand.php` | 1 line: `TimingsHost::filterMode()`: no upload when `timings.host` is empty or the retired `timings.pmmp.io` |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
@@ -263,12 +264,27 @@ Troubleshooting a client that cannot join:
 
 ## External services
 
-Status checked on 2026-12-13. Fenix keeps everything that sends data off by default.
+Status checked on 2026-12-13.
+
+What is guaranteed: upstream's two automatic uploads, crash auto-report and anonymous statistics, are sent only when
+`pocketmine.yml` has **both** `fenix.allow-external-reports: true` (a Fenix-only setting that upstream never ships, so
+no inherited file can contain it; default `false`, and `false` when missing) **and** the feature's own `enabled: true`. Without the opt-in,
+`src/fenix/privacy/ExternalReports.php` makes both switches read as `false` whatever the file says (in memory only,
+the operator's `pocketmine.yml` is never rewritten), and when the file asked for either of them the server logs one
+WARNING at startup naming what was ignored and the setting that enables it. This matters for every `pocketmine.yml`
+carried over from Axolotl-PM 5.52+ or NetherGames `stable`, where upstream turned statistics on by default. With the
+opt-in, upstream's behaviour applies unchanged. A value typed on the command line (`--anonymous-statistics.enabled=1`,
+`--auto-report.enabled=1`) is an explicit choice for that launch and is used as given, like every command-line setting.
+Other outbound traffic, for completeness: the update check (and, with `auto-updater.auto-download`, the download)
+against this repository's GitHub Releases; `/timings paste`, typed by the operator (uploads to `timings.host`); the
+STUN/TURN servers the operator lists in `transport.nethernet.ice-servers` (none by default); and the first-run wizard's
+public IP lookup (`Internet::getIP()`: `api.ipify.org` and fallbacks), which runs once when the wizard shows the
+server's addresses.
 
 | Setting / link | Endpoint | Status | On `next` |
 |----------------|----------|--------|-----------|
-| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix) |
-| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.52 (360280743); Fenix keeps it off in yml **and** in code |
+| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix); sent only with `fenix.allow-external-reports: true` |
+| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.52 (360280743); Fenix keeps it off in yml **and** in code, and sends it only with `fenix.allow-external-reports: true` |
 | `timings.host` | `timings.axolotl-pm.org` | up | upstream default kept |
 | `auto-updater.host` | `update.axolotl-pm.org` | up | not used: Fenix reads GitHub Releases |
 | Poggit (`poggit.pmmp.io`) | startup splash, docs, `docker/start.sh` | redirects to an archive repository | removed from splash and docs; `docker/start.sh` rejects non-phar downloads (Fenix) |

@@ -245,6 +245,7 @@ auto-report:
   #Send crash reports for processing
   #PocketMine-Fenix: off by default, because the default archive belongs to the upstream project.
   #Crash dumps are always saved locally in crashdumps/.
+  #PocketMine-Fenix: only used when fenix.allow-external-reports (below) is true.
   enabled: false
   send-code: true
   send-settings: true
@@ -255,8 +256,16 @@ auto-report:
 anonymous-statistics:
   #Sends anonymous statistics for data aggregation, plugin usage tracking
   #PocketMine-Fenix: off by default. Fenix sends nothing to other hosts unless the operator turns it on.
+  #PocketMine-Fenix: only used when fenix.allow-external-reports (below) is true.
   enabled: false
   host: stats.axolotl-pm.org
+
+fenix:
+  #PocketMine-Fenix: auto-report (crash reports) and anonymous-statistics send data to hosts that PocketMine-Fenix
+  #does not run. Both stay off, whatever their own "enabled" says, unless this is true. A pocketmine.yml carried over
+  #from PocketMine-MP 5.52+ has anonymous-statistics turned on by the upstream default; that alone sends nothing.
+  #Set this to true (and the feature's own "enabled" to true) to send them.
+  allow-external-reports: false
 
 auto-updater:
   #PocketMine-Fenix checks this project's GitHub Releases for newer versions and warns in the console.
