@@ -72,7 +72,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `PERFORMANCE.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
 | `.github/workflows/upstream-sync.yml` | automated upstream sync pull requests |
 | `.github/dependabot.yaml`, `tools/fenix-check-action-pins.sh` | weekly, grouped Dependabot pull request against `next` that updates the commit-SHA pins of the GitHub Actions (github-actions only), and the check to run before merging it (see "Pinned GitHub Actions") |
-| `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet) and multiversion coverage summary; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
+| `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet), multiversion coverage summary and the offline test of `tools/fenix-check-action-pins.sh`; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
 | `.github/workflows/fenix-release.yml`, `build/fenix-release.php`, `src/fenix/FenixVersion.php` | Fenix release numbers and release builds |
 
 ### Upstream files Fenix modifies
@@ -349,8 +349,13 @@ Reviewing such a pull request, before merging:
 
 1. Run `tools/fenix-check-action-pins.sh` on the pull request's branch. For every `uses: owner/repo@<sha> #<tag>` it
    checks, with read-only GitHub API calls, that `<sha>` is the commit `<tag>` points to **in `owner/repo` itself**
-   (annotated tags are followed to their commit), and that no action from another repository is left unpinned. Any
-   `MISMATCH` or `NOT PINNED` line means: do not merge.
+   (annotated tags are followed to their commit), and that no action from another repository is left unpinned. It
+   fails closed: every `uses:` (quoted keys and values, any blanks, `# v1` with a space too) that is not a local `./`
+   path is either `OK` or reported, tags and names with characters outside `A-Z a-z 0-9 . _ + -` (or with `..`) are
+   rejected before any API call, a `docker://` image needs an `@sha256:` digest, and a missing workflows folder or
+   nothing verified is an `ERROR`. Any `MISMATCH`, `NOT PINNED`, `UNVERIFIED` or `ERROR` line, or a non-zero exit code,
+   means: do not merge. Its offline regression test, `tests/phpunit/fenix/tools/check-action-pins-test.sh` (stub `gh`,
+   no network), runs in the coverage job of `fenix-multiversion.yml`; change both together.
 2. Check that only the SHA and the tag comment changed on each line, and that no `uses:` now points to a different
    owner or repository.
 3. For a major version, read the action's release notes (changed inputs, new runtime) and look at the workflows that
