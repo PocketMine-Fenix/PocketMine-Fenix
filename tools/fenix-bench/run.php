@@ -25,7 +25,7 @@ declare(strict_types=1);
  * PocketMine-Fenix benchmark driver.
  *
  * Usage:
- *   php tools/fenix-bench/run.php --work=<dir> [--suite=settings] [--only=a,b] [--repeat=3] [--warmup=20] [--measure=60]
+ *   php tools/fenix-bench/run.php --work=<dir> [--suite=settings] [--only=a,b] [--repeat=3] [--warmup=20] [--measure=60] [--port=19182]
  *
  * For every variant of the chosen suite it creates a fresh server folder under <work>, copies the fixed benchmark world
  * into it (generated once, seed 20261128), writes pocketmine.yml / server.properties with the variant's overrides,
@@ -38,7 +38,7 @@ declare(strict_types=1);
  */
 
 $root = dirname(__DIR__, 2);
-$opts = getopt("", ["work:", "suite::", "only::", "repeat::", "warmup::", "measure::", "cores::", "interleave", "list"]);
+$opts = getopt("", ["work:", "suite::", "only::", "repeat::", "warmup::", "measure::", "cores::", "port::", "interleave", "list"]);
 
 /**
  * @param array<string, mixed> $opts
@@ -60,6 +60,8 @@ $only = isset($opts["only"]) ? explode(",", option($opts, "only", ""), 256) : nu
 $cores = (int) option($opts, "cores", "0");
 // --interleave: run every variant once, then every variant again..., so slow drift hits all variants alike
 $interleave = isset($opts["interleave"]);
+// --port=N: server port of the benchmark servers (N and N+1 for IPv6), to run two benchmarks side by side
+define("BENCH_PORT", (int) option($opts, "port", "19182"));
 const WORK_MARKER = ".fenix-bench-work";
 
 const SEED = "20261128";
@@ -139,10 +141,12 @@ $suites = [
 		"fly40-p10" => ["bench" => ["fresh" => "1", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0"]],
 	],
 	// Regression check for the fast-travel crash (ChunkMemoryGuard): players flying apart over an empty world for
-	// 5 minutes; without the guard both crash within a minute ("Allowed memory size of 1073741824 bytes exhausted").
+	// 5 minutes. Measured 2026-12-13 (peak memory PHP allocated, limit 1024 MB): p10-v40-long crashes after 21 s without
+	// the guard and peaked at 868 MB with it; p5-v34-long survives without the guard but reaches 948 MB (93%), and
+	// peaked at 800 MB with it. The bounds sit ~6-10% above the guarded peaks and below the unguarded ones.
 	"oom-long" => [
-		"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 900]],
-		"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 900]],
+		"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 920]],
+		"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 880]],
 	],
 	// "Before": the same cases with the guard switched off through its setting.
 	"oom-before" => [
@@ -293,7 +297,7 @@ function writeServer(string $root, string $dir, array $yml, array $props) : void
 	}
 	file_put_contents("$dir/pocketmine.yml", yaml_emit($config));
 	$properties = array_merge([
-		"motd" => "FenixBench", "server-port" => 19182, "server-portv6" => 19183, "enable-ipv6" => "off", "enable-query" => "off",
+		"motd" => "FenixBench", "server-port" => BENCH_PORT, "server-portv6" => BENCH_PORT + 1, "enable-ipv6" => "off", "enable-query" => "off",
 		"level-name" => "world", "level-seed" => SEED, "level-type" => "DEFAULT", "view-distance" => 16, "auto-save" => "on",
 		"xbox-auth" => "off", "language" => "eng", "max-players" => 50,
 	], $props);
