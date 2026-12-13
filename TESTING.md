@@ -86,8 +86,8 @@ Arranca el servidor desde la carpeta `test-server` con `start.ps1`.
 
 | # | Prueba | Resultado esperado |
 |---|--------|--------------------|
-| 1.1 | Iniciar el servidor | Banner muestra: `PocketMine-Fenix version <versión>` (en la rama `next` es la versión base de upstream, p. ej. 5.51.2) |
-| 1.2 | Observar línea tras "Starting Minecraft..." | `Multi-version support: accepting client protocols from 589 up to 2225 (32 versions supported)` |
+| 1.1 | Iniciar el servidor | Banner muestra: `PocketMine-Fenix version <versión>` (en la rama `next` es la versión base de upstream, p. ej. 5.53.1) |
+| 1.2 | Observar línea tras "Starting Minecraft..." | `Multi-version support: Minecraft 1.20.0 - 1.26.70 (33 versions, protocols 589 to 2259)` |
 | 1.3 | Consola durante el arranque | **Ya no aparece** el spam de `Cyclic Garbage Collector Run #1...` de cada worker |
 | 1.4 | Mensaje final de arranque | Solo enlaces propios: *Source code* (GitHub Fenix) y *Bug reporting* — sin Discord/docs/Poggit |
 
@@ -95,7 +95,7 @@ Arranca el servidor desde la carpeta `test-server` con `start.ps1`.
 
 | # | Prueba | Resultado esperado |
 |---|--------|--------------------|
-| 2.1 | `version` en consola | Muestra además: `Multi-version support: accepting client protocols from 589 up to 2225 (32 versions supported)` |
+| 2.1 | `version` en consola | Muestra además: `Multi-version support: Minecraft 1.20.0 - 1.26.70 (33 versions, protocols 589 to 2259)` |
 | 2.2 | `updatepm` en consola | Si estás al día: *"You are already running the latest version"* |
 | 2.4 | Jugador sin OP escribe `/updatepm` | Mensaje de falta de permiso |
 | 2.5 | `whatsnew` en consola (espera ~3 seg tras arranque) | Notas de la última release desde GitHub + enlace *Details* |

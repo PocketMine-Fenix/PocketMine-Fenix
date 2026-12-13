@@ -57,8 +57,10 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task |
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixHooks.php` | every call `src/Server.php` makes into Fenix code |
+| `src/fenix/privacy/ExternalReports.php` | `fenix.allow-external-reports`: crash auto-report and anonymous statistics stay off without it, whether turned on in pocketmine.yml or on the command line (see "External services") |
+| `src/fenix/privacy/TimezoneFallback.php` | no online time zone lookup: UTC plus a hint to set `date.timezone` in php.ini (see "External services") |
 | `src/fenix/console/StartupBanner.php` | startup banner (from `PocketMine.php`) and the "ready" summary (from `FenixHooks::onNetworkStarted()`) |
-| `src/fenix/network/SupportedVersions.php` | Minecraft version names (e.g. `1.20.0 - 1.26.60`) for protocol numbers |
+| `src/fenix/network/SupportedVersions.php` | Minecraft version names (e.g. `1.20.0 - 1.26.70`) for protocol numbers |
 | `src/fenix/wizard/FenixSetupWizard.php` | first-run set-up wizard (replaces upstream's `SetupWizard`, which stays untouched) |
 | `src/fenix/lang/FenixLanguage.php`, `resources/fenix-translations/*.ini` | Fenix-only console strings (English and Spanish), kept out of `resources/translations/` |
 | `install.ps1`, `install.sh`, `INSTALL.md` | one-line installers (latest release + PHP pinned by SHA-256, staged and tested before anything is replaced) and installation guide |
@@ -85,7 +87,8 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 |------|--------|
 | `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
-| `src/ServerConfigGroup.php` | 4 one-line hooks: settings are read through `ProfileOverlay` (performance profiles) |
+| `src/ServerConfigGroup.php` | 5 one-line hooks: settings are read through `ProfileOverlay` (performance profiles; its pocketmine.yml hook also applies `ExternalReports`), and a pocketmine.yml setting given on the command line goes through `ExternalReports::commandLineProperty()` (the line that upstream has as `$this->propertyCache[$variable] = $v[$variable];`) |
+| `src/utils/Timezone.php` | 1 line before upstream's `ip-api.com` lookup: `TimezoneFallback::useUtc()` sets UTC and returns, so the lookup never runs |
 | `src/command/defaults/TimingsCommand.php` | 1 line: `TimingsHost::filterMode()`: no upload when `timings.host` is empty or the retired `timings.pmmp.io` |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
@@ -97,10 +100,10 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
 | `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()` |
 | `build/server-phar-stub.php`, `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
-| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning |
+| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning; `start.sh` stops with a clear message when run by `sh` (dash) instead of bash; `start.cmd` quotes its folder in `cd` |
 | `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
 | `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `main.yml` runs with a read-only token |
-| `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks |
+| `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks; the PHP matrix stays at 8.1–8.5 (see below) |
 | `.github/ISSUE_TEMPLATE/*` | Fenix links |
 | `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
@@ -135,7 +138,10 @@ Fenix's lag too. Measured on NetherGames `stable`:
 | Bedrock 26.50 | 2026-09-17/18 | 2026-10-21 | ~5 weeks |
 | Bedrock 26.60 | 2026-10-27 | 2026-10-28 | 1 day |
 | PocketMine 5.51.1 | 2026-11-02 | 2026-11-02 | same day |
-| PocketMine 5.51.2 | 2026-11-14 | not merged as of 2026-11-28 | 2+ weeks |
+| PocketMine 5.51.2 | 2026-11-14 | 2026-12-07 | ~3 weeks |
+| PocketMine 5.51.3 | 2026-12-02 | 2026-12-07 | 5 days |
+| PocketMine 5.52.0 | 2026-12-05 | 2026-12-07 | 2 days |
+| Bedrock 26.70 | 2026-12-09 | 2026-12-09 | same day |
 
 ```
 git remote add upstream https://github.com/NetherGamesMC/PocketMine-MP.git   # once
@@ -167,6 +173,10 @@ and join with a client of the newest version. Push the branch and open a pull re
 - **`.github/`**: keep Fenix's. Workflows run with this repository's token and secrets, so upstream's
   changes there are ported by hand after reading them, never merged as they are; deleted files stay
   deleted (`git rm <file>`).
+  **Not ported (on purpose, for now):** upstream's PHP 8.6 entry in the `main.yml` matrix (ffc5d5259 "CI: Add PHP
+  8.6", arrived with the 5.53.1 sync). Each matrix entry creates new job names, and the branch ruleset on `next`
+  lists the required checks by name, so a repository owner has to add the 8.6 jobs to the required checks first;
+  then add `"8.6"` to the matrix. Until then Fenix CI tests PHP 8.1–8.5.
 - **`composer.lock`**: take upstream's (`git checkout --theirs composer.lock`), then
   `composer update --lock` to refresh the content hash for Fenix's `composer.json`.
 - **`composer.json`**: take upstream's dependency changes; keep Fenix's `name`, `description`,
@@ -211,6 +221,7 @@ and GeyserMC's version table):
 | 26.45 | 2169 | |
 | 26.50, 26.51, 26.52 | 2193 | schemas identical; 2192 was the 26.50 preview |
 | 26.60, 26.61, 26.62, 26.65, 26.66 | 2225 | schemas identical |
+| 26.70 | 2259 | |
 
 So a Windows client with package version 1.26.6501.0 (26.65) uses 2225, which upstream accepts.
 
@@ -260,12 +271,53 @@ Troubleshooting a client that cannot join:
 
 ## External services
 
-Status checked on 2026-11-28. Fenix keeps everything that sends data off by default.
+Status checked on 2026-12-13.
+
+What is guaranteed: upstream's two automatic uploads, crash auto-report and anonymous statistics, are sent only when
+the operator gave **both** `fenix.allow-external-reports: true` (a Fenix-only setting that upstream never ships, so
+no inherited file can contain it; default `false`, and `false` when missing) **and** the feature's own
+`enabled: true`. Each can come from `pocketmine.yml` or from the command line (`--fenix.allow-external-reports=true`,
+`--anonymous-statistics.enabled=true`, `--auto-report.enabled=true`); a command-line value wins over the file. The
+opt-in, and command-line values of the two `enabled` switches, are read strictly: only `1`, `true`, `on` or `yes` (any
+case) mean yes, so `--anonymous-statistics.enabled=false` is off (upstream would read the string `"false"` as on).
+Without the opt-in, `src/fenix/privacy/ExternalReports.php` makes both switches read as `false` whatever the file or the
+command line says (in memory only, the operator's `pocketmine.yml` is never rewritten), and when either of them was
+turned on the server logs one WARNING at startup naming what was ignored, where it came from and the setting that
+enables it. This matters for every `pocketmine.yml` carried over from Axolotl-PM 5.52+ or NetherGames `stable`, where
+upstream turned statistics on by default. With the opt-in, upstream's behaviour applies (apart from the strict reading
+of command-line values).
+
+#### Every outbound connection in `src/`
+
+Found by searching `src/` (upstream and Fenix) for `Internet::getURL`, `postURL`, `simpleCurl`, `getIP`, `BulkCurlTask`,
+`curl_init`, `fsockopen`, `stream_socket_client`, `socket_connect`, `socket_sendto`, `gethostbyname`,
+`dns_get_record` and hard-coded `http://`/`https://` hosts (checked 2026-12-13). "Without operator action" means it
+can happen on a server whose operator never asked for it.
+
+| What | Host | What is sent | Trigger | Without operator action? |
+|------|------|--------------|---------|--------------------------|
+| Update check (`src/fenix/updater`) | `api.github.com` (HTTPS, certificate checked) | GET of this repository's releases; User-Agent `PocketMine-Fenix/<version>`; the server's IP is visible to GitHub | startup and every `auto-updater.check-interval-minutes` (60) while `auto-updater.enabled: true` (the default); `/updatepm` | **yes, the one allowed exception**; off with `auto-updater.enabled: false` (or `--auto-updater.enabled=false` on the command line; Fenix reads `false`/`off`/`no`/`0` there as off) |
+| Update download | `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` (HTTPS, redirects limited to these) | GET of the release phar | `/updatepm`; in the background only with `auto-updater.auto-download: true` (default `false`) | no |
+| Xbox Live login keys (`src/network/mcpe/auth/FetchAuthKeysTask.php`, upstream) | `client.discovery.minecraft-services.net`, then the authorization service it names (fallback `authorization.franchise.minecraft-services.net`) and its `jwks_uri` (HTTPS) | three GETs: the discovery document for this server's game version (`/api/v1.0/discovery/MinecraftPE/builds/<version>`), the OpenID configuration and the public signing keys; User-Agent `Mozilla/5.0 … PocketMine-Fenix/<version>`; no player data | the first time a player logs in with an Xbox (OpenID) token, and again when a login uses a key ID the server does not know and the last fetch is over 30 minutes old (`AuthKeyProvider`); never at startup | yes, once a player joins; **required**: without the keys no Xbox player can be authenticated (with `xbox-auth: false` they are still fetched whenever a signed-in client joins, to check its token) |
+| Anonymous statistics (`src/stats/SendUsageTask.php`) | `anonymous-statistics.host` (yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`), HTTPS | server and machine IDs, versions, OS/CPU/memory, player counts, plugin list; at start, every 5 minutes (6000 ticks) and at shutdown | `fenix.allow-external-reports` **and** `anonymous-statistics.enabled` | no |
+| Crash auto-report (`src/Server.php`) | `auto-report.host` (yml `crash.axolotl-pm.org`), HTTPS unless `auto-report.use-https: false` | the crash dump (error, stack, parts of the code, settings and phpinfo depending on `auto-report.send-*`) | a crash, with `fenix.allow-external-reports` **and** `auto-report.enabled` | no |
+| `/timings paste` (`src/command/defaults/TimingsCommand.php`) | `timings.host` (default `timings.axolotl-pm.org`), HTTPS | the timings report and the server's name/version | the operator types the command; nothing when `timings.host` is empty or the retired `timings.pmmp.io` (`TimingsHost`) | no |
+| First-run wizard public IP (`src/fenix/wizard/FenixSetupWizard.php`) | `api.ipify.org`, falling back to `checkip.dyndns.org`, `www.checkip.org`, `checkmyip.org`, `ifconfig.me` (plain HTTP, `Internet::getIP()`) | GET; the hosts see the server's IP | only when the operator answers yes to the wizard's question (default no; no when nobody is typing) | no |
+| Time zone lookup (`src/utils/Timezone.php`, upstream) | `ip-api.com` (plain HTTP) | — | **never**: when php.ini has no valid `date.timezone` and the system's cannot be read, Fenix uses UTC and logs a WARNING asking to set `date.timezone` (`TimezoneFallback`) | no |
+| NetherNet STUN/TURN | the servers in `transport.nethernet.ice-servers` | STUN binding requests / TURN relay traffic for player connections | only servers the operator lists (none by default) | no |
+| UPnP (`src/network/upnp`, upstream, deprecated) | the LAN router (SSDP multicast to `239.255.255.250:1900`, then HTTP to the router) | port-forwarding requests | `network.upnp-forwarding: true` (default `false`) | no; stays on the local network |
+| `Internet::getInternalIP()` (startup banner, wizard, UPnP) | `8.8.8.8` | nothing: a UDP socket is "connected" only to read the local address, no packet leaves | — | nothing is sent |
+
+Not outbound: replies to clients (RakNet, NetherNet signaling, Query) and NetherNet's LAN discovery broadcasts.
+Upstream's own update check (`src/updater/UpdateCheckTask.php`, `update.axolotl-pm.org`) and upstream's set-up wizard
+(`src/wizard/SetupWizard.php`, which looks up the public IP without asking) are still in the tree but never run:
+`FenixHooks::createUpdateChecker()` and `FenixSetupWizard` replace them. Plugins can open any connection they like; this
+list covers the server only.
 
 | Setting / link | Endpoint | Status | On `next` |
 |----------------|----------|--------|-----------|
-| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answered 502 | off in yml **and** in code (Fenix) |
-| `anonymous-statistics` | `stats.pocketmine.net` (plain HTTP) | no answer | off in yml (upstream) and in code (Fenix) |
+| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix); sent only with `fenix.allow-external-reports: true` |
+| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.52 (360280743); Fenix keeps it off in yml **and** in code, and sends it only with `fenix.allow-external-reports: true` |
 | `timings.host` | `timings.axolotl-pm.org` | up | upstream default kept |
 | `auto-updater.host` | `update.axolotl-pm.org` | up | not used: Fenix reads GitHub Releases |
 | Poggit (`poggit.pmmp.io`) | startup splash, docs, `docker/start.sh` | redirects to an archive repository | removed from splash and docs; `docker/start.sh` rejects non-phar downloads (Fenix) |

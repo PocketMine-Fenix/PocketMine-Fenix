@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\performance;
 
+use pocketmine\fenix\privacy\ExternalReports;
 use pocketmine\utils\Config;
 use pocketmine\utils\Utils;
 use Symfony\Component\Filesystem\Path;
@@ -238,8 +239,13 @@ final class ProfileOverlay{
 
 	/**
 	 * Hook for ServerConfigGroup::getProperty(): the value the server should use for a pocketmine.yml key.
+	 * Also the hook of ExternalReports (crash reports and statistics stay off without the operator's opt-in).
 	 */
 	public static function property(Config $pocketmineYml, Config $serverProperties, string $key, mixed $fileValue) : mixed{
+		return ExternalReports::property($pocketmineYml, $key, self::profileProperty($pocketmineYml, $serverProperties, $key, $fileValue));
+	}
+
+	private static function profileProperty(Config $pocketmineYml, Config $serverProperties, string $key, mixed $fileValue) : mixed{
 		$decision = self::for($pocketmineYml, $serverProperties)->decisions[ProfileSetting::FILE_POCKETMINE_YML . ":" . $key] ?? null;
 		if($decision !== null && $decision->isApplied()){
 			return $decision->getEffectiveValue();

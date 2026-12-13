@@ -1,6 +1,7 @@
 @echo off
 TITLE PocketMine-Fenix server software for Minecraft: Bedrock Edition
-cd /d %~dp0
+rem PocketMine-Fenix: quoted, or a folder name with an ampersand splits the command and start.cmd stays in the folder it was started from
+cd /d "%~dp0"
 
 set "INSTALL_HELP=https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/INSTALL.md"
 rem the caret is stored as-is and escapes the pipe when the variable is echoed

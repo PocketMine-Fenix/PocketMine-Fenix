@@ -20,10 +20,13 @@ declare(strict_types=1);
 namespace pocketmine\fenix;
 
 use pocketmine\fenix\console\StartupBanner;
+use pocketmine\fenix\lang\FenixLanguage;
 use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\fenix\network\MultiversionInfo;
 use pocketmine\fenix\network\NetherNetCheck;
 use pocketmine\fenix\performance\diagnosis\DiagnosisSampler;
+use pocketmine\fenix\privacy\ExternalReports;
+use pocketmine\fenix\privacy\TimezoneFallback;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\fenix\world\JavaWorldFormats;
 use pocketmine\Server;
@@ -52,8 +55,23 @@ final class FenixHooks{
 			$logger->info($line);
 		}
 
+		$fenixLang = new FenixLanguage($server->getLanguage()->getLang());
+		$timezoneNotice = TimezoneFallback::getNotice($fenixLang);
+		if($timezoneNotice !== null){
+			$logger->warning($timezoneNotice);
+		}
+
 		$config = $server->getConfigGroup();
-		if($config->getPropertyBool(YmlServerProperties::AUTO_REPORT_ENABLED, false)){
+		// reading these goes through ExternalReports (the pocketmine.yml value through ProfileOverlay::property(), a
+		// command-line value through ExternalReports::commandLineProperty()), which forces them off without the opt-in
+		$statistics = $config->getPropertyBool(YmlServerProperties::ANONYMOUS_STATISTICS_ENABLED, false);
+		$autoReport = $config->getPropertyBool(YmlServerProperties::AUTO_REPORT_ENABLED, false);
+		$notice = ExternalReports::getActive()?->getNotice($fenixLang);
+		if($notice !== null){
+			$logger->warning($notice);
+		}
+		$logger->debug("External reports: anonymous statistics " . ($statistics ? "on" : "off") . ", crash auto-report " . ($autoReport ? "on" : "off"));
+		if($autoReport){
 			$logger->warning("auto-report.enabled is true: crash dumps (including parts of your code and settings) are sent to " .
 				$config->getPropertyString(YmlServerProperties::AUTO_REPORT_HOST, "crash.axolotl-pm.org") .
 				", a service PocketMine-Fenix does not run. Set it to false unless you mean to share crash dumps with that host.");

@@ -21,14 +21,18 @@ namespace pocketmine\fenix\updater;
 
 use pocketmine\fenix\FenixVersion;
 use pocketmine\Server;
+use pocketmine\ServerConfigGroup;
 use pocketmine\updater\UpdateChecker;
 use pocketmine\updater\UpdateInfo;
 use pocketmine\utils\VersionString;
 use pocketmine\VersionInfo;
 use pocketmine\YmlServerProperties;
 use function date;
+use function in_array;
+use function is_string;
 use function strtolower;
 use function time;
+use function trim;
 use const PHP_INT_MAX;
 
 /**
@@ -60,7 +64,32 @@ class GitHubUpdateChecker extends UpdateChecker{
 		parent::__construct($server, "api.github.com");
 	}
 
+	/**
+	 * Reads an auto-updater switch. A pocketmine.yml value is a boolean, but a command-line value
+	 * (`--auto-updater.enabled=false`) is the string getopt() returns, which upstream's getPropertyBool() turns into
+	 * true. Here "0", "false", "off" and "no" (any case) mean off; anything else is read the way upstream reads it.
+	 */
+	public static function isSwitchOn(ServerConfigGroup $config, string $key, bool $default) : bool{
+		$value = $config->getProperty($key, $default);
+		if(is_string($value) && in_array(strtolower(trim($value)), ["0", "false", "off", "no"], true)){
+			return false;
+		}
+		return (bool) $value;
+	}
+
+	/**
+	 * Whether automatic update checks may contact GitHub (auto-updater.enabled).
+	 */
+	public function checksEnabled() : bool{
+		return self::isSwitchOn($this->server->getConfigGroup(), YmlServerProperties::AUTO_UPDATER_ENABLED, true);
+	}
+
 	public function doCheck() : void{
+		//upstream's constructor calls this when getPropertyBool() says enabled, which a command-line "false" also does
+		if(!$this->checksEnabled()){
+			$this->fenixLogger->debug("Update checks are disabled (auto-updater.enabled)");
+			return;
+		}
 		$this->fenixLogger->debug("Checking for updates from GitHub Releases");
 		$this->server->getAsyncPool()->submitTask(new GitHubReleaseCheckTask($this, $this->getChannel() !== "stable", RunningPhar::installedPath() ?? ""));
 	}
@@ -77,11 +106,10 @@ class GitHubUpdateChecker extends UpdateChecker{
 	 * (0 disables them).
 	 */
 	public function tick() : void{
-		$config = $this->server->getConfigGroup();
-		if(!$config->getPropertyBool(YmlServerProperties::AUTO_UPDATER_ENABLED, true)){
+		if(!$this->checksEnabled()){
 			return;
 		}
-		$intervalMinutes = $config->getPropertyInt(self::CONFIG_CHECK_INTERVAL_MINUTES, 60);
+		$intervalMinutes = $this->server->getConfigGroup()->getPropertyInt(self::CONFIG_CHECK_INTERVAL_MINUTES, 60);
 		if($intervalMinutes <= 0){
 			return;
 		}
@@ -111,7 +139,7 @@ class GitHubUpdateChecker extends UpdateChecker{
 			return;
 		}
 		$this->checkUpdateCallback($release->toUpdateInfo());
-		if($this->hasUpdate() && $this->server->getConfigGroup()->getPropertyBool(self::CONFIG_AUTO_DOWNLOAD, false)){
+		if($this->hasUpdate() && self::isSwitchOn($this->server->getConfigGroup(), self::CONFIG_AUTO_DOWNLOAD, false)){
 			$this->preDownloadLatest($release);
 		}
 	}

@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+#PocketMine-Fenix: "sh start.sh" runs dash on Debian and Ubuntu, which fails on the bash syntax below with a
+#misleading "PHP does not run on this system"; this check is plain sh
+if [ -z "${BASH_VERSION:-}" ]; then
+	echo "[ERROR] start.sh needs bash. Start the server with: ./start.sh (or: bash start.sh)" >&2
+	exit 1
+fi
 DIR="$(cd -P "$( dirname "${BASH_SOURCE[0]}" )" && pwd)"
 cd "$DIR" || { echo "Couldn't change directory to $DIR"; exit 1; }
 

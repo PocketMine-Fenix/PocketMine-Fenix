@@ -47,6 +47,7 @@ use function is_resource;
 use function preg_match;
 use function sleep;
 use function str_pad;
+use function stream_isatty;
 use function strlen;
 use function strtolower;
 use function trim;
@@ -75,20 +76,30 @@ final class FenixSetupWizard{
 	private int $port = Server::DEFAULT_PORT_IPV4;
 	/** @var resource */
 	private mixed $input;
+	private bool $interactive;
+	/** @phpstan-var \Closure() : (string|false) */
+	private \Closure $publicIpLookup;
 
 	/**
 	 * @param resource|null $input              where answers are read from (default STDIN; tests pass a memory stream)
 	 * @param bool|null     $lowResourceMachine overrides the machine check (tests); null = check this machine
 	 * @param string        $langCode           language of the questions until the user picks one in run()
+	 * @param bool|null     $interactive        whether a person types the answers; null = an injected stream counts as
+	 *                                          interactive, STDIN only when it is a terminal
+	 * @phpstan-param (\Closure() : (string|false))|null $publicIpLookup looks up the public IP (default Internet::getIP(); tests pass a fake)
 	 */
 	public function __construct(
 		private string $dataPath,
 		mixed $input = null,
 		private ?bool $lowResourceMachine = null,
-		string $langCode = FenixLanguage::FALLBACK_LANGUAGE
+		string $langCode = FenixLanguage::FALLBACK_LANGUAGE,
+		?\Closure $publicIpLookup = null,
+		?bool $interactive = null
 	){
 		$this->input = is_resource($input) ? $input : STDIN;
+		$this->interactive = $interactive ?? (is_resource($input) || stream_isatty(STDIN));
 		$this->fenix = new FenixLanguage($langCode);
+		$this->publicIpLookup = $publicIpLookup ?? fn() : string|false => Internet::getIP();
 	}
 
 	public function run() : bool{
@@ -239,15 +250,26 @@ final class FenixSetupWizard{
 		$config->set(ServerProperties::ENABLE_QUERY, $enable);
 	}
 
-	private function printIpDetails() : void{
+	/**
+	 * Prints the addresses players use to join. The public IP is only looked up (a request to api.ipify.org or one of
+	 * Internet::getIP()'s fallbacks) when the operator says yes; the default, and the answer when nobody is typing, is
+	 * no. The LAN address is read locally (no packet is sent).
+	 *
+	 * @internal public so the step can be tested on its own
+	 */
+	public function printIpDetails() : void{
 		$port = (string) $this->port;
 		$this->writeLine();
-		$this->info($this->t("pocketmine.fenix.wizard.ipLookup", [], l10n::ip_get()));
 
 		$unknown = $this->t("pocketmine.fenix.wizard.unknown");
-		$externalIP = Internet::getIP();
-		if($externalIP === false){
-			$externalIP = $unknown;
+		$externalIP = false;
+		$lookUp = $this->askYesNo($this->fenix->get("pocketmine.fenix.wizard.publicIpAsk"), false);
+		if($lookUp && $this->interactive){
+			$this->info($this->t("pocketmine.fenix.wizard.ipLookup", [], l10n::ip_get()));
+			$externalIP = ($this->publicIpLookup)();
+			if($externalIP === false){
+				$externalIP = $unknown;
+			}
 		}
 		try{
 			$internalIP = Internet::getInternalIP();
@@ -257,15 +279,22 @@ final class FenixSetupWizard{
 
 		if($this->fenix->hasOwn("pocketmine.fenix.wizard.lanAddress")){
 			$this->info($this->fenix->get("pocketmine.fenix.wizard.lanAddress", ["ip" => TextFormat::AQUA . $internalIP . TextFormat::RESET, "port" => $port]));
-			$this->info($this->fenix->get("pocketmine.fenix.wizard.internetAddress", [
-				"publicIp" => TextFormat::AQUA . $externalIP . TextFormat::RESET,
-				"port" => $port,
-				"lanIp" => $internalIP
-			]));
+			if($externalIP !== false){
+				$this->info($this->fenix->get("pocketmine.fenix.wizard.internetAddress", [
+					"publicIp" => TextFormat::AQUA . $externalIP . TextFormat::RESET,
+					"port" => $port,
+					"lanIp" => $internalIP
+				]));
+			}else{
+				$this->info($this->fenix->get("pocketmine.fenix.wizard.internetAddressNotLookedUp", [
+					"port" => $port,
+					"lanIp" => $internalIP
+				]));
+			}
 			Terminal::write(TextFormat::GREEN . "[?] " . TextFormat::RESET . $this->fenix->get("pocketmine.fenix.wizard.pressEnter") . " ");
 			$this->readLine();
 		}else{
-			$this->warn($this->lang->translate(l10n::ip_warning($externalIP, $internalIP)));
+			$this->warn($this->lang->translate(l10n::ip_warning($externalIP !== false ? $externalIP : $unknown, $internalIP)));
 			$this->warn($this->lang->translate(l10n::ip_confirm()));
 			$this->readLine();
 		}
