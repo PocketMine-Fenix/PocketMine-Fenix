@@ -159,7 +159,6 @@ final class TranslationSanityTest extends TestCase{
 		$known = [];
 		$stale = [];
 		foreach(Utils::stringifyKeys(self::registeredItems()) as $name => $item){
-			$knownThrow = isset(KnownTranslationBugs::ITEM_NOT_A_BLOCKITEM[$name]) && $protocolId <= KnownTranslationBugs::ITEM_NOT_A_BLOCKITEM[$name];
 			$knownWrong = in_array($name, KnownTranslationBugs::WRONG_ITEM_ALL_PROTOCOLS, true);
 
 			try{
@@ -171,15 +170,8 @@ final class TranslationSanityTest extends TestCase{
 			try{
 				$back = $converter->netItemStackToCore($net);
 			}catch(\Throwable $e){
-				if($knownThrow){
-					$known[KnownTranslationBugs::ITEM_NOT_A_BLOCKITEM_REASON][] = $name;
-				}else{
-					$failures[] = "$name: netItemStackToCore() threw " . $e->getMessage();
-				}
+				$failures[] = "$name: netItemStackToCore() threw " . $e->getMessage();
 				continue;
-			}
-			if($knownThrow){
-				$stale[] = $name;
 			}
 
 			if($back->equals($item, true, false) || $back->equals($fallback, true, false)){

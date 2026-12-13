@@ -63,19 +63,9 @@ final class KnownPacketBugs{
 					"message is null reads the uninitialized property (Error). Expected: filteredMessage = null. $upstream",
 			],
 			[
-				"packet" => "BookEditPacket", "modes" => ["sample", "rich"], "min" => ProtocolInfo::PROTOCOL_1_26_0, "max" => null,
-				"reason" => "For >= 1.26.0, TYPE_REPLACE_PAGE / TYPE_ADD_PAGE encode pageNumber with VarInt::writeUnsignedInt() but " .
-					"decode it with VarInt::readSignedInt() (every other page field is signed both ways): pageNumber 1 decodes as -1. $upstream",
-			],
-			[
 				"packet" => "BiomeDefinitionListPacket", "modes" => ["zero", "sample"], "min" => ProtocolInfo::PROTOCOL_1_21_80, "max" => null,
 				"reason" => "For >= 1.21.80 decodePayload() appends to \$definitionData / \$strings without initializing them: an empty list " .
 					"leaves the property uninitialized (re-encode throws Error), and a reused instance accumulates stale entries. $upstream",
-			],
-			[
-				"packet" => "StructureTemplateDataResponsePacket", "modes" => ["zero"], "min" => null, "max" => null,
-				"reason" => "decodePayload() leaves ?CacheableNbt \$nbt uninitialized when the 'has NBT' flag is false (expected null); " .
-					"re-encoding reads the uninitialized property (Error). $upstream",
 			],
 			[
 				"packet" => "CameraInstructionPacket", "modes" => ["sample", "rich"], "min" => null, "max" => ProtocolInfo::PROTOCOL_1_20_10,
@@ -87,11 +77,6 @@ final class KnownPacketBugs{
 				"reason" => "For 1.21.50 only, CameraPreset::read() reads aimAssist as optional<bool> but write() writes optional<CameraPresetAimAssist> " .
 					"(the full struct): the decoder leaves the struct bytes unread. Clientbound: a 1.21.50 client receives a malformed preset " .
 					"whenever aim assist is set. $upstream",
-			],
-			[
-				"packet" => "ClientboundTextureShiftPacket", "modes" => ["zero", "sample"], "min" => null, "max" => null,
-				"reason" => "decodePayload() appends to \$allSteps without initializing it: with zero steps the property stays uninitialized and " .
-					"re-encoding throws Error. Expected: \$this->allSteps = [] before the loop. $upstream",
 			],
 		];
 	}
