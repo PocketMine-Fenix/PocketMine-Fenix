@@ -37,7 +37,9 @@ use function in_array;
  * NEVER add an entry for a fixture limitation: those belong in {@see PacketRoundTripTest::skippedPackets()}.
  *
  * Each reason names the NetherGamesMC/BedrockProtocol pull request that fixes it. The BookEditPacket entry (pull request
- * #129) is gone: Axolotl-PM fixed that bug in the library (commit 83edb33bd), so #129 is no longer needed.
+ * #129) is gone: Axolotl-PM fixed that bug in the library (axolotl-pm/BedrockProtocol commit 83edb33bd, "Symmetric
+ * BookEditPacket encode and decode", 2026-12-02), which is in the history of the pinned NetherGamesMC/BedrockProtocol
+ * commit, so #129 is no longer needed.
  */
 final class KnownPacketBugs{
 
