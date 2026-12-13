@@ -23,7 +23,7 @@ php PocketMine-Fenix.phar --version
 You will see something like:
 
 ```
-Multi-version support: accepting client protocols from 589 up to 2225 (32 versions supported)
+Multi-version support: accepting client protocols from 589 up to 2259 (33 versions supported)
 ```
 
 Everything between those protocol numbers can join your server.

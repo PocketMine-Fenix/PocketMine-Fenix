@@ -34,7 +34,7 @@
 ---
 
 **PocketMine-Fenix** is a ready-to-run PocketMine server for *Minecraft: Bedrock Edition* where
-players on <!--v:count-->32<!--/v--> client versions, from <!--v:oldest-->1.20.0<!--/v--> up to <!--v:latest-->26.66<!--/v-->, join the **same server at the same time**:
+players on <!--v:count-->33<!--/v--> client versions, from <!--v:oldest-->1.20.0<!--/v--> up to <!--v:latest-->26.70<!--/v-->, join the **same server at the same time**:
 no forced updates, no proxy in front. The multiversion engine is
 [NetherGames' multi-protocol PocketMine-MP](https://github.com/NetherGamesMC/PocketMine-MP), which follows
 [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), the active continuation of PocketMine-MP.
@@ -51,7 +51,7 @@ and keeps up with upstream so you don't have to. PocketMine-MP 5.x plugins keep 
 
 | | |
 |---|---|
-| 🌉 **Native multiversion** | <!--v:count-->32<!--/v--> client protocols in one server, powered by NetherGames' multi-protocol engine. Packets, block palettes and item tables are translated per player. |
+| 🌉 **Native multiversion** | <!--v:count-->33<!--/v--> client protocols in one server, powered by NetherGames' multi-protocol engine. Packets, block palettes and item tables are translated per player. |
 | 🔌 **PocketMine-MP 5.x plugins** | Same plugin API. Plugins built for PocketMine-MP 5 go in `plugins/` and run as they are. |
 | 🔄 **Updates itself** | `updatepm` downloads the newest release and swaps it in, `whatsnew` shows what changed, and ops are told on join when an update is out. |
 | 🎛️ **You choose who joins** | Limit accepted versions with `network.accepted-protocols`; an optional `[MV]` tag in the server list shows multiversion is on. |
@@ -121,7 +121,8 @@ Players on any of these versions can join. Older clients get a clear "outdated c
 
 | Game version | Protocol | Status |
 |---|---|---|
-| **26.60 – 26.66** | 2225 | 🔥 Latest |
+| **26.70** | 2259 | 🔥 Latest |
+| 26.60 – 26.66 | 2225 | ✅ Supported |
 | 26.50 – 26.52 | 2193 | ✅ Supported |
 | 26.40 – 26.45 | 2168 – 2169 | ✅ Supported |
 | 26.30 | 1001 | ✅ Supported |
@@ -132,10 +133,11 @@ Players on any of these versions can join. Older clients get a clear "outdated c
 | 1.20.0 – 1.20.80 (8 versions) | 589 – 671 | ✅ Oldest supported |
 
 <details>
-<summary>All 32 versions and protocol numbers</summary>
+<summary>All 33 versions and protocol numbers</summary>
 
 | Game version | Protocol |
 |---|---|
+| 26.70 | 2259 |
 | 26.60 – 26.66 | 2225 |
 | 26.50 – 26.52 | 2193 |
 | 26.45 | 2169 |
@@ -233,7 +235,7 @@ installer, the `updatepm` self-updater and update checks, experimental Java 1.18
 <details>
 <summary><b>Can players on older Minecraft versions join?</b></summary>
 
-Yes, that's the main feature. Clients from <!--v:oldest-->1.20.0<!--/v--> to <!--v:latest-->26.66<!--/v--> play in the same world at the same time.
+Yes, that's the main feature. Clients from <!--v:oldest-->1.20.0<!--/v--> to <!--v:latest-->26.70<!--/v--> play in the same world at the same time.
 Translation of packets, block palettes and item tables is handled per player, automatically.
 </details>
 

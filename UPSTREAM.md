@@ -58,7 +58,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixHooks.php` | every call `src/Server.php` makes into Fenix code |
 | `src/fenix/console/StartupBanner.php` | startup banner (from `PocketMine.php`) and the "ready" summary (from `FenixHooks::onNetworkStarted()`) |
-| `src/fenix/network/SupportedVersions.php` | Minecraft version names (e.g. `1.20.0 - 1.26.60`) for protocol numbers |
+| `src/fenix/network/SupportedVersions.php` | Minecraft version names (e.g. `1.20.0 - 1.26.70`) for protocol numbers |
 | `src/fenix/wizard/FenixSetupWizard.php` | first-run set-up wizard (replaces upstream's `SetupWizard`, which stays untouched) |
 | `src/fenix/lang/FenixLanguage.php`, `resources/fenix-translations/*.ini` | Fenix-only console strings (English and Spanish), kept out of `resources/translations/` |
 | `install.ps1`, `install.sh`, `INSTALL.md` | one-line installers (latest release + PHP pinned by SHA-256, staged and tested before anything is replaced) and installation guide |
@@ -134,7 +134,10 @@ Fenix's lag too. Measured on NetherGames `stable`:
 | Bedrock 26.50 | 2026-09-17/18 | 2026-10-21 | ~5 weeks |
 | Bedrock 26.60 | 2026-10-27 | 2026-10-28 | 1 day |
 | PocketMine 5.51.1 | 2026-11-02 | 2026-11-02 | same day |
-| PocketMine 5.51.2 | 2026-11-14 | not merged as of 2026-11-28 | 2+ weeks |
+| PocketMine 5.51.2 | 2026-11-14 | 2026-12-07 | ~3 weeks |
+| PocketMine 5.51.3 | 2026-12-02 | 2026-12-07 | 5 days |
+| PocketMine 5.52.0 | 2026-12-05 | 2026-12-07 | 2 days |
+| Bedrock 26.70 | 2026-12-09 | 2026-12-09 | same day |
 
 ```
 git remote add upstream https://github.com/NetherGamesMC/PocketMine-MP.git   # once
@@ -210,6 +213,7 @@ and GeyserMC's version table):
 | 26.45 | 2169 | |
 | 26.50, 26.51, 26.52 | 2193 | schemas identical; 2192 was the 26.50 preview |
 | 26.60, 26.61, 26.62, 26.65, 26.66 | 2225 | schemas identical |
+| 26.70 | 2259 | |
 
 So a Windows client with package version 1.26.6501.0 (26.65) uses 2225, which upstream accepts.
 
@@ -259,12 +263,12 @@ Troubleshooting a client that cannot join:
 
 ## External services
 
-Status checked on 2026-11-28. Fenix keeps everything that sends data off by default.
+Status checked on 2026-12-13. Fenix keeps everything that sends data off by default.
 
 | Setting / link | Endpoint | Status | On `next` |
 |----------------|----------|--------|-----------|
-| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answered 502 | off in yml **and** in code (Fenix) |
-| `anonymous-statistics` | `stats.pocketmine.net` (plain HTTP) | no answer | off in yml (upstream) and in code (Fenix) |
+| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix) |
+| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.52 (360280743); Fenix keeps it off in yml **and** in code |
 | `timings.host` | `timings.axolotl-pm.org` | up | upstream default kept |
 | `auto-updater.host` | `update.axolotl-pm.org` | up | not used: Fenix reads GitHub Releases |
 | Poggit (`poggit.pmmp.io`) | startup splash, docs, `docker/start.sh` | redirects to an archive repository | removed from splash and docs; `docker/start.sh` rejects non-phar downloads (Fenix) |
