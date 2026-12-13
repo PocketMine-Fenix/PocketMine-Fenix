@@ -157,7 +157,7 @@ final class JavaImportHardeningTest extends TestCase{
 		}
 		self::assertStringContainsString("symbolic link (region", (string) JavaWorldFormats::findUnsafeEntry($this->world));
 		$this->expectException(UnsupportedWorldFormatException::class);
-		$this->expectExceptionMessage("which the converter will not touch");
+		$this->expectExceptionMessage("contains a symbolic link (region");
 		JavaWorldFormats::open($this->world, \GlobalLogger::get(), true);
 	}
 

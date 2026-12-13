@@ -26,18 +26,25 @@ use pocketmine\world\format\io\exception\UnsupportedWorldFormatException;
 use pocketmine\world\format\io\ReadOnlyWorldProviderManagerEntry;
 use pocketmine\world\format\io\region\Anvil;
 use pocketmine\world\format\io\region\CorruptedRegionException;
+use pocketmine\world\format\io\region\McRegion;
+use pocketmine\world\format\io\region\PMAnvil;
 use pocketmine\world\format\io\WorldProvider;
 use pocketmine\world\format\io\WorldProviderManager;
 use Symfony\Component\Filesystem\Path;
 use function array_pop;
+use function basename;
 use function count;
+use function dirname;
+use function file_exists;
 use function is_dir;
 use function is_file;
 use function is_link;
 use function preg_match;
 use function realpath;
+use function rtrim;
 use function scandir;
 use function str_starts_with;
+use function strcasecmp;
 use function strlen;
 use function substr;
 use const DIRECTORY_SEPARATOR;
@@ -45,6 +52,10 @@ use const PHP_INT_MAX;
 
 /**
  * PocketMine-Fenix: decides which provider opens a Java Edition (Anvil) world, by its level.dat data version.
+ *
+ * Every world in a format that has to be converted (also upstream's McRegion and PMAnvil, and Anvil worlds with the
+ * experimental import switched off) is first checked by checkBeforeConversion(), because upstream's converter follows
+ * links when it deletes and copies folders.
  *
  * - before 1.13 (data version < 1451): upstream's Anvil provider, unchanged;
  * - 1.18 up to the Java version of the translation table (JavaBlockMappings): the experimental ModernJavaAnvil, only
@@ -76,6 +87,21 @@ final class JavaWorldFormats{
 			Anvil::isValid(...),
 			static fn(string $path, \Logger $logger) : WorldProvider => self::open($path, $logger, $experimentalModernImport)
 		), "anvil", overwrite: true);
+		//the other read-only formats are converted when they load too, by the same converter: the same checks first
+		$manager->addProvider(new ReadOnlyWorldProviderManagerEntry(
+			McRegion::isValid(...),
+			static function(string $path, \Logger $logger) : WorldProvider{
+				self::checkBeforeConversion($path);
+				return new McRegion($path, $logger);
+			}
+		), "mcregion", overwrite: true);
+		$manager->addProvider(new ReadOnlyWorldProviderManagerEntry(
+			PMAnvil::isValid(...),
+			static function(string $path, \Logger $logger) : WorldProvider{
+				self::checkBeforeConversion($path);
+				return new PMAnvil($path, $logger);
+			}
+		), "pmanvil", overwrite: true);
 	}
 
 	/**
@@ -83,11 +109,7 @@ final class JavaWorldFormats{
 	 * @throws UnsupportedWorldFormatException
 	 */
 	public static function open(string $path, \Logger $logger, bool $experimentalModernImport) : WorldProvider{
-		//upstream's converter copies and deletes the folder recursively if moving it fails, following directory links
-		$unsafe = self::findUnsafeEntry($path);
-		if($unsafe !== null){
-			throw new UnsupportedWorldFormatException("This Java Edition world folder contains $unsafe, which the converter will not touch. Remove it (or copy the world without it) and try again.");
-		}
+		self::checkBeforeConversion($path);
 
 		$dataVersion = ModernJavaWorldData::readDataVersion(Path::join($path, "level.dat"));
 		if($dataVersion < self::DATA_VERSION_1_13 && self::hasModernChunks($path)){
@@ -112,8 +134,87 @@ final class JavaWorldFormats{
 			throw new UnsupportedWorldFormatException($kind);
 		}
 		$logger->warning("Importing a Java Edition world (data version $dataVersion) with the EXPERIMENTAL importer: blocks (with all their states) and biomes of the Overworld are converted. " .
-			"Block entities (chest contents, signs, banners, ...), entities, the Nether and the End are NOT converted yet. The original world is not written to; it is moved to the backups folder when the conversion has finished.");
+			"Block entities and entities are NOT converted yet (beds lose their colour, flower pots come out empty, chests are empty and cannot be used, signs and banners are blank), nor are players' inventories and positions (playerdata), the Nether and the End. " .
+			"The original world is not written to; it is moved to the backups folder when the conversion has finished.");
 		return new ModernJavaAnvil($path, $logger, $mappings);
+	}
+
+	/**
+	 * Worlds in a read-only format (Anvil, McRegion, PMAnvil) are converted as soon as they load by upstream's
+	 * FormatConverter, which deletes "<world>_converted" first and, if moving the finished world fails, copies the
+	 * world folder to the backups and deletes it. Filesystem::recursiveUnlink() and recursiveCopy() follow links to
+	 * folders (symbolic links and Windows junctions), so a world download that brings such a link along could make the
+	 * conversion read or delete files anywhere the server may. Every such case is refused before anything happens.
+	 *
+	 * @throws UnsupportedWorldFormatException
+	 */
+	public static function checkBeforeConversion(string $path) : void{
+		$problem = self::findConversionProblem($path);
+		if($problem !== null){
+			throw new UnsupportedWorldFormatException($problem);
+		}
+	}
+
+	/**
+	 * The reason a world must not be converted (see checkBeforeConversion()), or null.
+	 */
+	public static function findConversionProblem(string $path) : ?string{
+		$world = rtrim($path, "/\\");
+		$name = JavaBlockStateTranslator::printable(basename($world));
+		$afterwards = "Worlds in an old format are converted when they load, and the converter follows links, so it could read or delete files outside the world.";
+
+		$problem = self::describeOwnFolder($world);
+		if($problem !== null){
+			return "The world folder \"$name\" $problem. $afterwards Put a plain copy of the world in its place and start the server again.";
+		}
+		$unsafe = self::findUnsafeEntry($world);
+		if($unsafe !== null){
+			return "The world folder \"$name\" contains $unsafe. $afterwards Remove it (or copy the world again without it) and start the server again.";
+		}
+
+		//the converter deletes this folder (an earlier, interrupted conversion) before it starts
+		$converted = $world . "_converted";
+		if(is_link($converted) || file_exists($converted)){
+			$problem = self::describeOwnFolder($converted);
+			if($problem === null && is_dir($converted)){
+				$unsafe = self::findUnsafeEntry($converted);
+				$problem = $unsafe !== null ? "contains $unsafe" : null;
+			}
+			if($problem !== null){
+				return "Next to the world \"$name\" there is \"{$name}_converted\", which $problem. The converter deletes that folder before it starts, so the world is not converted. " .
+					"Delete \"{$name}_converted\" (if it is a link or junction, delete only the link) and start the server again.";
+			}
+		}
+
+		//the converter moves the world to <data>/backups/worlds/<name>, or copies it there; a real folder there is fine (it picks another name)
+		$backup = Path::join(dirname($world, 2), "backups", "worlds", basename($world));
+		if(is_link($backup) || (file_exists($backup) && self::describeOwnFolder($backup) !== null)){
+			return "The backup of the world \"$name\" would go to backups/worlds/$name, which is a link or junction. Delete that link and start the server again.";
+		}
+		return null;
+	}
+
+	/**
+	 * Why $folder is not a plain file or folder of its own parent folder (a symbolic link, a junction, a special file),
+	 * or null if it is one.
+	 */
+	private static function describeOwnFolder(string $folder) : ?string{
+		if(is_link($folder)){
+			return "is a symbolic link";
+		}
+		if(is_file($folder)){
+			return null;
+		}
+		if(!is_dir($folder)){
+			//PHP on Windows reports a junction as neither a file nor a folder
+			return "is a junction or a special file, not a plain folder";
+		}
+		$real = realpath($folder);
+		$parentReal = realpath(dirname($folder));
+		if($real === false || $parentReal === false || dirname($real) !== $parentReal || strcasecmp(basename($real), basename($folder)) !== 0){
+			return "leads to another folder (a link or junction)";
+		}
+		return null;
 	}
 
 	/**
