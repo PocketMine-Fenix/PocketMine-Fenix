@@ -81,8 +81,12 @@ async workers and compression level; never anything about saving data, logins, n
 Profiles are part of Fenix, so an update can bring better-tuned profiles; undo with `/perf profile none` (or delete the
 line) and restart.
 
-**First-run wizard:** offering a profile in the set-up wizard is planned but not part of this change. The wizard can do
-it with `PerformanceProfiles::recommend()` and `PerformanceProfiles::select()` (see "For developers").
+**First-run wizard:** after the usual questions the set-up wizard asks, in plain words, what the server is for:
+1 open world (survival), 2 minigames or arenas (minigames), 3 lobby or hub (lobby), 4 small computer (low-resources),
+or 0 "not sure / skip", which is the default and leaves everything as it is. On a small machine (2 CPU cores or less,
+or 2 GB of memory or less when that can be read) answer 1 selects `low-resources` instead of `survival`, the same advice
+`/perf check` gives there. The choice is written exactly like `/perf profile` writes it, and the wizard then shows in
+two lines what the profile is for and what it changes (and which of your own values it keeps). English and Spanish.
 
 ### Reading `/perf check`
 
@@ -335,7 +339,7 @@ The raw results of every run are in `tools/fenix-bench/results/` (`php tools/fen
     `timings.host` is empty or retired.
   - The command and its permission are registered in `src/fenix/FenixCommands.php` and the check is driven from
     `FenixHooks::onTick()`, both Fenix-owned files.
-- API for the first-run wizard (not wired yet) or plugins, `pocketmine\fenix\performance\PerformanceProfiles`:
+- API used by the first-run wizard (`src/fenix/wizard/FenixSetupWizard.php`, `askPerformanceProfile()`: `isLowResourceMachine()`, `selectInFile()`, `ProfileOverlay::preview()`) and available to plugins, `pocketmine\fenix\performance\PerformanceProfiles`:
   `getAll()`, `get($name)`, `recommend(GameMode $gameMode, int $maxPlayers, ?int $totalRamMb, ?int $cores)` (memory and
   cores are detected when null; memory only on Linux), `select(Config $serverProperties, ?string $name)` for a new
   server (the caller saves), `selectInFile($path, $name)` to change only that line of a server's file while it is
@@ -425,9 +429,13 @@ de generación, workers asíncronos y nivel de compresión; nunca nada sobre gua
 red o límites de memoria. Los perfiles son parte de Fenix, así que una actualización puede traer perfiles mejor
 ajustados; se deshace con `/perf profile none` (o borrando la línea) y reiniciando.
 
-**Asistente del primer arranque:** ofrecer un perfil en el asistente está previsto pero no forma parte de este cambio.
-El asistente puede hacerlo con `PerformanceProfiles::recommend()` y `PerformanceProfiles::select()` (ver "Para
-desarrolladores").
+**Asistente del primer arranque:** después de las preguntas de siempre, el asistente pregunta con palabras sencillas
+para qué es el servidor: 1 mundo abierto (survival), 2 minijuegos o arenas (minigames), 3 lobby o hub (lobby), 4 equipo
+pequeño (low-resources), o 0 "no estoy seguro / saltar", que es la opción por defecto y deja todo como está. En una
+máquina pequeña (2 núcleos o menos, o 2 GB de memoria o menos cuando se puede leer) la respuesta 1 elige `low-resources`
+en lugar de `survival`, el mismo consejo que da `/perf check` ahí. La elección se escribe exactamente igual que con
+`/perf profile`, y el asistente muestra en dos líneas para qué es el perfil y qué cambia (y qué valores tuyos mantiene).
+En inglés y en español.
 
 ### Cómo leer `/perf check`
 
@@ -695,7 +703,7 @@ los imprime).
     `timings.host` está vacío o es un host retirado.
   - El comando y su permiso se registran en `src/fenix/FenixCommands.php` y la revisión avanza desde
     `FenixHooks::onTick()`, ambos archivos propios de Fenix.
-- API para el asistente del primer arranque (aún sin conectar) o plugins, `pocketmine\fenix\performance\PerformanceProfiles`:
+- API que usa el asistente del primer arranque (`src/fenix/wizard/FenixSetupWizard.php`, `askPerformanceProfile()`: `isLowResourceMachine()`, `selectInFile()`, `ProfileOverlay::preview()`) y que pueden usar los plugins, `pocketmine\fenix\performance\PerformanceProfiles`:
   `getAll()`, `get($nombre)`, `recommend(GameMode $gameMode, int $maxPlayers, ?int $totalRamMb, ?int $cores)` (memoria y
   núcleos se detectan si son null; la memoria solo en Linux), `select(Config $serverProperties, ?string $nombre)` para un
   servidor nuevo (quien llama guarda), `selectInFile($ruta, $nombre)` para cambiar solo esa línea del archivo con el

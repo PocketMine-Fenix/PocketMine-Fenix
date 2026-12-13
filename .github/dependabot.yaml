@@ -1,0 +1,23 @@
+# PocketMine-Fenix: keeps the commit-SHA pins of the GitHub Actions used by the workflows current.
+#
+# Fenix-owned. It is named dependabot.yaml (not .yml) on purpose: upstream's .github/dependabot.yml is deleted in Fenix
+# (see "Upstream files Fenix deletes" in UPSTREAM.md), so upstream syncs never touch this file.
+#
+# Only the github-actions ecosystem: PHP (Composer) dependencies arrive through upstream syncs, never from Dependabot.
+# Dependabot keeps the "#vX.Y.Z" comment next to each pinned SHA and updates it to the new tag.
+# How to review these pull requests: UPSTREAM.md, "Pinned GitHub Actions".
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "next"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "CI"
+    open-pull-requests-limit: 1

@@ -20,6 +20,10 @@ declare(strict_types=1);
 namespace pocketmine\fenix\wizard;
 
 use pocketmine\fenix\lang\FenixLanguage;
+use pocketmine\fenix\performance\Messages;
+use pocketmine\fenix\performance\PerformanceProfiles;
+use pocketmine\fenix\performance\ProfileDecision;
+use pocketmine\fenix\performance\ProfileOverlay;
 use pocketmine\lang\KnownTranslationFactory as l10n;
 use pocketmine\lang\Language;
 use pocketmine\lang\LanguageNotFoundException;
@@ -35,8 +39,11 @@ use pocketmine\utils\TextFormat;
 use pocketmine\utils\Utils;
 use pocketmine\VersionInfo;
 use Symfony\Component\Filesystem\Path;
+use function count;
 use function ctype_digit;
 use function fgets;
+use function implode;
+use function is_resource;
 use function preg_match;
 use function sleep;
 use function str_pad;
@@ -57,14 +64,31 @@ use const STDIN;
  * @internal
  */
 final class FenixSetupWizard{
+	/**
+	 * Answer of the "what is this server for?" question => performance profile. 0 (the default) means "not sure /
+	 * skip" and selects nothing.
+	 */
+	public const PROFILE_ANSWERS = [1 => "survival", 2 => "minigames", 3 => "lobby", 4 => "low-resources"];
+
 	private Language $lang;
 	private FenixLanguage $fenix;
 	private int $port = Server::DEFAULT_PORT_IPV4;
+	/** @var resource */
+	private mixed $input;
 
+	/**
+	 * @param resource|null $input              where answers are read from (default STDIN; tests pass a memory stream)
+	 * @param bool|null     $lowResourceMachine overrides the machine check (tests); null = check this machine
+	 * @param string        $langCode           language of the questions until the user picks one in run()
+	 */
 	public function __construct(
-		private string $dataPath
+		private string $dataPath,
+		mixed $input = null,
+		private ?bool $lowResourceMachine = null,
+		string $langCode = FenixLanguage::FALLBACK_LANGUAGE
 	){
-		$this->fenix = new FenixLanguage(FenixLanguage::FALLBACK_LANGUAGE);
+		$this->input = is_resource($input) ? $input : STDIN;
+		$this->fenix = new FenixLanguage($langCode);
 	}
 
 	public function run() : bool{
@@ -119,6 +143,9 @@ final class FenixSetupWizard{
 		$this->askUserFiles($config);
 		$this->askNetworkFunctions($config);
 		$config->save();
+
+		//after saving: the profile is written to server.properties on disk the same way "/perf profile" does it
+		$this->askPerformanceProfile();
 
 		$this->printIpDetails();
 
@@ -258,8 +285,92 @@ final class FenixSetupWizard{
 		Terminal::writeLine($line);
 	}
 
+	/**
+	 * The profile for an answer of the "what is this server for?" question, null for "not sure / skip".
+	 *
+	 * On a small machine (PerformanceProfiles::isLowResourceMachine(): at most 2 cores, or at most 2 GB when known)
+	 * the open-world answer gets low-resources instead of survival: survival only lowers the view distance there, and
+	 * "/perf check" suggests low-resources (or lobby/minigames when nothing must grow) for such machines, never
+	 * survival. Crops still grow with low-resources.
+	 */
+	public static function profileForAnswer(int $answer, bool $lowResourceMachine) : ?string{
+		$profile = self::PROFILE_ANSWERS[$answer] ?? null;
+		if($profile === "survival" && $lowResourceMachine){
+			return "low-resources";
+		}
+		return $profile;
+	}
+
+	/**
+	 * Optional step: asks in plain words what the server is for and selects the matching performance profile in the
+	 * server.properties on disk with PerformanceProfiles::selectInFile(), exactly like "/perf profile". The default
+	 * answer ("not sure / skip") changes nothing. Returns the selected profile, or null.
+	 *
+	 * @internal public so the step can be tested on its own
+	 */
+	public function askPerformanceProfile() : ?string{
+		$lowMachine = $this->lowResourceMachine ?? PerformanceProfiles::isLowResourceMachine();
+		$this->writeLine();
+		$this->info($this->fenix->get("pocketmine.fenix.wizard.profileHint"));
+		foreach([1 => "profileOpenWorld", 2 => "profileMinigames", 3 => "profileLobby", 4 => "profileSmall", 0 => "profileSkip"] as $answer => $key){
+			$this->writeLine("   " . TextFormat::AQUA . $answer . TextFormat::RESET . "  " . $this->fenix->get("pocketmine.fenix.wizard.$key"));
+		}
+		if($lowMachine){
+			$this->info($this->fenix->get("pocketmine.fenix.wizard.profileSmallMachine"));
+		}
+
+		$profile = self::profileForAnswer($this->askInt($this->fenix->get("pocketmine.fenix.wizard.profile"), 0, 0, 4), $lowMachine);
+		if($profile === null){
+			$this->info($this->fenix->get("pocketmine.fenix.wizard.profileSkipped"));
+			return null;
+		}
+		try{
+			PerformanceProfiles::selectInFile(Path::join($this->dataPath, "server.properties"), $profile);
+		}catch(\InvalidArgumentException | \RuntimeException $e){
+			$this->warn($this->fenix->get("pocketmine.fenix.wizard.profileFailed", ["error" => $e->getMessage()]));
+			return null;
+		}
+		foreach(self::describeChoice($this->dataPath, $profile, $this->fenix) as $line){
+			$this->info($line);
+		}
+		return $profile;
+	}
+
+	/**
+	 * One or two lines about a selected profile: what it is for, and what it changes in this server's files (from
+	 * ProfileOverlay::preview(), so values the owner set by hand are reported as kept).
+	 *
+	 * @return string[]
+	 * @phpstan-return list<string>
+	 */
+	public static function describeChoice(string $dataPath, string $profileName, FenixLanguage $fenix) : array{
+		$profile = PerformanceProfiles::get($profileName);
+		if($profile === null){
+			return [];
+		}
+		$lang = Messages::langFromCode($fenix->getLangCode());
+		$changed = [];
+		$kept = [];
+		foreach(ProfileOverlay::preview($dataPath, $profileName)->getDecisions() as $decision){
+			$setting = $decision->getSetting();
+			if($decision->isApplied()){
+				$changed[] = $setting->getKey() . " " . $setting->getDisplayValue();
+			}elseif($decision->getStatus() === ProfileDecision::KEPT){
+				$kept[] = $setting->getKey();
+			}
+		}
+		$second = $fenix->get("pocketmine.fenix.wizard.profileChanges", ["changes" => count($changed) > 0 ? implode(", ", $changed) : "-"]);
+		if(count($kept) > 0){
+			$second .= " " . $fenix->get("pocketmine.fenix.wizard.profileKept", ["settings" => implode(", ", $kept)]);
+		}
+		return [
+			$fenix->get("pocketmine.fenix.wizard.profileSelected", ["profile" => TextFormat::AQUA . $profileName . TextFormat::RESET, "description" => $profile->getDescription($lang)]),
+			$second,
+		];
+	}
+
 	private function readLine() : string{
-		return trim((string) fgets(STDIN));
+		return trim((string) fgets($this->input));
 	}
 
 	private function title(string $message) : void{

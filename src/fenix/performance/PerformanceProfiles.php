@@ -34,8 +34,8 @@ use function strtolower;
 use function trim;
 
 /**
- * Public entry point for choosing a performance profile, meant for the first-run wizard (not wired yet), the
- * /performance command and plugins. Selecting a profile only writes `performance-profile=<name>` to server.properties;
+ * Public entry point for choosing a performance profile, used by the first-run wizard
+ * (FenixSetupWizard::askPerformanceProfile()), the /performance command and plugins. Selecting a profile only writes `performance-profile=<name>` to server.properties;
  * the values themselves are applied in memory at startup by ProfileOverlay.
  *
  * Wizard example (the wizard already holds the server.properties Config of a new server):
