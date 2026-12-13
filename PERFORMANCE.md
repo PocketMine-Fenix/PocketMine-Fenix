@@ -316,7 +316,8 @@ for open worlds is the usual one: pre-generate the map or use a world border. Th
 
 #### New settings
 
-No new setting was added. Two real costs have no complete fix in a profile:
+One setting was added, for a crash rather than for speed: `memory.chunk-memory-guard` (see "Moving fast over new
+terrain" above). Two real costs have no complete fix in a profile:
 
 1. **`settings.async-workers: auto` on big machines.** "CPU threads − 2" gives a 32-thread PC 30 workers and ~3.1 GB
    once they have all worked, with no measured gain over 4. The profiles cap it at 4, but owners who choose no profile
@@ -346,7 +347,7 @@ The raw results of every run are in `tools/fenix-bench/results/` (`php tools/fen
   stopped (`/perf profile` also updates the running server's in-memory copy), `getSelected()`.
   `ProfileOverlay::preview($dataPath, $name)` tells what a profile would change without writing anything.
 - Run the benchmark: `php tools/fenix-bench/run.php --work=<new folder outside the repo> --suite=small --cores=4 --interleave`
-  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`; `--list` shows
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, and for the memory guard `oom`, `oom-matrix`, `oom-long`, `oom-before`, `oom-steady`; `--list` shows
   the variants). `php tools/fenix-bench/table.php <results.json>` prints a table. The raw results behind this page are
   in `tools/fenix-bench/results/`.
 
@@ -676,7 +677,8 @@ siempre: pre-generar el mapa o usar un borde de mundo. Queda como tarea pendient
 
 #### Ajustes nuevos
 
-No se añadió ningún ajuste nuevo. Dos costes reales no tienen arreglo completo con un perfil:
+Se añadió un ajuste, para un cierre por memoria y no por velocidad: `memory.chunk-memory-guard` (ver "Moverse rápido
+sobre terreno nuevo" más arriba). Dos costes reales no tienen arreglo completo con un perfil:
 
 1. **`settings.async-workers: auto` en máquinas grandes.** "Hilos de CPU − 2" da a un PC de 32 hilos 30 workers y
    ~3,1 GB en cuanto todos han trabajado, sin ganancia medida frente a 4. Los perfiles lo limitan a 4, pero quien no elige
@@ -710,6 +712,6 @@ los imprime).
   servidor apagado (`/perf profile` además actualiza la copia en memoria del servidor encendido), `getSelected()`.
   `ProfileOverlay::preview($dataPath, $nombre)` dice qué cambiaría un perfil sin escribir nada.
 - Ejecutar el benchmark: `php tools/fenix-bench/run.php --work=<carpeta nueva fuera del repo> --suite=small --cores=4 --interleave`
-  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`; `--list` muestra
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, y para el guardián de memoria `oom`, `oom-matrix`, `oom-long`, `oom-before`, `oom-steady`; `--list` muestra
   las variantes). `php tools/fenix-bench/table.php <results.json>` imprime una tabla. Los datos en bruto de esta página
   están en `tools/fenix-bench/results/`.

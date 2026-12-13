@@ -28,6 +28,7 @@ use pocketmine\entity\Zombie;
 use pocketmine\event\Listener;
 use pocketmine\event\world\ChunkLoadEvent;
 use pocketmine\event\world\ChunkPopulateEvent;
+use pocketmine\event\world\WorldSaveEvent;
 use pocketmine\fenix\performance\diagnosis\TimingsBreakdown;
 use pocketmine\fenix\performance\ProfileOverlay;
 use pocketmine\fenix\world\ChunkMemoryGuard;
@@ -132,6 +133,12 @@ class Main extends PluginBase implements Listener{
 	private int $chunksEncoded = 0;
 	private bool $measuring = false;
 	private float $entityMotion;
+	/** hrtime of the last WorldSaveEvent (autosave), until the next tick measures how long the save took */
+	private ?int $saveStartedAt = null;
+	/** milliseconds from WorldSaveEvent to the start of the next tick (the save and the rest of that tick), this second */
+	private float $saveMsThisSecond = 0.0;
+	private int $saves = 0;
+	private float $saveMsMax = 0.0;
 
 	private function opt(string $name, string $default) : string{
 		$value = $this->getServer()->getConfigGroup()->getProperty("fenixbench.$name", $default);
@@ -185,7 +192,8 @@ class Main extends PluginBase implements Listener{
 				$tickRadius,
 				$perTick,
 				$this->converters,
-				fn() => $this->measuring && ++$this->chunksEncoded > 0
+				fn() => $this->measuring && ++$this->chunksEncoded > 0,
+				(int) $this->opt("reverse-every", "0")
 			);
 		}
 
@@ -198,6 +206,10 @@ class Main extends PluginBase implements Listener{
 		if($this->measuring){
 			$this->chunksLoaded++;
 		}
+	}
+
+	public function onWorldSave(WorldSaveEvent $event) : void{
+		$this->saveStartedAt = hrtime(true);
 	}
 
 	public function onChunkPopulate(ChunkPopulateEvent $event) : void{
@@ -229,8 +241,19 @@ class Main extends PluginBase implements Listener{
 		$now = hrtime(true);
 		$server = $this->getServer();
 		$this->tick++;
+		if($this->saveStartedAt !== null){
+			// the world saves in WorldManager::tick(), after the scheduler: this is the save plus the rest of that tick
+			$ms = ($now - $this->saveStartedAt) / 1e6;
+			$this->saveMsThisSecond += $ms;
+			$this->saveMsMax = max($this->saveMsMax, $ms);
+			$this->saves++;
+			$this->saveStartedAt = null;
+		}
 		if($this->tick % 20 === 0 && $this->opt("trace", "0") === "1"){
 			$this->trace($server->getDataPath() . "trace.csv");
+		}
+		if($this->tick % 20 === 0){
+			$this->saveMsThisSecond = 0.0;
 		}
 		if($this->measuring){
 			// getTickUsage() is the previous tick's work as a share of 50 ms (capped at 100 %); when the server is
@@ -305,6 +328,7 @@ class Main extends PluginBase implements Listener{
 			}
 		}
 		$withLoader = $count("chunkLoaders");
+		$lastTicks = array_slice($this->tickMs, -20);
 		$row = [
 			round($this->tick / 20),
 			round(memory_get_usage(true) / 1048576),
@@ -323,11 +347,12 @@ class Main extends PluginBase implements Listener{
 			class_exists(ChunkMemoryGuard::class) ? (ChunkMemoryGuard::isActive() ? 1 : 0) : -1,
 			class_exists(ChunkMemoryGuard::class) ? ChunkMemoryGuard::getUnloadedCount() : -1,
 			class_exists(ChunkMemoryGuard::class) ? round(ChunkMemoryGuard::getUnloadMilliseconds()) : -1,
-			count($this->tickMs) > 0 ? round(array_sum(array_slice($this->tickMs, -20)) / min(20, count($this->tickMs)), 2) : 0,
-			count($this->tickMs) > 0 ? round(max(array_slice($this->tickMs, -20)), 1) : 0,
+			count($lastTicks) > 0 ? round(array_sum($lastTicks) / count($lastTicks), 2) : 0,
+			count($lastTicks) > 0 ? round(max($lastTicks), 1) : 0,
+			round($this->saveMsThisSecond, 1),
 		];
 		if(!is_file($file)){
-			file_put_contents($file, "second,mem_mb,mem_used_mb,loaded_chunks,populated_chunks,chunks_with_loader,unload_queue,unload_waiting_30s,population_requests,population_queue,population_running,locked_chunks,async_queued,populated_total,guard_active,guard_unloaded,guard_unload_ms_total,tick_ms_mean_1s,tick_ms_max_1s\n");
+			file_put_contents($file, "second,mem_mb,mem_used_mb,loaded_chunks,populated_chunks,chunks_with_loader,unload_queue,unload_waiting_30s,population_requests,population_queue,population_running,locked_chunks,async_queued,populated_total,guard_active,guard_unloaded,guard_unload_ms_total,tick_ms_mean_1s,tick_ms_max_1s,world_save_ms_1s\n");
 		}
 		file_put_contents($file, implode(",", $row) . "\n", FILE_APPEND);
 	}
@@ -428,6 +453,11 @@ class Main extends PluginBase implements Listener{
 			"chunk_loads" => $this->chunksLoaded,
 			"chunk_generations" => $this->chunksPopulated,
 			"chunk_encodes" => $this->chunksEncoded,
+			"world_saves" => $this->saves,
+			"world_save_ms_max" => round($this->saveMsMax, 1),
+			"guard_unloaded" => class_exists(ChunkMemoryGuard::class) ? ChunkMemoryGuard::getUnloadedCount() : null,
+			"guard_unload_ms" => class_exists(ChunkMemoryGuard::class) ? round(ChunkMemoryGuard::getUnloadMilliseconds()) : null,
+			"guard_scan_ms" => class_exists(ChunkMemoryGuard::class) ? round(ChunkMemoryGuard::getScanMilliseconds()) : null,
 			"entities" => $entityCount,
 			"async_workers" => $this->getServer()->getAsyncPool()->getSize(),
 			"profile" => class_exists(ProfileOverlay::class) ? ProfileOverlay::getActive()?->getProfile()?->getName() : null,
@@ -475,14 +505,23 @@ final class SimPlayer{
 		private int $tickRadius,
 		private int $perTick,
 		private array $converters,
-		private \Closure $onEncoded
+		private \Closure $onEncoded,
+		private int $reverseEvery = 0
 	){
 		$this->loader = new class implements ChunkLoader{};
 		$this->ticker = new ChunkTicker();
 		$this->selector = new ChunkSelector();
 	}
 
+	private int $ticks = 0;
+
 	public function tick() : void{
+		// --fenixbench.reverse-every=N: walk back and forth (turn around every N ticks), so chunks leave and re-enter
+		// the view area over and over
+		if($this->reverseEvery > 0 && ++$this->ticks % $this->reverseEvery === 0){
+			$this->dx = -$this->dx;
+			$this->dz = -$this->dz;
+		}
 		$this->x += $this->dx;
 		$this->z += $this->dz;
 		$cx = ((int) floor($this->x)) >> 4;

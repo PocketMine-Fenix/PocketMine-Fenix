@@ -63,6 +63,14 @@ memory:
     #Cap maximum render distance per player when low memory is triggered. Set to 0 to disable cap.
     chunk-radius: 4
 
+  #PocketMine-Fenix: chunk memory guard. While the main thread uses more than start-percent of main-hard-limit, chunks
+  #no player uses are unloaded (and saved) after 1-2 seconds instead of 30, until memory is below stop-percent.
+  #It stops the crash when players move fast over new terrain (elytra, boats on ice). Does nothing if main-hard-limit is 0.
+  chunk-memory-guard:
+    enabled: true
+    start-percent: 55
+    stop-percent: 50
+
 network:
   #Threshold for batching packets, in bytes. Only these packets will be compressed
   #Set to 0 to compress everything, -1 to disable.

@@ -144,6 +144,17 @@ $suites = [
 		"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 900]],
 		"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "expect" => ["max_mem_mb" => 900]],
 	],
+	// "Before": the same cases with the guard switched off through its setting.
+	"oom-before" => [
+		"p10-v40-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+		"p5-v34-long-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+	],
+	// A server that stays above the guard's threshold for good (start-percent 10): players on the fixed world walking
+	// back and forth (turning every 5 s), so chunks leave and re-enter their view all the time. Compare with the guard off.
+	"oom-steady" => [
+		"steady-guard-off" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+		"steady-guard-always-on" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.start-percent" => 10, "memory.chunk-memory-guard.stop-percent" => 5]],
+	],
 	// Crash threshold: N players flying apart at V blocks/s over an empty world.
 	"oom-matrix" => [
 		"p1-v10" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
@@ -411,9 +422,16 @@ function loadResults(string $file) : array{
 	return $result;
 }
 
-// 1. The fixed world: generated once with a fixed seed by standing players with a big radius.
+$names = array_values(array_filter(array_keys($suite), fn(string $n) : bool => $only === null || in_array($n, $only, true)));
+
+// 1. The fixed world: generated once with a fixed seed by standing players with a big radius (about 4 minutes), only
+// when a variant runs on it (variants with fresh=1 start from an empty world).
 $template = "$work/template-world";
-if(!is_dir("$template/worlds/world/db")){
+$needsTemplate = false;
+foreach($names as $name){
+	$needsTemplate = $needsTemplate || (($suite[$name]["bench"]["fresh"] ?? $base["fresh"]) !== "1");
+}
+if($needsTemplate && !is_dir("$template/worlds/world/db")){
 	echo "Generating fixed benchmark world (seed " . SEED . ")...\n";
 	rrmdir($template);
 	writeServer($root, $template, ["chunk-generation.population-queue-size" => 128, "memory.main-hard-limit" => 4096], ["view-distance" => 32]);
@@ -425,7 +443,6 @@ if(!is_dir("$template/worlds/world/db")){
 }
 
 $all = loadResults("$work/results.json");
-$names = array_values(array_filter(array_keys($suite), fn(string $n) : bool => $only === null || in_array($n, $only, true)));
 foreach($names as $name){
 	$all[$name] = [];
 }
@@ -448,7 +465,12 @@ $failures = [];
 foreach($plan as [$name, $i]){
 	$variant = $suite[$name] ?? [];
 	// a variant may bring its own duration; --warmup / --measure given on the command line win
-	$bench = array_merge($base, ["warmup" => $warmup, "measure" => $measure], $variant["bench"] ?? []);
+	$variantBench = [];
+	$rawBench = $variant["bench"] ?? [];
+	foreach(array_keys($rawBench) as $k){
+		$variantBench[$k] = is_scalar($rawBench[$k]) ? (string) $rawBench[$k] : "";
+	}
+	$bench = array_merge($base, ["warmup" => $warmup, "measure" => $measure], $variantBench);
 	foreach(["warmup" => $warmup, "measure" => $measure] as $k => $v){
 		if(isset($opts[$k])){
 			$bench[$k] = $v;
