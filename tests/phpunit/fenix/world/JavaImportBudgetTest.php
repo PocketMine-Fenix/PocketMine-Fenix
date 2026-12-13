@@ -22,7 +22,6 @@ namespace pocketmine\fenix\world;
 use PHPUnit\Framework\TestCase;
 use pocketmine\nbt\NbtDataException;
 use pocketmine\nbt\tag\CompoundTag;
-use pocketmine\nbt\tag\ListTag;
 use pocketmine\utils\Filesystem;
 use pocketmine\world\format\io\exception\CorruptedChunkException;
 use Symfony\Component\Filesystem\Path;
