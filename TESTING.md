@@ -183,7 +183,16 @@ bin\php\php.exe tests/phpunit/fenix/multiversion/smoke/nethernet-real-client-tri
 ```
 
 (Si el PHP está en otra carpeta, ejecútalo con su ruta o pásala con `--php=RUTA`; también vale la variable de
-entorno `PHP_BINARY`.) Cada vez que la consola muestre
+entorno `PHP_BINARY`.) Al empezar pregunta dos cosas, que también se pueden pasar como opciones:
+
+- **Tu gamertag** (`--player=GAMERTAG`). Los servidores escuchan en todas las interfaces y sin lista blanca (la
+  condición C lo necesita), así que cualquiera de la red podría entrar: solo cuenta quien prueba; si entra otro
+  jugador, queda anotado en `results.json` (`other_players`) pero no cuenta.
+- **La dirección LAN para la condición C** (`--lan=IP`). El script enumera las IPv4 privadas del equipo, pero no
+  elige ninguna, porque entre ellas puede haber adaptadores de WSL, Hyper-V, Docker o una VPN: escribe la dirección
+  con la que el dispositivo del juego llega a este equipo, o pulsa Intro para hacer las pruebas sin C.
+
+Cada vez que la consola muestre
 `>>> Round N, condition X: press Play now … / … pulsa Jugar ahora en 127.0.0.1`, pulsa *Jugar* en ese servidor
 una sola vez. Si el juego muestra un error, ciérralo y espera la siguiente línea `>>>`; no reintentes a mano.
 Las condiciones se turnan (A, B, C, D, A, B, …), así que 5 pruebas por condición son 20 en total, unos 15 minutos:
@@ -191,15 +200,21 @@ Las condiciones se turnan (A, B, C, D, A, B, …), así que 5 pruebas por condic
 | Condición | Servidor |
 |---|---|
 | A | Configuración por defecto |
-| B | Por defecto + el plugin de prueba que sube el límite de los canales de datos a 15 s (el script lo construye; en el log, `Data channel timeout: 15 s`) |
-| C | `advertise-addresses: [<IP LAN>]` (la primera IPv4 privada del equipo, o `--lan=IP`; sin ella el script se la salta) |
+| B | Por defecto + el plugin de prueba que sube el límite de los canales de datos a 15 s (el script lo construye; en el log, `Data channel timeout: 15 s`; si esa línea falta, la prueba se anota como `invalid-plugin-not-active` y no entra en la tabla, porque en realidad fue con la configuración por defecto) |
+| C | `advertise-addresses: [<IP LAN>]` (la que escribas al empezar, o `--lan=IP`; sin ella el script se la salta) |
 | D | `advertise-addresses: [127.0.0.1]` |
 
 Al final imprime una tabla por condición (entradas al primer intento, entradas tras un reintento del propio
 juego, fallos, otros, y las medianas en ms de *oferta → respuesta* y *respuesta → los dos canales abiertos*) y
 guarda en `nethernet-trials-<fecha>-<hora>/` el `results.json` con todos los datos y el log de cada prueba.
-Opciones: `--conditions=A,B` (elige y ordena), `--wait=S`, `--port=N`, `--out=CARPETA`. El script no toca nada
-fuera de esa carpeta y de las carpetas temporales que crea y borra; `--self-test` lo comprueba sin el juego (el
+Las pruebas cuyo servidor no llegó a arrancar (`server-did-not-start`) tampoco entran en la tabla; si el servidor se
+cierra nada más arrancar, el script lo dice y muestra las últimas líneas de su log.
+Opciones: `--conditions=A,B` (elige y ordena), `--wait=S`, `--port=N`, `--out=CARPETA` (una carpeta que ya tenga
+un `results.json` o logs de pruebas `round*.log` se rechaza, para no sobrescribirlos). El script no toca nada fuera
+de esa carpeta y de las carpetas temporales que crea y borra (los enlaces y *junctions* que haya dentro se quitan sin
+seguirlos); solo detiene los servidores que él mismo arrancó (si uno no se para con
+`stop` en 30 s, lo termina, y 10 s después lo mata). Ctrl+C detiene el servidor de la prueba en curso y borra sus
+carpetas temporales antes de salir (un segundo Ctrl+C sale en el acto). `--self-test` lo comprueba sin el juego (el
 cliente de prueba hace de jugador).
 
 **Cómo leer el resultado.** `joined` = entró al primer intento; `joined-after-retry` = falló una negociación y el
