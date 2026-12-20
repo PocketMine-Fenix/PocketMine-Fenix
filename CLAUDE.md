@@ -43,16 +43,20 @@ releases are cut.
    that parses untrusted input.
 3. Verify claims yourself: run the tests, boot the server, and join with a real client when the change can affect
    connectivity. Report what was not tested.
-4. The owner delegated merges, releases and repository settings to Claude during the first session, with the
-   expectation that each is verified first and reported afterwards. Ask again before anything unusual or
-   irreversible.
+4. The owner delegated merges into `next` to Claude during the first session, with the expectation that each is
+   verified first and reported afterwards. A release is different (owner's instruction, December 2026): before
+   pushing a version tag or publishing, stop and ask the owner, with a summary of what the release brings, what was
+   verified and what was not. A published release is immutable and `updatepm` delivers it to installed servers.
+   Also ask before changing repository settings or branch protection. Do not write comments, issues or pull
+   requests in third-party repositories: draft the text and show it to the owner. Ask again before anything
+   unusual or irreversible.
 
 ## Useful commands
 
 ```
 # dependencies and the whole test suite (needs the pinned PHP with all extensions; install.ps1 / install.sh fetch it)
 composer install
-vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit        # ~8,700 tests, under a minute
+vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit        # ~9,350 tests, about a minute
 vendor/bin/phpstan analyze
 # boot from source
 php src/PocketMine.php --no-wizard --settings.enable-dev-builds=1 --debug.level=2
@@ -60,48 +64,78 @@ php tools/ping-server.php 127.0.0.1 19132
 ```
 
 - Releasing: see "Releasing PocketMine-Fenix" in `UPSTREAM.md` (bump `src/fenix/FenixVersion.php`, add the changelog,
-  merge, push tag `X.Y.Z` on `next`, check the draft's phar SHA-256 against the build summary, publish).
+  merge; then, only after the owner's yes, push tag `X.Y.Z` on `next`, check the draft's phar SHA-256 against the
+  build summary and publish).
 - Real-client testing is described in `TESTING.md`. Driving the game's menus by remote control is unreliable for
   repeated trials; use the assisted runner in section 7 and let a person press Play.
 
-## State when work paused (2026-11-28)
+## State when work paused (2026-12-20)
 
-Released: **5.49.0** from `next` (32 client protocols, Minecraft 1.20.0 to 26.66). Verified with a real 26.65
-Windows client and with the public one-line installer on Windows. Linux and macOS are covered by CI boot tests
-only. Breaking and placing blocks in game was not verified.
+Published: **5.49.0** (32 client protocols, Minecraft 1.20.0 to 26.66), verified at the time with a real 26.65
+Windows client and with the public one-line installer on Windows.
 
-Merged into `next` after 5.49.0 and **not released yet** (next release should be 5.50.0): performance profiles
-and `/perf` (PR #14), the NetherNet first-join investigation (PR #16), the wizard's performance-profile step
-(PR #18), Dependabot for pinned actions (PR #19) and the assisted trial runner (PR #20). PRs #18–#20 were merged
-with green CI but **without** the independent review; review them before releasing.
+**5.50.0 is prepared on `next` and NOT published.** `FenixVersion::RELEASE` is 5.50.0 and
+`changelogs/fenix/5.50.md` is complete. Publishing needs the owner's explicit yes: push tag `5.50.0` on `next`,
+check the draft's phar SHA-256 against the build summary, write the release notes (same layout as 5.49.0, English
+and Spanish; a draft is in the body of the release pull request), publish.
 
-Open work, check the open pull requests for the exact state:
+What 5.50.0 contains, all merged through pull requests with green CI. Each had an independent review before it
+was merged, except #18–#20, which were reviewed afterwards (their fixes are #26):
+upstream sync to 5.53.1 with Minecraft 26.70, protocol 2259, 33 client protocols (PR #24); crash reports and
+statistics only with `fenix.allow-external-reports`, no external time-zone or public-IP lookups (#24);
+performance profiles and `/perf` (#14), the wizard's profile step (#18), a container's CPU limit counted for the
+"small machine" decision (#28); the chunk memory guard (#23); Java world import phases 1–2 and the conversion
+checks (#17); install, start-script and updater fixes (#27); fixes for the review findings of #18–#20 (#26);
+minor review follow-ups and Minecraft 26.71 in the tables (#29).
 
-1. **Java world import, phases 1–2 (PR #17).** Exact block states, waterlogging, renames, biomes, from GeyserMC and
-   minecraft-data tables. An independent review required five fixes before merge: bound and sanitise unknown block
-   names (memory exhaustion), a `level.dat` without `LevelName` crashes startup, overlapping region sectors and
-   uncounted skipped tags (CPU amplification), water must go in layer 0 under kelp/seagrass, and refuse worlds
-   containing symlinks. Fixes were pushed; PHPStan on PHP 8.1 and 8.5 was failing when work paused. It needs: green
-   CI, a second independent review, then merge. The feature must stay opt-in and experimental until phase 3
-   (block entities, container items) exists.
-2. **Server crash when players explore fast.** The benchmark showed 10 simulated players flying at 40 blocks/s over
-   new terrain exhaust main-thread memory in `PopulationTask` within 30–40 s, with any worker count or view
-   distance. Open questions: does it happen at real speeds, whose bug is it, and a minimal back-pressure fix. Work
-   in progress is in a draft PR from the performance session.
+How it was verified: the full suite, PHPStan, code generation, a boot from source with a status ping and the
+NetherNet handshake probe on Windows, and CI, which runs on Linux only (PHP 8.1 to 8.5). **Not verified:** a real
+Minecraft client on 26.70 or 26.71 (the last real-client test was 26.65 on 5.49.0), macOS at all, Windows beyond
+one machine, a real Linux arm64 machine, a real container or hosting panel, GitHub's real rate limit, the real
+update from 5.49.0 with `/updatepm`, breaking and placing blocks in game.
+
+Open work:
+
+1. **Publish 5.50.0** when the owner says yes. A real-client join on 26.70 or 26.71 before publishing would close
+   the largest gap (`TESTING.md`, section 7). Until it is published, README and the website (generated from `next`)
+   already list 26.70 and 26.71, while the one-line installer still installs 5.49.0, which stops at 26.66.
+2. **Server crash when players explore fast: mitigated, not solved.** The cause is upstream's 30-second wait before
+   an unused chunk is unloaded (`World::unloadChunks()`), not the population queue. The chunk memory guard lowers
+   peak memory, but 10 simulated players at 40 blocks/s still exhaust memory (after 97 s instead of 21 s). A drafted
+   upstream issue exists and was not posted. Known gap in the guard: it does not rescan for new unused chunks while
+   its backlog queue drains.
 3. **First join can fail on machines with VPN adapters** (client error "Door"; server log: negotiation failed after
    5 s). A retry works. Evidence points at the 5 s NetherNet data-channel limit being short for the first join after
    a server start, but it is not proven. Next step: the owner runs
    `bin\php\php.exe tests/phpunit/fenix/multiversion/smoke/nethernet-real-client-trials.php --trials=5` and presses
    Play each time; if the 15 s condition fixes first attempts, raise the limit from a Fenix-owned configurator and
-   send the drafted issue to Axolotl-PM.
-4. **Upstream contributions awaiting maintainers:** NetherGamesMC/BedrockProtocol PRs #128–#132 (from the fork
-   `PocketMine-Fenix/BedrockProtocol`), axolotl-pm/BedrockProtocol issue #14, NetherGamesMC/PocketMine-MP issue #635
-   (item stacks rejected for old clients; this one affects players on old versions). Follow up politely; drop the
-   corresponding known-failure markers in the multiversion suite when they are fixed upstream.
-5. **Not done:** release signing with a project key (authenticity currently rests on GitHub; see `SECURITY.md`);
-   a decision on how upstream-sync PRs get CI (GitHub App token or manual run); Java import phases 3–4; a real-client
-   test on Linux/macOS; uploading `branding/social-preview.png` in the repository settings (cannot be done by API).
+   show the drafted issue for Axolotl-PM to the owner.
+4. **Upstream contributions awaiting maintainers:** NetherGamesMC/BedrockProtocol PRs #128, #130, #131 and #132
+   (from the fork `PocketMine-Fenix/BedrockProtocol`); their known-failure markers in the multiversion suite name
+   the PRs. Resolved upstream, markers removed: axolotl-pm/BedrockProtocol issue #14 and
+   NetherGamesMC/PocketMine-MP issue #635. PR #129 is still open but redundant since Axolotl-PM 83edb33bd; closing
+   it is the owner's call.
+5. **Upstream sync automation does not open its pull request**: the repository setting "Allow GitHub Actions to
+   create and approve pull requests" is off, so the *Upstream sync* workflow fails when upstream moves. Either the
+   owner turns it on, or syncs are done by hand as `UPSTREAM.md` describes (the last one was). On 2026-12-20
+   NetherGames `stable` was still at 5ad72fa21; Axolotl-PM had three newer commits not yet in NetherGames.
+6. **Known minor defects, not fixed:** if `<world>_converted` is a real, separate world, upstream's converter
+   deletes it; `NetworkSession::disconnectIncompatibleProtocol()` tells a too-new client to update when
+   `network.accepted-protocols` is restricted (upstream file); a UTF-8 BOM on piped wizard answers; `start.ps1 -php`
+   with a path containing spaces; the prerelease channel picks the newest-created release;
+   `symfony/filesystem` below 6.4.50 has an advisory that is not reachable here (take the fix with the next sync);
+   upstream reads `player.force_disable_vibrant_visuals` with `getConfigBool()`, that is from server.properties, so
+   the pocketmine.yml setting does nothing (`NetworkSession.php`, upstream commit e31c15377; a drafted upstream
+   issue was not posted); on the command line only `0`, `false`, `off` and `no` switch an `auto-updater.*` option
+   off (`=n` or `=disabled` leave it on), and an empty list in pocketmine.yml reads as the default;
+   `tools/fenix-check-action-pins.sh` trusts the caller's Git environment for its link check (a foreign `GIT_DIR`
+   or a "dubious ownership" refusal skips that check without a message).
+7. **Not done:** release signing with a project key (authenticity currently rests on GitHub; see `SECURITY.md`);
+   Java import phases 3–4; a real-client test on Linux/macOS; uploading `branding/social-preview.png` in the
+   repository settings (cannot be done by API); a cheap way for users to say whether a release works for them
+   (proposed: a pinned Discussion linked from the release notes; nothing was published).
 
 Known limits to be honest about in any report: PocketMine has no vanilla world generation, redstone or mob AI;
 Fenix depends on NetherGames continuing to publish; servers on 5.48.0 or older must update by hand once because
-their updater never replaced the installed file.
+their updater never replaced the installed file; `/updatepm` replaces only the phar, so fixes to the start scripts
+reach an installed server only when the installer is run again.

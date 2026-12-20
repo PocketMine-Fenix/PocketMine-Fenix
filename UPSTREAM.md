@@ -287,7 +287,7 @@ case) mean yes, so `--anonymous-statistics.enabled=false` is off (upstream would
 Without the opt-in, `src/fenix/privacy/ExternalReports.php` makes both switches read as `false` whatever the file or the
 command line says (in memory only, the operator's `pocketmine.yml` is never rewritten), and when either of them was
 turned on the server logs one WARNING at startup naming what was ignored, where it came from and the setting that
-enables it. This matters for every `pocketmine.yml` carried over from Axolotl-PM 5.52+ or NetherGames `stable`, where
+enables it. This matters for every `pocketmine.yml` carried over from Axolotl-PM 5.53+ or NetherGames `stable`, where
 upstream turned statistics on by default. With the opt-in, upstream's behaviour applies (apart from the strict reading
 of command-line values).
 
@@ -321,7 +321,7 @@ list covers the server only.
 | Setting / link | Endpoint | Status | On `next` |
 |----------------|----------|--------|-----------|
 | `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.axolotl-pm.org` (Fenix, `src/Server.php`; upstream's is `crash.pmmp.io`) | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix); sent only with `fenix.allow-external-reports: true` |
-| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.52 (360280743); Fenix keeps it off in yml **and** in code, and sends it only with `fenix.allow-external-reports: true` |
+| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.53 (360280743); Fenix keeps it off in yml **and** in code, and sends it only with `fenix.allow-external-reports: true` |
 | `timings.host` | `timings.axolotl-pm.org` | up | upstream default kept |
 | `auto-updater.host` | `update.axolotl-pm.org` | up | not used: Fenix reads GitHub Releases |
 | Poggit (`poggit.pmmp.io`) | startup splash, docs, `docker/start.sh` | redirects to an archive repository | removed from splash and docs; `docker/start.sh` rejects non-phar downloads (Fenix) |

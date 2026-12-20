@@ -190,7 +190,7 @@ Los jugadores en versiones anteriores pueden ver algunos bloques o ítems nuevos
 | `status` | Consola o en el juego | TPS, memoria, versiones de cliente conectadas y mundos |
 | `version` | Consola o en el juego | Versión del servidor y protocolos soportados |
 
-**Dos números de versión.** El número de versión de Fenix (5.49.0 en adelante) es el que usan las versiones publicadas y `updatepm`; la versión de PocketMine-MP de upstream en la que se basa (5.51.x) es la que sigue la compatibilidad con la API de plugins. `/version` muestra ambos, por ejemplo `PocketMine-Fenix release 5.49.0, based on NetherGamesMC/PocketMine-MP 5.51.2`.
+**Dos números de versión.** El número de versión de Fenix (5.49.0 en adelante) es el que usan las versiones publicadas y `updatepm`; la versión de PocketMine-MP de upstream en la que se basa (5.53.x) es la que sigue la compatibilidad con la API de plugins. `/version` muestra ambos, por ejemplo `PocketMine-Fenix release 5.50.0, based on NetherGamesMC/PocketMine-MP 5.53.1`.
 
 ## Bueno saberlo
 

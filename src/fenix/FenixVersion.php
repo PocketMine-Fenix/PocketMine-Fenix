@@ -31,7 +31,7 @@ use pocketmine\VersionInfo;
  * IS_DEVELOPMENT_BUILD set to false.
  */
 final class FenixVersion{
-	public const RELEASE = "5.49.0";
+	public const RELEASE = "5.50.0";
 	public const IS_DEVELOPMENT_BUILD = true;
 
 	private function __construct(){

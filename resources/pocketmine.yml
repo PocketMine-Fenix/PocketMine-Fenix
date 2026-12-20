@@ -275,7 +275,7 @@ anonymous-statistics:
 fenix:
   #PocketMine-Fenix: auto-report (crash reports) and anonymous-statistics send data to hosts that PocketMine-Fenix
   #does not run. Both stay off, whatever their own "enabled" says, unless this is true. A pocketmine.yml carried over
-  #from PocketMine-MP 5.52+ has anonymous-statistics turned on by the upstream default; that alone sends nothing.
+  #from PocketMine-MP 5.53+ has anonymous-statistics turned on by the upstream default; that alone sends nothing.
   #Set this to true (and the feature's own "enabled" to true) to send them.
   allow-external-reports: false
 
