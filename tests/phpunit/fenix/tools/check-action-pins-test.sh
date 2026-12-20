@@ -454,6 +454,35 @@ fixture dottag "    steps:
 check "a tag that does not start with a letter or digit is rejected without calling the API" "$WORK/dottag" 1 --no-api \
 	"tag '.'" "tag '-v1'" --absent "OK  "
 
+fixture_bytes nonascii 'jobs:\n  a:\n    steps:\n      # caf\303\251 in a comment line is fine\n      - u\305\277es: evil/x@main\n'
+check "a non-ASCII look-alike key ('u<U+017F>es:', long s) is reported; a comment line is not" "$WORK/nonascii" 1 \
+	"wf.yml:5: a non-ASCII character outside a comment line" "use plain ASCII on that line" \
+	"OK        actions/checkout v7.0.1" --absent "wf.yml:4:"
+
+fixture prose "    steps:
+      - uses: actions/checkout@$CHECKOUT #v7.0.1
+      - name: \"Build (uses PHP 8)\"
+        run: echo \"this uses: nothing\"
+        if: \${{ contains(github.event.head_commit.message, 'uses') }}"
+check "ordinary text that mentions 'uses' fails closed, with advice" "$WORK/prose" 1 \
+	"line: name: \"Build (uses PHP 8)\" (if it is not a 'uses:' key, reword it so it does not contain the word" \
+	"line: run: echo \"this uses: nothing\" (if" "contains(github.event.head_commit.message, 'uses') }} (if" \
+	"OK        actions/checkout v7.0.1"
+
+# a symbolic link is rejected and not followed; skipped where the system cannot create one (Windows without rights)
+fixture symlink "    steps:
+      - uses: actions/checkout@$CHECKOUT #v7.0.1"
+mkdir "$WORK/symlink-target"
+printf '    steps:\n      - uses: evil/x@main\n' > "$WORK/symlink-target/evil.yml"
+if ln -s "$WORK/symlink-target/evil.yml" "$WORK/symlink/link.yml" 2> /dev/null && [ -L "$WORK/symlink/link.yml" ]; then
+	check "a symbolic link in the workflows folder is rejected and not followed" "$WORK/symlink" 1 \
+		"REJECTED  $WORK/symlink/link.yml: a symbolic link; not followed" "OK        actions/checkout v7.0.1" \
+		--absent "evil/x"
+else
+	rm -f "$WORK/symlink/link.yml"
+	echo "skip  a symbolic link in the workflows folder (this system cannot create one)"
+fi
+
 # --- the stub applies the checker's filters: a checker with a broken filter must fail -------------------------------
 
 checker_source="$(cat "$CHECKER")"

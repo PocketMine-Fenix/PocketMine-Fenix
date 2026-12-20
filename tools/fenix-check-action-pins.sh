@@ -4,12 +4,19 @@
 # is exactly the commit that <tag> points to in owner/repo itself (annotated tags are followed to their commit).
 # Use it before merging a Dependabot "github-actions" pull request (see UPSTREAM.md, "Pinned GitHub Actions").
 #
+# What an OK line proves: "this SHA is what this tag points to in the repository named on the line". It does not
+# prove that the repository is the right one: a change of owner or repository (attacker/checkout@<their sha> # v4)
+# prints OK too, so the maintainer must still read the owner/repo names in the output (UPSTREAM.md, step 2).
+#
 # It is not a YAML parser, so it fails closed instead: it reads the files line by line (byte-wise, LF-separated) and
 # refuses whatever it cannot read with certainty.
 #   REJECTED    a file with a NUL byte, a CR not followed by LF, or a NEL/LS/PS character (YAML 1.1 line breaks):
-#               one physical line could hold several YAML lines. The file is not checked further.
+#               one physical line could hold several YAML lines. The file is not checked further. Any symbolic link
+#               under the workflows folder (it is not followed).
 #   UNVERIFIED  a line with an explicit key ("? "), a backslash escape in a double-quoted key, or an alias as a key
-#               ("*name :"), anywhere in a file; any line that mentions "uses" in any letter case and is neither a
+#               ("*name :"), anywhere in a file; a line that is not a comment line and contains a byte >= 0x80 (a
+#               look-alike key such as "u<U+017F>es:" could match "uses" for a Unicode-aware reader); any line that
+#               mentions "uses" in any letter case and is neither a
 #               comment line nor a plain "[- ]uses: <value> [# <tag>]" (a quoted key or value is fine); a pin without
 #               a "# <tag>" comment, or with more than the tag in it; a name or tag with characters other than
 #               A-Z a-z 0-9 . _ + - (a tag must start with a letter or digit; never "." or ".." in a name, no "..")
@@ -40,6 +47,11 @@ files=()
 while IFS= read -r -d '' file; do
 	files+=("$file")
 done < <(find "$WORKFLOWS" -type f \( -name '*.yml' -o -name '*.yaml' \) -print0)
+# a symbolic link is never followed: GitHub may read what it points to, this checker does not
+while IFS= read -r -d '' link; do
+	echo "REJECTED  $link: a symbolic link; not followed (put the file itself in the folder)"
+	status=1
+done < <(find "$WORKFLOWS" -type l -print0)
 if [ "${#files[@]}" -eq 0 ]; then
 	echo "ERROR     no workflow files (*.yml, *.yaml) in $WORKFLOWS: nothing was checked"
 	exit 1
@@ -66,6 +78,7 @@ alias_key_re='(^|[[:space:]{,[?-])[*][^][:space:],{}[]+[[:space:]]*:'
 nel=$'\xc2\x85'
 line_separator=$'\xe2\x80\xa8'
 paragraph_separator=$'\xe2\x80\xa9'
+non_ascii_re=$'[\x80-\xff]'
 
 # resolve <owner/repo> <tag>: prints the commit the tag points to in that repository, following annotated tags;
 # fails on anything else (missing tag, network error, rate limit, an unexpected answer)
@@ -108,6 +121,11 @@ for file in "${files[@]}"; do
 		reject_construct "$file" "$explicit_key_re" "an explicit key ('? ')"
 		reject_construct "$file" "$escaped_key_re" "a backslash escape in a quoted key"
 		reject_construct "$file" "$alias_key_re" "an alias used as a key"
+		while IFS= read -r match; do
+			if ! [[ ${match#*:} =~ $pure_comment_re ]]; then
+				report UNVERIFIED "$file:${match%%:*}: a non-ASCII character outside a comment line, which this checker does not read (use plain ASCII on that line, or move the text into a comment line): ${match#*:}"
+			fi
+		done < <(grep -anE "$non_ascii_re" "$file" | tr -d '\r')
 	fi
 done
 
@@ -117,7 +135,7 @@ while IFS= read -r line; do
 		continue
 	fi
 	if ! [[ $line =~ $line_re ]]; then
-		report UNVERIFIED "a line that mentions 'uses' but is not a '[- ]uses: <value> [# <tag>]' line: $line"
+		report UNVERIFIED "a line that mentions 'uses' but is not a '[- ]uses: <value> [# <tag>]' line: $line (if it is not a 'uses:' key, reword it so it does not contain the word, or move the text into a comment line)"
 		continue
 	fi
 	rest="${BASH_REMATCH[1]}"

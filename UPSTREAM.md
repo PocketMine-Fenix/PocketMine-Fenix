@@ -358,19 +358,25 @@ Reviewing such a pull request, before merging:
    with certainty. What it guarantees: every line of every `*.yml`/`*.yaml` file that mentions `uses` in any letter
    case is either a comment line, a local `./` path, a verified pin (`OK`) or reported. What it refuses: a whole file
    with a NUL byte, a CR not followed by LF, or a NEL/LS/PS character (all can put several YAML lines on one
-   physical line) is `REJECTED`; anywhere in a file, an explicit key (`? `), a backslash escape in a double-quoted key
-   or an alias used as a key (`*name :`) is `UNVERIFIED`; so is any other line that mentions `uses` but is not a
+   physical line) is `REJECTED`, and so is any symbolic link under the workflows folder (it is not followed); anywhere
+   in a file, an explicit key (`? `), a backslash escape in a double-quoted key, an alias used as a key (`*name :`) or
+   a non-comment line with a byte >= 0x80 (a look-alike key such as `u<U+017F>es:` could match `uses` for a
+   Unicode-aware reader; use plain ASCII on that line or move the text into a comment line) is `UNVERIFIED`; so is
+   any other line that mentions `uses` but is not a
    plain `[- ]uses: <value> [# <tag>]` (quoted key or value, any blanks, `# v1` with or without a space), for
    example `USES:`, a flow mapping, an anchor, a step name or `run:` text containing the word, or anything after the
    tag. Tags must start with a letter or digit, and tags and names with characters outside `A-Z a-z 0-9 . _ + -` (or
    with `..`) are rejected before any API call; a `docker://` image needs an `@sha256:` digest; a missing workflows
    folder or nothing verified is an `ERROR`. Any `MISMATCH`, `NOT PINNED`, `UNVERIFIED`, `REJECTED` or `ERROR` line,
-   or a non-zero exit code, means: do not merge (rephrase a step name or `run:` text that trips it). Its offline
+   or a non-zero exit code, means: do not merge (rephrase a step name, `run:` or `if:` text that trips it so it no
+   longer contains the word, or move it into a comment line). What an `OK` line proves is only "this SHA is what this
+   tag points to in the repository named on the line": a pull request that changes the owner or repository
+   (`attacker/checkout@<their sha> # v4`) prints `OK` too, which is why step 2 is needed. Its offline
    regression test, `tests/phpunit/fenix/tools/check-action-pins-test.sh` (stub `gh` that applies the `--jq` filter,
    no network, one case per known bypass), runs in the coverage job of `fenix-multiversion.yml`; change both
    together.
 2. Check that only the SHA and the tag comment changed on each line, and that no `uses:` now points to a different
-   owner or repository.
+   owner or repository: read the `owner/repo` names in the checker's `OK` lines (step 1 does not do this for you).
 3. For a major version, read the action's release notes (changed inputs, new runtime) and look at the workflows that
    use it. For third-party actions (anything outside `actions/*`), also look at what changed between the old and new
    commit: `gh api repos/<owner>/<repo>/compare/<old-sha>...<new-sha> --jq '.files[].filename'`.
