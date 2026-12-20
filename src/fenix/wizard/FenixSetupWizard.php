@@ -252,8 +252,8 @@ final class FenixSetupWizard{
 
 	/**
 	 * Prints the addresses players use to join. The public IP is only looked up (a request to api.ipify.org or one of
-	 * Internet::getIP()'s fallbacks) when the operator says yes; the default, and the answer when nobody is typing, is
-	 * no. The LAN address is read locally (no packet is sent).
+	 * Internet::getIP()'s fallbacks) when the operator says yes on a terminal; the default is no, and when nobody is
+	 * typing the question is not asked at all. The LAN address is read locally (no packet is sent).
 	 *
 	 * @internal public so the step can be tested on its own
 	 */
@@ -263,8 +263,8 @@ final class FenixSetupWizard{
 
 		$unknown = $this->t("pocketmine.fenix.wizard.unknown");
 		$externalIP = false;
-		$lookUp = $this->askYesNo($this->fenix->get("pocketmine.fenix.wizard.publicIpAsk"), false);
-		if($lookUp && $this->interactive){
+		//nobody can answer when stdin is not a terminal (piped input, a panel console): do not ask, treat it as "no"
+		if($this->interactive && $this->askYesNo($this->fenix->get("pocketmine.fenix.wizard.publicIpAsk"), false)){
 			$this->info($this->t("pocketmine.fenix.wizard.ipLookup", [], l10n::ip_get()));
 			$externalIP = ($this->publicIpLookup)();
 			if($externalIP === false){

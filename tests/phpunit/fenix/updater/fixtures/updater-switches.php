@@ -27,7 +27,6 @@ namespace pocketmine\fenix\updater;
 
 use pocketmine\ServerConfigGroup;
 use pocketmine\utils\Config;
-use pocketmine\YmlServerProperties as Yml;
 use Symfony\Component\Filesystem\Path;
 use function count;
 use function fwrite;
@@ -51,6 +50,8 @@ $group = new ServerConfigGroup(
 	new Config(Path::join($dir, "server.properties"), Config::PROPERTIES, [])
 );
 echo json_encode([
-	"enabled" => GitHubUpdateChecker::isSwitchOn($group, Yml::AUTO_UPDATER_ENABLED, true),
-	"autoDownload" => GitHubUpdateChecker::isSwitchOn($group, GitHubUpdateChecker::CONFIG_AUTO_DOWNLOAD, false),
+	//the readers the server itself uses (checksEnabled(), onReleaseFetched(), PlayerSessionTracker)
+	"enabled" => GitHubUpdateChecker::checksEnabledIn($group),
+	"autoDownload" => GitHubUpdateChecker::autoDownloadEnabled($group),
+	"notifyOpsOnJoin" => GitHubUpdateChecker::notifyOpsOnJoin($group),
 ], JSON_THROW_ON_ERROR);

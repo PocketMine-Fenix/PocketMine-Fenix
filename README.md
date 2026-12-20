@@ -34,7 +34,7 @@
 ---
 
 **PocketMine-Fenix** is a ready-to-run PocketMine server for *Minecraft: Bedrock Edition* where
-players on <!--v:count-->33<!--/v--> client versions, from <!--v:oldest-->1.20.0<!--/v--> up to <!--v:latest-->26.70<!--/v-->, join the **same server at the same time**:
+players on <!--v:count-->33<!--/v--> client versions, from <!--v:oldest-->1.20.0<!--/v--> up to <!--v:latest-->26.71<!--/v-->, join the **same server at the same time**:
 no forced updates, no proxy in front. The multiversion engine is
 [NetherGames' multi-protocol PocketMine-MP](https://github.com/NetherGamesMC/PocketMine-MP), which follows
 [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), the active continuation of PocketMine-MP.
@@ -121,7 +121,7 @@ Players on any of these versions can join. Older clients get a clear "outdated c
 
 | Game version | Protocol | Status |
 |---|---|---|
-| **26.70** | 2259 | 🔥 Latest |
+| **26.70 – 26.71** | 2259 | 🔥 Latest |
 | 26.60 – 26.66 | 2225 | ✅ Supported |
 | 26.50 – 26.52 | 2193 | ✅ Supported |
 | 26.40 – 26.45 | 2168 – 2169 | ✅ Supported |
@@ -137,7 +137,7 @@ Players on any of these versions can join. Older clients get a clear "outdated c
 
 | Game version | Protocol |
 |---|---|
-| 26.70 | 2259 |
+| 26.70 – 26.71 | 2259 |
 | 26.60 – 26.66 | 2225 |
 | 26.50 – 26.52 | 2193 |
 | 26.45 | 2169 |
@@ -235,7 +235,7 @@ installer, the `updatepm` self-updater and update checks, experimental Java 1.18
 <details>
 <summary><b>Can players on older Minecraft versions join?</b></summary>
 
-Yes, that's the main feature. Clients from <!--v:oldest-->1.20.0<!--/v--> to <!--v:latest-->26.70<!--/v--> play in the same world at the same time.
+Yes, that's the main feature. Clients from <!--v:oldest-->1.20.0<!--/v--> to <!--v:latest-->26.71<!--/v--> play in the same world at the same time.
 Translation of packets, block palettes and item tables is handled per player, automatically.
 </details>
 

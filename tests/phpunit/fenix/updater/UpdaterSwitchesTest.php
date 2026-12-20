@@ -90,34 +90,60 @@ final class UpdaterSwitchesTest extends TestCase{
 	}
 
 	public function testDefaultsFromTheShippedPocketmineYml() : void{
-		self::assertSame(["enabled" => true, "autoDownload" => false], $this->runWithArguments());
+		self::assertSame(["enabled" => true, "autoDownload" => false, "notifyOpsOnJoin" => true], $this->runWithArguments());
+	}
+
+	private function setYml(bool $enabled, bool $autoDownload, bool $notifyOpsOnJoin) : void{
+		$yml = new Config(Path::join($this->dir, "pocketmine.yml"), Config::YAML);
+		$yml->setNested(Yml::AUTO_UPDATER_ENABLED, $enabled);
+		$yml->setNested(GitHubUpdateChecker::CONFIG_AUTO_DOWNLOAD, $autoDownload);
+		$yml->setNested(GitHubUpdateChecker::CONFIG_NOTIFY_OPS_ON_JOIN, $notifyOpsOnJoin);
+		$yml->save();
 	}
 
 	public function testCommandLineOffWordsTurnTheSwitchesOff() : void{
+		//all on in pocketmine.yml, so an "off" that is not read as off shows up as true
+		$this->setYml(true, true, true);
 		foreach(["false", "FALSE", "off", "no", "0"] as $off){
 			self::assertSame(
-				["enabled" => false, "autoDownload" => false],
-				$this->runWithArguments("--auto-updater.enabled=$off", "--auto-updater.auto-download=$off"),
+				["enabled" => false, "autoDownload" => false, "notifyOpsOnJoin" => false],
+				$this->runWithArguments("--auto-updater.enabled=$off", "--auto-updater.auto-download=$off", "--auto-updater.notify-ops-on-join=$off"),
 				"value \"$off\""
 			);
 		}
 	}
 
-	public function testCommandLineOnWordsTurnTheSwitchesOn() : void{
-		$yml = new Config(Path::join($this->dir, "pocketmine.yml"), Config::YAML);
-		$yml->setNested(Yml::AUTO_UPDATER_ENABLED, false);
-		$yml->save();
+	public function testRepeatedOptionLastValueWins() : void{
+		$this->setYml(true, true, true);
 		self::assertSame(
-			["enabled" => true, "autoDownload" => true],
-			$this->runWithArguments("--auto-updater.enabled=true", "--auto-updater.auto-download=on")
+			["enabled" => false, "autoDownload" => false, "notifyOpsOnJoin" => false],
+			$this->runWithArguments(
+				"--auto-updater.enabled=false", "--auto-updater.enabled=false",
+				"--auto-updater.auto-download=true", "--auto-updater.auto-download=off",
+				"--auto-updater.notify-ops-on-join=yes", "--auto-updater.notify-ops-on-join=no"
+			)
+		);
+		$this->setYml(false, false, false);
+		self::assertSame(
+			["enabled" => true, "autoDownload" => true, "notifyOpsOnJoin" => true],
+			$this->runWithArguments(
+				"--auto-updater.enabled=false", "--auto-updater.enabled=true",
+				"--auto-updater.auto-download=0", "--auto-updater.auto-download=1",
+				"--auto-updater.notify-ops-on-join=off", "--auto-updater.notify-ops-on-join=on"
+			)
+		);
+	}
+
+	public function testCommandLineOnWordsTurnTheSwitchesOn() : void{
+		$this->setYml(false, false, false);
+		self::assertSame(
+			["enabled" => true, "autoDownload" => true, "notifyOpsOnJoin" => true],
+			$this->runWithArguments("--auto-updater.enabled=true", "--auto-updater.auto-download=on", "--auto-updater.notify-ops-on-join=1")
 		);
 	}
 
 	public function testPocketmineYmlValueIsUsedWithoutCommandLine() : void{
-		$yml = new Config(Path::join($this->dir, "pocketmine.yml"), Config::YAML);
-		$yml->setNested(Yml::AUTO_UPDATER_ENABLED, false);
-		$yml->setNested(GitHubUpdateChecker::CONFIG_AUTO_DOWNLOAD, true);
-		$yml->save();
-		self::assertSame(["enabled" => false, "autoDownload" => true], $this->runWithArguments());
+		$this->setYml(false, true, false);
+		self::assertSame(["enabled" => false, "autoDownload" => true, "notifyOpsOnJoin" => false], $this->runWithArguments());
 	}
 }

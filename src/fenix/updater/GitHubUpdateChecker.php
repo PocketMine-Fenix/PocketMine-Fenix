@@ -27,8 +27,10 @@ use pocketmine\updater\UpdateInfo;
 use pocketmine\utils\VersionString;
 use pocketmine\VersionInfo;
 use pocketmine\YmlServerProperties;
+use function array_key_last;
 use function date;
 use function in_array;
+use function is_array;
 use function is_string;
 use function strtolower;
 use function time;
@@ -68,20 +70,39 @@ class GitHubUpdateChecker extends UpdateChecker{
 	 * Reads an auto-updater switch. A pocketmine.yml value is a boolean, but a command-line value
 	 * (`--auto-updater.enabled=false`) is the string getopt() returns, which upstream's getPropertyBool() turns into
 	 * true. Here "0", "false", "off" and "no" (any case) mean off; anything else is read the way upstream reads it.
+	 * An option given more than once on the command line comes back from getopt() as an array: the last one wins.
 	 */
 	public static function isSwitchOn(ServerConfigGroup $config, string $key, bool $default) : bool{
 		$value = $config->getProperty($key, $default);
+		if(is_array($value)){
+			$value = $value === [] ? $default : $value[array_key_last($value)];
+		}
 		if(is_string($value) && in_array(strtolower(trim($value)), ["0", "false", "off", "no"], true)){
 			return false;
 		}
 		return (bool) $value;
 	}
 
+	/** auto-updater.enabled: whether automatic update checks may contact GitHub. */
+	public static function checksEnabledIn(ServerConfigGroup $config) : bool{
+		return self::isSwitchOn($config, YmlServerProperties::AUTO_UPDATER_ENABLED, true);
+	}
+
+	/** auto-updater.auto-download: whether a new release is downloaded in the background. */
+	public static function autoDownloadEnabled(ServerConfigGroup $config) : bool{
+		return self::isSwitchOn($config, self::CONFIG_AUTO_DOWNLOAD, false);
+	}
+
+	/** auto-updater.notify-ops-on-join: whether operators are told about an update when they join. */
+	public static function notifyOpsOnJoin(ServerConfigGroup $config) : bool{
+		return self::isSwitchOn($config, self::CONFIG_NOTIFY_OPS_ON_JOIN, true);
+	}
+
 	/**
 	 * Whether automatic update checks may contact GitHub (auto-updater.enabled).
 	 */
 	public function checksEnabled() : bool{
-		return self::isSwitchOn($this->server->getConfigGroup(), YmlServerProperties::AUTO_UPDATER_ENABLED, true);
+		return self::checksEnabledIn($this->server->getConfigGroup());
 	}
 
 	public function doCheck() : void{
@@ -139,7 +160,7 @@ class GitHubUpdateChecker extends UpdateChecker{
 			return;
 		}
 		$this->checkUpdateCallback($release->toUpdateInfo());
-		if($this->hasUpdate() && self::isSwitchOn($this->server->getConfigGroup(), self::CONFIG_AUTO_DOWNLOAD, false)){
+		if($this->hasUpdate() && self::autoDownloadEnabled($this->server->getConfigGroup())){
 			$this->preDownloadLatest($release);
 		}
 	}
