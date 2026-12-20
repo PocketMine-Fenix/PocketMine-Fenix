@@ -21,25 +21,34 @@ declare(strict_types=1);
  * Assisted NetherNet first-join trials with the real Minecraft client (TESTING.md, section 7). Test only.
  *
  * Every trial starts a fresh server from source (new data folder, clean log), waits until it is ready, tells the
- * person at the client to press Play on the saved server, and reads the server log until the player has joined, the
- * join has failed, or --wait seconds have passed. A player who joined is kicked with a friendly message, so the client
+ * person at the client to press Play on the saved server, and reads the server log until the tester has joined, the
+ * join has failed, or --wait seconds have passed. A tester who joined is kicked with a friendly message, so the client
  * goes back to the server list by itself, and the server is stopped. The conditions take turns, so that whatever
  * changes over time (other programs, the network) spreads over all of them:
  *
  *   A  default settings
- *   B  default settings plus the test plugin that sets NetherNet's data channel timeout to 15 s
- *   C  transport.nethernet.advertise-addresses set to the LAN address (--lan, or the first private IPv4 found)
+ *   B  default settings plus the test plugin that sets NetherNet's data channel timeout to 15 s (a trial whose log
+ *      does not show the plugin configuring NetherNet is recorded as invalid-plugin-not-active and left out of the
+ *      table, since it really ran with the defaults)
+ *   C  transport.nethernet.advertise-addresses set to the LAN address: --lan, or the address the person types when
+ *      asked (the private addresses found are only listed, because WSL, Hyper-V, Docker and VPN adapters show up
+ *      among them); without one, C is left out (an error when --conditions names C)
  *   D  transport.nethernet.advertise-addresses set to 127.0.0.1 (for a client on the same machine)
  *
  * Usage (from the repository root, with a PHP binary that has ext-webrtc):
  *   php tests/phpunit/fenix/multiversion/smoke/nethernet-real-client-trials.php [--php=PATH] [--trials=5]
- *       [--conditions=A,B,C,D] [--lan=IP] [--port=19132] [--wait=60] [--out=FOLDER] [--self-test[-delay=S]]
+ *       [--player=GAMERTAG] [--conditions=A,B,C,D] [--lan=IP] [--port=19132] [--wait=60] [--out=FOLDER]
+ *       [--self-test[-delay=S]]
  *
  *   --php         PHP binary that runs the servers; default: the PHP_BINARY environment variable, else this PHP
  *   --trials      trials per condition (default 5)
- *   --conditions  conditions to run, in this order every round (default A,B,C,D; A,B,D when no LAN address is found)
+ *   --player      the tester's gamertag (asked for when missing). The servers listen on every interface with no
+ *                 whitelist, as the conditions need (C advertises the LAN address), so anyone on the network could
+ *                 join: only this player counts, others are listed in results.json ("other_players")
+ *   --conditions  conditions to run, in this order every round (default A,B,C,D)
  *   --wait        seconds to wait for the join after the server is ready (default 60)
- *   --out         folder for results.json and the log of every trial (default nethernet-trials-<date>-<time>)
+ *   --out         folder for results.json and the log of every trial (default nethernet-trials-<date>-<time>); a
+ *                 folder that already has a results.json or trial logs (round*.log) is refused
  *   --self-test   no person needed: the NetherNet join probe plays the client. The probe never logs in, so a trial
  *                 counts as joined once both data channels are open. Checks this script, not the game.
  *   --self-test-delay=S  the same, with the probe applying the answer S seconds late (more than 5 s makes the
@@ -48,13 +57,18 @@ declare(strict_types=1);
  * The servers listen on --port only (UDP for RakNet, TCP for NetherNet's HTTP signaling); like every NetherNet server
  * they also use NetherNet's LAN discovery port and short-lived UDP ports for each connection. The script refuses to
  * start while --port is in use, keeps each server's files in a new folder in the system temp folder that it deletes
- * after the trial, and writes nothing else apart from --out.
+ * after the trial, and writes nothing else apart from --out. A server that does not stop through its console within
+ * 30 s is terminated, and killed 10 s later; only processes this script started are ever stopped. Ctrl+C stops the
+ * current server and removes the temporary folders before exiting (a second Ctrl+C quits at once).
  */
 
 namespace pocketmine\fenix\smoke\nethernet_real_client_trials;
 
+use pocketmine\fenix\multiversion\smoke\NetherNetTrialObservation as Observation;
 use function array_filter;
 use function array_map;
+use function array_slice;
+use function array_unique;
 use function array_values;
 use function bin2hex;
 use function copy;
@@ -65,15 +79,19 @@ use function escapeshellarg;
 use function exec;
 use function explode;
 use function fclose;
+use function fgets;
 use function file_exists;
 use function file_get_contents;
 use function file_put_contents;
 use function filter_var;
+use function fread;
+use function function_exists;
 use function fwrite;
 use function getenv;
 use function gethostbynamel;
 use function gethostname;
 use function getopt;
+use function glob;
 use function implode;
 use function in_array;
 use function intdiv;
@@ -81,12 +99,16 @@ use function is_array;
 use function is_dir;
 use function is_file;
 use function is_int;
+use function is_link;
 use function is_resource;
 use function is_string;
 use function json_encode;
 use function max;
 use function microtime;
 use function mkdir;
+use function pack;
+use function pcntl_async_signals;
+use function pcntl_signal;
 use function preg_match;
 use function preg_replace;
 use function proc_close;
@@ -94,15 +116,20 @@ use function proc_get_status;
 use function proc_open;
 use function proc_terminate;
 use function random_bytes;
+use function random_int;
 use function realpath;
 use function rmdir;
-use function round;
+use function sapi_windows_set_ctrl_handler;
 use function scandir;
 use function sort;
 use function sprintf;
 use function str_contains;
 use function str_pad;
 use function str_replace;
+use function str_starts_with;
+use function stream_context_create;
+use function stream_select;
+use function stream_socket_client;
 use function stream_socket_server;
 use function strtoupper;
 use function sys_get_temp_dir;
@@ -118,8 +145,13 @@ use const JSON_UNESCAPED_SLASHES;
 use const PHP_BINARY;
 use const PHP_EOL;
 use const PHP_INT_MAX;
+use const SIGINT;
+use const SIGTERM;
+use const STDIN;
 use const STREAM_SERVER_BIND;
 use const STREAM_SERVER_LISTEN;
+
+require_once __DIR__ . DIRECTORY_SEPARATOR . "NetherNetTrialObservation.php";
 
 const CONDITIONS = [
 	"A" => "defaults",
@@ -132,122 +164,39 @@ const CONDITIONS = [
 const START_TIMEOUT = 120.0;
 /** After a failed negotiation, how long the log must stay quiet before the trial counts as failed. */
 const QUIET_AFTER_FAILURE = 15.0;
+/** Seconds a server gets to stop through its console, then to exit after it was terminated. */
+const STOP_TIMEOUT = 30.0;
+const TERMINATE_GRACE = 10.0;
 const KICK_MESSAGE = "Trial finished, thank you! / Prueba terminada, gracias";
+/** RakNet's "offline message" magic, part of an unconnected ping. */
+const RAKNET_MAGIC = "\x00\xff\xff\x00\xfe\xfe\xfe\xfe\xfd\xfd\xfd\xfd\x12\x34\x56\x78";
 
 function say(string $line) : void{
 	echo $line . PHP_EOL;
+}
+
+/**
+ * Asks the person at the console; null when there is nobody to answer (end of input).
+ */
+function prompt(string $question) : ?string{
+	echo $question;
+	$answer = fgets(STDIN);
+	return $answer === false ? null : trim($answer);
 }
 
 final class TrialError extends \RuntimeException{
 
 }
 
-/**
- * What one trial's server log says about the join.
- */
-final class Observation{
-	public ?string $player = null;
-	public bool $sessionOpened = false;
-	public int $failedNegotiations = 0;
-	public ?string $failureReason = null;
-	public ?string $warning = null;
-	public ?string $warningStage = null;
-	public bool $timeoutPluginActive = false;
-	/** Number of log lines about the join so far; it grows whenever the client does something. */
-	public int $events = 0;
-	/**
-	 * Every POST /v1/join/<id> (one per offer the client sent), in order.
-	 * @var list<array{status: int, offer_to_answer_ms: int|null, answer_to_channels_ms: int|null}>
-	 */
-	public array $offers = [];
-
-	/**
-	 * @param list<string> $lines
-	 */
-	public static function fromLog(array $lines) : self{
-		$observation = new self();
-		/** @var array<string, float> $requestStart when the request now being read on each signaling connection began */
-		$requestStart = [];
-		$lastAnswer = null;
-		foreach($lines as $line){
-			$time = self::lineTime($line);
-			if(preg_match('/Signaling connection opened from (\S+)/', $line, $m) === 1){
-				++$observation->events;
-				if($time !== null){
-					$requestStart[$m[1]] = $time;
-				}
-			}elseif(preg_match('/(\S+): (\S+) (\S+) -> (\d{3})/', $line, $m) === 1){
-				//a connection may carry several requests (GET /v1/join first, then the offer): the next one starts after this response
-				$peer = $m[1];
-				$start = $requestStart[$peer] ?? null;
-				if($time !== null){
-					$requestStart[$peer] = $time;
-				}
-				if($m[2] === "POST" && preg_match('#^/v1/join/#', $m[3]) === 1){
-					++$observation->events;
-					$observation->offers[] = [
-						"status" => (int) $m[4],
-						"offer_to_answer_ms" => $start !== null && $time !== null ? self::milliseconds($time - $start) : null,
-						"answer_to_channels_ms" => null,
-					];
-					$lastAnswer = (int) $m[4] === 200 ? $time : null;
-				}
-			}elseif(preg_match('/Session \d+ opened for network id/', $line) === 1){
-				++$observation->events;
-				$observation->sessionOpened = true;
-				$last = count($observation->offers) - 1;
-				if($last >= 0 && $lastAnswer !== null && $time !== null && $observation->offers[$last]["answer_to_channels_ms"] === null){
-					$observation->offers[$last]["answer_to_channels_ms"] = self::milliseconds($time - $lastAnswer);
-				}
-			}elseif(preg_match('/Negotiation for \S+ failed: (.*)$/', $line, $m) === 1){
-				++$observation->events;
-				++$observation->failedNegotiations;
-				$observation->failureReason ??= trim($m[1]);
-			}elseif(preg_match('/(NetherNet: a join .*? did not complete: (.*))$/', $line, $m) === 1){
-				++$observation->events;
-				$observation->warning ??= trim($m[1]);
-				if($observation->warningStage === null){
-					$stage = preg_replace('/ \(after [^)]*\)\..*$/', "", $m[2]);
-					$observation->warningStage = trim(is_string($stage) ? $stage : $m[2]);
-				}
-			}elseif(preg_match('/\]: (.+?)\[\/[^\]]*\] logged in with entity id/', $line, $m) === 1){
-				++$observation->events;
-				$observation->player ??= $m[1];
-			}elseif(str_contains($line, "Data channel timeout: 15")){
-				$observation->timeoutPluginActive = true;
-			}
-		}
-		return $observation;
-	}
-
-	/**
-	 * Seconds since midnight of a log line's "[HH:MM:SS.mmm]" timestamp, or null.
-	 */
-	private static function lineTime(string $line) : ?float{
-		if(preg_match('/^\[(\d{2}):(\d{2}):(\d{2})\.(\d{3})\]/', $line, $m) !== 1){
-			return null;
-		}
-		return (int) $m[1] * 3600 + (int) $m[2] * 60 + (int) $m[3] + (int) $m[4] / 1000;
-	}
-
-	private static function milliseconds(float $seconds) : int{
-		return (int) round(max(0.0, $seconds) * 1000);
-	}
-
-	public function failed() : bool{
-		if($this->failedNegotiations > 0 || $this->warning !== null){
-			return true;
-		}
-		foreach($this->offers as $offer){
-			if($offer["status"] !== 200){
-				return true;
-			}
-		}
-		return false;
-	}
-}
-
 final class TrialRunner{
+	/** Set on Ctrl+C. Every waiting loop checks it, so the finally blocks stop the server and remove its files. */
+	public static bool $interrupted = false;
+
+	/** Outcome of a trial whose server never got ready; such trials are left out of the table. */
+	private const SERVER_DID_NOT_START = "server-did-not-start";
+	/** Lines of the log shown when a server exits before it is ready. */
+	private const LOG_LINES_SHOWN = 15;
+
 	/** @var list<array<string, mixed>> */
 	private array $results = [];
 	private ?string $pluginFolder = null;
@@ -255,6 +204,7 @@ final class TrialRunner{
 
 	/**
 	 * @param list<string> $conditions
+	 * @param string|null  $player     the tester's gamertag; null (self-test only): the first player counts
 	 */
 	public function __construct(
 		private string $root,
@@ -265,7 +215,8 @@ final class TrialRunner{
 		private ?string $lan,
 		private string $out,
 		private bool $selfTest,
-		private ?string $probeDelay
+		private ?string $probeDelay,
+		private ?string $player
 	){}
 
 	public function run(int $trials) : void{
@@ -275,10 +226,12 @@ final class TrialRunner{
 			}
 			say("[trials] $trials round(s) of " . implode(", ", array_map(fn(string $c) : string => "$c (" . $this->settings($c) . ")", $this->conditions)) . ", port $this->port");
 			if(!$this->selfTest){
+				say("[trials] Only $this->player counts as the tester. / Solo cuenta $this->player como quien prueba.");
 				say("[trials] Leave Minecraft on the Servers tab, on the saved server 127.0.0.1 port $this->port. / Deja Minecraft en la pestaña Servidores, en el servidor guardado 127.0.0.1 puerto $this->port.");
 			}
 			for($round = 1; $round <= $trials; ++$round){
 				foreach($this->conditions as $condition){
+					self::checkInterrupted();
 					if(!self::portIsFree($this->port)){
 						throw new TrialError("port $this->port is still in use after the previous trial");
 					}
@@ -294,6 +247,12 @@ final class TrialRunner{
 			}
 		}
 		$this->printTable();
+	}
+
+	private static function checkInterrupted() : void{
+		if(self::$interrupted){
+			throw new TrialError("interrupted (Ctrl+C); the trial's server was stopped and its temporary folder removed");
+		}
 	}
 
 	private function settings(string $condition) : string{
@@ -354,6 +313,7 @@ final class TrialRunner{
 			copy($this->plugin, $plugins . DIRECTORY_SEPARATOR . "FenixNetherNetTimeout.phar");
 		}
 
+		//both streams append: two handles writing the same file from offset 0 would overwrite each other's lines
 		$log = $data . DIRECTORY_SEPARATOR . "console.log";
 		$server = proc_open([
 			$this->php, $this->root . DIRECTORY_SEPARATOR . "src" . DIRECTORY_SEPARATOR . "PocketMine.php",
@@ -361,7 +321,7 @@ final class TrialRunner{
 			"--server-port=$this->port", "--enable-ipv6=off", "--motd=Fenix NetherNet trial",
 			"--anonymous-statistics.enabled=0", "--auto-report.enabled=0", "--auto-updater.enabled=0",
 			"--settings.enable-dev-builds=1", "--debug.level=2",
-		], [0 => ["pipe", "r"], 1 => ["file", $log, "w"], 2 => ["file", $log, "a"]], $pipes, $this->root);
+		], [0 => ["pipe", "r"], 1 => ["file", $log, "a"], 2 => ["file", $log, "a"]], $pipes, $this->root);
 		if(!is_resource($server)){
 			throw new TrialError("could not start the server");
 		}
@@ -371,8 +331,9 @@ final class TrialRunner{
 			"round" => $round,
 			"condition" => $condition,
 			"settings" => $this->settings($condition),
+			"tester" => $this->player,
 			"started" => date("c"),
-			"outcome" => "server-did-not-start",
+			"outcome" => self::SERVER_DID_NOT_START,
 		];
 		$observation = new Observation();
 		try{
@@ -380,12 +341,16 @@ final class TrialRunner{
 				if($this->selfTest){
 					$probeLog = $data . DIRECTORY_SEPARATOR . "probe.txt";
 					$probe = proc_open([$this->php, __DIR__ . DIRECTORY_SEPARATOR . "nethernet-join-probe.php", "--port=$this->port", "--attempts=1", ...($this->probeDelay !== null ? ["--delay-answer=$this->probeDelay"] : [])],
-						[0 => ["pipe", "r"], 1 => ["file", $probeLog, "w"], 2 => ["file", $probeLog, "a"]], $probePipes, $this->root);
+						[0 => ["pipe", "r"], 1 => ["file", $probeLog, "a"], 2 => ["file", $probeLog, "a"]], $probePipes, $this->root);
 				}else{
 					say("");
 					say(">>> Round $round, condition $condition: press Play now on 127.0.0.1 / Ronda $round, condición $condition: pulsa Jugar ahora en 127.0.0.1");
 				}
-				[$result["outcome"], $observation] = $this->watch($log);
+				[$outcome, $observation] = $this->watch($log);
+				$result["outcome"] = $observation->validatedOutcome($outcome, $condition === "B");
+				if($result["outcome"] !== $outcome){
+					$result["observed_outcome"] = $outcome;
+				}
 				if($observation->player !== null){
 					fwrite($console, "kick \"" . str_replace("\"", "", $observation->player) . "\" " . KICK_MESSAGE . "\n");
 					usleep(2_000_000);
@@ -393,11 +358,14 @@ final class TrialRunner{
 			}
 		}finally{
 			if(is_resource($probe)){
-				proc_terminate($probe);
-				proc_close($probe);
+				self::terminate($probe);
 			}
 			$result["stopped"] = self::stop($server, $console);
+			//never overwrite a log: main() refuses a folder with trial logs, and a name taken meanwhile gets a number
 			$kept = $this->out . DIRECTORY_SEPARATOR . sprintf("round%02d-%s.log", $round, $condition);
+			for($n = 2; file_exists($kept); ++$n){
+				$kept = $this->out . DIRECTORY_SEPARATOR . sprintf("round%02d-%s-%d.log", $round, $condition, $n);
+			}
 			if(is_file($log)){
 				copy($log, $kept);
 			}
@@ -419,6 +387,7 @@ final class TrialRunner{
 			"answer_to_channels_ms" => $joinedOffer["answer_to_channels_ms"] ?? null,
 			"transport" => $observation->sessionOpened ? "nethernet" : ($observation->player !== null ? "raknet" : null),
 			"timeout_plugin_active" => $observation->timeoutPluginActive,
+			"other_players" => $observation->otherPlayers,
 			"warning" => $observation->warning,
 			"offer_details" => $observation->offers,
 		];
@@ -429,10 +398,21 @@ final class TrialRunner{
 	 */
 	private function waitUntilReady($server, string $log) : bool{
 		$deadline = microtime(true) + START_TIMEOUT;
-		while(microtime(true) < $deadline && proc_get_status($server)["running"]){
+		while(microtime(true) < $deadline){
+			self::checkInterrupted();
+			//read the status before the log, so that a server that wrote "Done" and then exited is still seen as ready
+			$status = proc_get_status($server);
 			$text = file_get_contents($log);
 			if(is_string($text) && str_contains($text, "Done (") && str_contains($text, "Started HTTP signaling on")){
 				return true;
+			}
+			if(!$status["running"]){
+				$lines = array_values(array_filter(self::lines($log), fn(string $line) : bool => trim($line) !== ""));
+				say("[trials] the server exited before it was ready (exit code " . $status["exitcode"] . "); the end of its log (all of it is kept in $this->out):");
+				foreach(array_slice($lines, -self::LOG_LINES_SHOWN) as $line){
+					say("    | $line");
+				}
+				return false;
 			}
 			usleep(200_000);
 		}
@@ -448,7 +428,8 @@ final class TrialRunner{
 		$events = 0;
 		$lastEvent = microtime(true);
 		while(true){
-			$observation = Observation::fromLog(self::lines($log));
+			self::checkInterrupted();
+			$observation = Observation::fromLog(self::lines($log), $this->player);
 			$now = microtime(true);
 			if($observation->events !== $events){
 				$events = $observation->events;
@@ -473,25 +454,62 @@ final class TrialRunner{
 	}
 
 	/**
-	 * Stops the server through its console, or kills it after 30 s. Returns how it stopped.
+	 * Stops the server through its console; if it has not exited after STOP_TIMEOUT, terminates it. Returns how it
+	 * stopped.
 	 *
 	 * @param resource $server
 	 * @param resource $console
 	 */
 	private static function stop($server, $console) : string{
 		@fwrite($console, "stop\n");
-		$deadline = microtime(true) + 30;
-		while(microtime(true) < $deadline && proc_get_status($server)["running"]){
+		$stopped = self::waitForExit($server, STOP_TIMEOUT);
+		@fclose($console);
+		if($stopped){
+			proc_close($server);
+			return "stop";
+		}
+		return self::terminate($server);
+	}
+
+	/**
+	 * Terminates a process this script started (SIGTERM; TerminateProcess on Windows), then kills it (SIGKILL) if it
+	 * has not exited after TERMINATE_GRACE. It never waits forever: a process that survives even that is left alone
+	 * and reported. Returns how it stopped.
+	 *
+	 * @param resource $process
+	 */
+	private static function terminate($process) : string{
+		if(!proc_get_status($process)["running"]){
+			proc_close($process);
+			return "exited";
+		}
+		proc_terminate($process);
+		if(self::waitForExit($process, TERMINATE_GRACE)){
+			proc_close($process);
+			return "terminated";
+		}
+		proc_terminate($process, 9); //SIGKILL (ext-pcntl, which defines the constant, is often missing)
+		if(self::waitForExit($process, 5.0)){
+			proc_close($process);
+			return "killed";
+		}
+		$pid = proc_get_status($process)["pid"];
+		say("[trials] WARNING: process $pid (started by this script) did not exit after it was killed; stop it by hand");
+		return "still-running (pid $pid)";
+	}
+
+	/**
+	 * @param resource $process
+	 */
+	private static function waitForExit($process, float $seconds) : bool{
+		$deadline = microtime(true) + $seconds;
+		while(proc_get_status($process)["running"]){
+			if(microtime(true) >= $deadline){
+				return false;
+			}
 			usleep(200_000);
 		}
-		$how = "stop";
-		if(proc_get_status($server)["running"]){
-			proc_terminate($server);
-			$how = "killed";
-		}
-		@fclose($console);
-		proc_close($server);
-		return $how;
+		return true;
 	}
 
 	private function writeResults() : void{
@@ -513,6 +531,9 @@ final class TrialRunner{
 		if(is_int($result["answer_to_channels_ms"] ?? null)){
 			$times[] = "both channels open " . $result["answer_to_channels_ms"] . " ms after the answer";
 		}
+		if(is_array($result["other_players"] ?? null) && count($result["other_players"]) > 0){
+			$times[] = "other players joined, not counted: " . implode(", ", array_map(fn(mixed $name) : string => self::text($name), $result["other_players"]));
+		}
 		return $text . (count($times) > 0 ? ", " . implode(", ", $times) : "");
 	}
 
@@ -523,8 +544,14 @@ final class TrialRunner{
 	private function printTable() : void{
 		say("");
 		say(str_pad("Condition", 36) . str_pad("Joined at once", 16) . str_pad("After retry", 13) . str_pad("Failed", 8) . str_pad("Other", 7) . "Median ms: offer->answer / answer->channels");
+		$invalid = 0;
+		$notStarted = 0;
 		foreach($this->conditions as $condition){
-			$rows = array_values(array_filter($this->results, fn(array $r) : bool => $r["condition"] === $condition));
+			$all = array_values(array_filter($this->results, fn(array $r) : bool => $r["condition"] === $condition));
+			$invalid += count(array_filter($all, fn(array $r) : bool => $r["outcome"] === Observation::INVALID_PLUGIN_NOT_ACTIVE));
+			$notStarted += count(array_filter($all, fn(array $r) : bool => $r["outcome"] === self::SERVER_DID_NOT_START));
+			//neither kind tells anything about joining under this condition
+			$rows = array_values(array_filter($all, fn(array $r) : bool => $r["outcome"] !== Observation::INVALID_PLUGIN_NOT_ACTIVE && $r["outcome"] !== self::SERVER_DID_NOT_START));
 			$count = fn(string $outcome) : int => count(array_filter($rows, fn(array $r) : bool => $r["outcome"] === $outcome));
 			$joined = $count("joined");
 			$retried = $count("joined-after-retry");
@@ -532,6 +559,12 @@ final class TrialRunner{
 			say(str_pad("$condition " . CONDITIONS[$condition], 36) . str_pad("$joined / " . count($rows), 16) . str_pad((string) $retried, 13) .
 				str_pad((string) $failed, 8) . str_pad((string) (count($rows) - $joined - $retried - $failed), 7) .
 				self::median($rows, "offer_to_answer_ms") . " / " . self::median($rows, "answer_to_channels_ms"));
+		}
+		if($invalid > 0){
+			say("[trials] $invalid trial(s) of condition B are not in the table: the log does not show the timeout test plugin configuring NetherNet (\"Data channel timeout: 15 s\"), so they ran with the defaults (" . Observation::INVALID_PLUGIN_NOT_ACTIVE . " in results.json).");
+		}
+		if($notStarted > 0){
+			say("[trials] $notStarted trial(s) are not in the table because their server did not start (" . self::SERVER_DID_NOT_START . " in results.json; see their logs).");
 		}
 		say("");
 		$folder = realpath($this->out);
@@ -565,14 +598,44 @@ final class TrialRunner{
 	}
 
 	public static function portIsFree(int $port) : bool{
+		//without SO_REUSEADDR, which PHP sets on server sockets by default and which lets a bind succeed on a port in use
+		$context = stream_context_create(["socket" => ["so_reuseaddr" => false]]);
 		foreach([["udp://0.0.0.0:$port", STREAM_SERVER_BIND], ["tcp://0.0.0.0:$port", STREAM_SERVER_BIND | STREAM_SERVER_LISTEN]] as [$address, $flags]){
-			$socket = @stream_socket_server($address, $errno, $errstr, $flags);
+			$socket = @stream_socket_server($address, $errno, $errstr, $flags, $context);
 			if($socket === false){
 				return false;
 			}
 			fclose($socket);
 		}
-		return true;
+		//on Windows those binds can still succeed while another program uses the port, so ask the port itself: a
+		//NetherNet server accepts TCP connections on it, a RakNet server answers a ping
+		$client = @stream_socket_client("tcp://127.0.0.1:$port", $errno, $errstr, 1.0);
+		if($client !== false){
+			fclose($client);
+			return false;
+		}
+		return !self::answersRakNetPing($port);
+	}
+
+	private static function answersRakNetPing(int $port) : bool{
+		$socket = @stream_socket_client("udp://127.0.0.1:$port", $errno, $errstr);
+		if($socket === false){
+			return false;
+		}
+		try{
+			if(@fwrite($socket, "\x01" . pack("J", 0) . RAKNET_MAGIC . pack("J", random_int(1, PHP_INT_MAX))) === false){
+				return false;
+			}
+			$read = [$socket];
+			$write = $except = null;
+			if(@stream_select($read, $write, $except, 0, 500_000) !== 1){
+				return false;
+			}
+			$answer = @fread($socket, 65535);
+			return is_string($answer) && $answer !== "" && $answer[0] === "\x1c";
+		}finally{
+			fclose($socket);
+		}
 	}
 
 	private static function newTempFolder(string $prefix) : string{
@@ -583,44 +646,122 @@ final class TrialRunner{
 		return $folder;
 	}
 
-	private static function removeTree(string $path) : void{
-		if(!is_dir($path)){
-			if(file_exists($path)){
-				@unlink($path);
-			}
+	/**
+	 * Deletes a folder this script created, with everything in it. Links are removed, never followed: a symbolic link
+	 * (or, on Windows, a junction) inside the folder, which a plugin or the server could have made, must not lead the
+	 * deletion out of it. PHP on Windows sees a junction as neither a link nor a folder, so anything that is not a
+	 * folder is removed as an entry, and as a second guard a folder whose real path is not inside the folder being
+	 * deleted is removed as an entry too.
+	 *
+	 * @param string|null $root real path of the folder the deletion started at (null: $path itself)
+	 */
+	private static function removeTree(string $path, ?string $root = null) : void{
+		if(is_link($path) || !is_dir($path)){
+			self::removeEntry($path);
+			return;
+		}
+		$real = realpath($path);
+		$root ??= $real;
+		if($real === false || $root === false || ($real !== $root && !str_starts_with($real, $root . DIRECTORY_SEPARATOR))){
+			self::removeEntry($path);
 			return;
 		}
 		$entries = scandir($path);
 		foreach(is_array($entries) ? $entries : [] as $entry){
 			if($entry !== "." && $entry !== ".."){
-				self::removeTree($path . DIRECTORY_SEPARATOR . $entry);
+				self::removeTree($path . DIRECTORY_SEPARATOR . $entry, $root);
 			}
 		}
 		@rmdir($path);
 	}
-}
 
-function detectLanAddress() : ?string{
-	$host = gethostname();
-	$addresses = $host !== false ? gethostbynamel($host) : false;
-	foreach(is_array($addresses) ? $addresses : [] as $address){
-		//private ranges only; skips loopback and 100.64.0.0/10, which VPNs such as Tailscale use
-		if(preg_match('/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/', $address) === 1){
-			return $address;
+	/**
+	 * Removes a file or a link itself, never what a link points to: unlink() for a file, a link to a file and any link
+	 * outside Windows; rmdir() for a link to a folder or a junction on Windows (it removes the link without entering
+	 * it, and it never removes a folder that still has something in it).
+	 */
+	private static function removeEntry(string $path) : void{
+		if(!@unlink($path)){
+			@rmdir($path);
 		}
 	}
-	return null;
+}
+
+/**
+ * The private IPv4 addresses of this machine (loopback and 100.64.0.0/10, which VPNs such as Tailscale use, are
+ * skipped). WSL, Hyper-V, Docker and other VPN adapters have private addresses too, so this is only a list to show.
+ *
+ * @return list<string>
+ */
+function privateAddresses() : array{
+	$host = gethostname();
+	$addresses = $host !== false ? gethostbynamel($host) : false;
+	return array_values(array_unique(array_filter(
+		is_array($addresses) ? $addresses : [],
+		fn(string $address) : bool => preg_match('/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/', $address) === 1
+	)));
+}
+
+/**
+ * Asks for the address condition C advertises; null when the person leaves it empty or nobody answers.
+ *
+ * @param list<string> $found
+ */
+function askLanAddress(array $found) : ?string{
+	say("[trials] Condition C advertises this computer's LAN address to the client. / La condición C anuncia al cliente la dirección LAN de este equipo.");
+	say("[trials] Private IPv4 addresses found / Direcciones IPv4 privadas encontradas: " . (count($found) > 0 ? implode(", ", $found) : "-"));
+	say("[trials] Adapters of WSL, Hyper-V, Docker or a VPN can be among them, so none is picked for you. / Entre ellas puede haber adaptadores de WSL, Hyper-V, Docker o una VPN, así que no se elige ninguna por ti.");
+	while(true){
+		$answer = prompt("Address the game's device reaches this computer on (Enter: leave C out) / Dirección con la que el dispositivo del juego llega a este equipo (Intro: sin C): ");
+		if($answer === null || $answer === ""){
+			return null;
+		}
+		if(filter_var($answer, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false){
+			return $answer;
+		}
+		say("[trials] not an IPv4 address / no es una dirección IPv4");
+	}
+}
+
+/**
+ * Ctrl+C sets TrialRunner::$interrupted, so that the trial in progress stops its server and removes its temporary
+ * folders; a second Ctrl+C quits at once. Without a way to catch it (no ext-pcntl outside Windows), Ctrl+C ends the
+ * script as before and the temporary folders stay behind in the system temp folder.
+ */
+function stopOnCtrlC() : void{
+	$handler = function() : void{
+		if(TrialRunner::$interrupted){
+			exit(130);
+		}
+		TrialRunner::$interrupted = true;
+		say("");
+		say("[trials] Ctrl+C: stopping the server and cleaning up (Ctrl+C again quits at once) / deteniendo el servidor y limpiando");
+	};
+	if(function_exists('sapi_windows_set_ctrl_handler')){
+		sapi_windows_set_ctrl_handler(fn(int $event) => $handler());
+	}elseif(function_exists('pcntl_async_signals') && function_exists('pcntl_signal')){
+		pcntl_async_signals(true);
+		pcntl_signal(SIGINT, fn(int $signal) => $handler());
+		pcntl_signal(SIGTERM, fn(int $signal) => $handler());
+	}
 }
 
 function main() : int{
-	$options = getopt("", ["php:", "trials:", "conditions:", "lan:", "port:", "wait:", "out:", "self-test", "self-test-delay:"]);
+	$options = getopt("", ["php:", "trials:", "player:", "conditions:", "lan:", "port:", "wait:", "out:", "self-test", "self-test-delay:"]);
 	$options = is_array($options) ? $options : [];
 	$option = fn(string $name, string $default) : string => isset($options[$name]) && is_string($options[$name]) ? $options[$name] : $default;
 	$environmentPhp = getenv("PHP_BINARY");
 	$php = $option("php", is_string($environmentPhp) && $environmentPhp !== "" ? $environmentPhp : PHP_BINARY);
-	$lan = $option("lan", "") !== "" ? $option("lan", "") : detectLanAddress();
+	$probeDelay = isset($options["self-test-delay"]) ? (string) (float) $option("self-test-delay", "0") : null;
+	$selfTest = isset($options["self-test"]) || $probeDelay !== null;
+	$lan = $option("lan", "") !== "" ? $option("lan", "") : null;
+	if($lan !== null && filter_var($lan, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false){
+		say("[trials] ERROR: --lan must be an IPv4 address");
+		return 1;
+	}
+	$conditionsGiven = isset($options["conditions"]);
 	$conditions = array_values(array_filter(
-		array_map(fn(string $c) : string => strtoupper(trim($c)), explode(",", $option("conditions", $lan !== null ? "A,B,C,D" : "A,B,D"), limit: 16)),
+		array_map(fn(string $c) : string => strtoupper(trim($c)), explode(",", $option("conditions", "A,B,C,D"), limit: 16)),
 		fn(string $c) : bool => $c !== ""
 	));
 	if(count($conditions) === 0){
@@ -633,12 +774,19 @@ function main() : int{
 			return 1;
 		}
 	}
-	if(in_array("C", $conditions, true) && ($lan === null || filter_var($lan, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false)){
-		say("[trials] ERROR: condition C needs the server's LAN IPv4 address: pass --lan=IP");
+	$player = trim($option("player", ""));
+	$player = $player !== "" ? $player : null;
+	if($player !== null && preg_match('/^[^"\x00-\x1f\x7f]{1,32}$/', $player) !== 1){
+		say("[trials] ERROR: --player must be a gamertag of 1 to 32 characters without quotes");
 		return 1;
 	}
 	$port = (int) $option("port", "19132");
-	$probeDelay = isset($options["self-test-delay"]) ? (string) (float) $option("self-test-delay", "0") : null;
+	$out = $option("out", "nethernet-trials-" . date("Ymd-His"));
+	$earlierLogs = is_dir($out) ? glob($out . DIRECTORY_SEPARATOR . "round*.log") : [];
+	if(is_file($out . DIRECTORY_SEPARATOR . "results.json") || (is_array($earlierLogs) && count($earlierLogs) > 0)){
+		say("[trials] ERROR: $out already has results.json or trial logs (round*.log) from an earlier run; choose another --out folder");
+		return 1;
+	}
 
 	exec(escapeshellarg($php) . " -r " . escapeshellarg("exit(extension_loaded('webrtc') ? 0 : 3);"), $ignored, $code);
 	if($code !== 0){
@@ -649,13 +797,36 @@ function main() : int{
 		say("[trials] ERROR: port $port is in use (UDP or TCP); stop whatever uses it first");
 		return 1;
 	}
-	$out = $option("out", "nethernet-trials-" . date("Ymd-His"));
+
+	if(in_array("C", $conditions, true) && $lan === null){
+		if(!$selfTest){
+			$lan = askLanAddress(privateAddresses());
+		}
+		if($lan === null){
+			if($conditionsGiven){
+				say("[trials] ERROR: condition C needs the server's LAN IPv4 address: pass --lan=IP");
+				return 1;
+			}
+			say("[trials] Condition C is left out: no LAN address (pass --lan=IP to include it)");
+			$conditions = array_values(array_filter($conditions, fn(string $c) : bool => $c !== "C"));
+		}
+	}
+	if($player === null && !$selfTest){
+		say("[trials] Only the tester's joins count; anyone else who joins is listed but not counted. / Solo cuentan las entradas de quien prueba; las de otros se anotan pero no cuentan.");
+		$player = prompt("Your gamertag, as the game shows it / Tu gamertag, tal como lo muestra el juego: ");
+		if($player === null || preg_match('/^[^"\x00-\x1f\x7f]{1,32}$/', $player) !== 1){
+			say("[trials] ERROR: the tester's gamertag is needed (or pass --player=GAMERTAG)");
+			return 1;
+		}
+	}
+
 	if(!is_dir($out) && !@mkdir($out, 0777, true)){
 		say("[trials] ERROR: cannot create $out");
 		return 1;
 	}
 
-	$runner = new TrialRunner(dirname(__DIR__, 5), $php, $port, max(10, (int) $option("wait", "60")), $conditions, $lan, $out, isset($options["self-test"]) || $probeDelay !== null, $probeDelay);
+	stopOnCtrlC();
+	$runner = new TrialRunner(dirname(__DIR__, 5), $php, $port, max(10, (int) $option("wait", "60")), $conditions, $lan, $out, $selfTest, $probeDelay, $player);
 	try{
 		$runner->run(max(1, (int) $option("trials", "5")));
 	}catch(TrialError $e){
