@@ -321,7 +321,7 @@ list covers the server only.
 | Setting / link | Endpoint | Status | On `next` |
 |----------------|----------|--------|-----------|
 | `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.axolotl-pm.org` (Fenix, `src/Server.php`; upstream's is `crash.pmmp.io`) | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix); sent only with `fenix.allow-external-reports: true` |
-| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.52 (360280743); Fenix keeps it off in yml **and** in code, and sends it only with `fenix.allow-external-reports: true` |
+| `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.53 (360280743); Fenix keeps it off in yml **and** in code, and sends it only with `fenix.allow-external-reports: true` |
 | `timings.host` | `timings.axolotl-pm.org` | up | upstream default kept |
 | `auto-updater.host` | `update.axolotl-pm.org` | up | not used: Fenix reads GitHub Releases |
 | Poggit (`poggit.pmmp.io`) | startup splash, docs, `docker/start.sh` | redirects to an archive repository | removed from splash and docs; `docker/start.sh` rejects non-phar downloads (Fenix) |
