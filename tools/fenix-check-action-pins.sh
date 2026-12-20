@@ -12,7 +12,8 @@
 # refuses whatever it cannot read with certainty.
 #   REJECTED    a file with a NUL byte, a CR not followed by LF, or a NEL/LS/PS character (YAML 1.1 line breaks):
 #               one physical line could hold several YAML lines. The file is not checked further. Any symbolic link
-#               under the workflows folder (it is not followed).
+#               under the workflows folder (it is not followed), and, inside a Git work tree, any index entry
+#               with mode 120000 there (a link that core.symlinks=false checked out as a regular file).
 #   UNVERIFIED  a line with an explicit key ("? "), a backslash escape in a double-quoted key, or an alias as a key
 #               ("*name :"), anywhere in a file; a line that is not a comment line and contains a byte >= 0x80 (a
 #               look-alike key such as "u<U+017F>es:" could match "uses" for a Unicode-aware reader); any line that
@@ -52,6 +53,18 @@ while IFS= read -r -d '' link; do
 	echo "REJECTED  $link: a symbolic link; not followed (put the file itself in the folder)"
 	status=1
 done < <(find "$WORKFLOWS" -type l -print0)
+# with core.symlinks=false (Windows) Git checks a committed link out as a regular file holding the target path, which
+# find cannot tell apart; the index still has mode 120000. Only inside a Git work tree, and only when git exists.
+if command -v git > /dev/null 2>&1 && [ "$(git -C "$WORKFLOWS" rev-parse --is-inside-work-tree 2> /dev/null)" == true ]; then
+	while IFS= read -r -d '' entry; do
+		link="$WORKFLOWS/${entry#*$'\t'}"
+		# a real link was already reported by find above
+		if [[ $entry == "120000 "* ]] && [ ! -L "$link" ]; then
+			echo "REJECTED  $link: a symbolic link; not followed (put the file itself in the folder)"
+			status=1
+		fi
+	done < <(git -C "$WORKFLOWS" ls-files -s -z -- . 2> /dev/null)
+fi
 if [ "${#files[@]}" -eq 0 ]; then
 	echo "ERROR     no workflow files (*.yml, *.yaml) in $WORKFLOWS: nothing was checked"
 	exit 1
