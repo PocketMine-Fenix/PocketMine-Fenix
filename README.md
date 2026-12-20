@@ -189,7 +189,7 @@ Players on older versions may see a few newer blocks or items as placeholders, b
 | `status` | Console or in-game | TPS, memory, connected client versions and worlds |
 | `version` | Console or in-game | Server version and supported protocols |
 
-**Two version numbers.** The Fenix release number (5.49.0 and up) is what releases and `updatepm` use; the upstream PocketMine-MP version it is based on (5.51.x) is what plugin API compatibility follows. `/version` shows both, for example `PocketMine-Fenix release 5.49.0, based on NetherGamesMC/PocketMine-MP 5.51.2`.
+**Two version numbers.** The Fenix release number (5.49.0 and up) is what releases and `updatepm` use; the upstream PocketMine-MP version it is based on (5.53.x) is what plugin API compatibility follows. `/version` shows both, for example `PocketMine-Fenix release 5.50.0, based on NetherGamesMC/PocketMine-MP 5.53.1`.
 
 ## Good to know
 
