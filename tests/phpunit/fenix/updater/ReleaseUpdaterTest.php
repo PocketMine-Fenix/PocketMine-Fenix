@@ -495,6 +495,15 @@ final class ReleaseUpdaterTest extends TestCase{
 			}
 		}
 	}
+
+	public function testRateLimitIsExplained() : void{
+		foreach([403, 429] as $status){
+			self::assertStringContainsString("rate limit", CurlReleaseHttp::statusError($status, self::API_URL));
+		}
+		//an asset download refused by the CDN, or another status, is reported as it is
+		self::assertSame("HTTP 403 from github.com", CurlReleaseHttp::statusError(403, self::ASSET_URL));
+		self::assertSame("HTTP 500 from api.github.com", CurlReleaseHttp::statusError(500, self::API_URL));
+	}
 }
 
 /**

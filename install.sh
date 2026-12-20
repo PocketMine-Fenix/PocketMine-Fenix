@@ -29,6 +29,13 @@
 # The whole script is inside main(), which only runs on the last line: if a "curl | bash" download is cut short,
 # bash reaches the end of the input without having run anything.
 
+# "sh install.sh" runs dash on Debian and Ubuntu, which cannot read the rest of this script and would only print a
+# syntax error. This check uses plain sh syntax, so it runs first and says what to do.
+if [ -z "${BASH_VERSION:-}" ]; then
+	echo "[ERROR] This installer needs bash. Run it with: bash install.sh (or: curl -fsSL <url> | bash). Nothing was changed." >&2
+	exit 1
+fi
+
 # ============================================================================================
 #  PHP binary source -- the one setting to change when switching PHP providers.
 #  Format: "<GitHub owner>/<repository>@<release tag>". The release must contain assets named
@@ -82,6 +89,34 @@ main() {
 
 	check_tools || return 1
 
+	# ---------------------------------------------------------------- platform (before anything is created)
+	local OS ARCH PHP_PLATFORM PINNED_SHA256=""
+	OS="$(uname -s)"
+	ARCH="$(uname -m)"
+	case "$OS" in
+		Linux)
+			if [ "$ARCH" == "x86_64" ] || [ "$ARCH" == "amd64" ]; then
+				PHP_PLATFORM="Linux-x86_64"; PINNED_SHA256="$FENIX_PHP_SHA256_LINUX_X86_64"
+			elif [ "$SKIP_PHP" == "1" ]; then
+				PHP_PLATFORM="Linux-$ARCH" # not downloaded: the PHP in bin/php7 is the operator's own
+			else
+				fail "There is no prebuilt PHP for Linux on $ARCH yet (only x86_64), so nothing was installed. Build one with compile.sh from https://github.com/axolotl-pm/PHP-Binaries, put it in the server folder as bin/php7, and run this installer with -n."
+				return 1
+			fi
+			;;
+		Darwin)
+			if [ "$ARCH" == "arm64" ]; then
+				PHP_PLATFORM="MacOS-arm64"; PINNED_SHA256="$FENIX_PHP_SHA256_MACOS_ARM64"
+			else
+				PHP_PLATFORM="MacOS-x86_64"; PINNED_SHA256="$FENIX_PHP_SHA256_MACOS_X86_64"
+			fi
+			;;
+		*)
+			fail "Unsupported system: $OS. On Windows, use install.ps1 instead."
+			return 1
+			;;
+	esac
+
 	# ---------------------------------------------------------------- folder
 	if [ -z "$DIR" ]; then
 		if [ -f ./PocketMine-Fenix.phar ] || [ -f ./pocketmine.yml ] || [ -f ./bin/.php-source ]; then
@@ -105,32 +140,6 @@ main() {
 		fail "The server in $DIR is running. Stop it first (type \"stop\" in its window), then run the installer again."
 		return 1
 	fi
-
-	# ---------------------------------------------------------------- platform
-	local OS ARCH PHP_PLATFORM PINNED_SHA256=""
-	OS="$(uname -s)"
-	ARCH="$(uname -m)"
-	case "$OS" in
-		Linux)
-			if [ "$ARCH" == "x86_64" ] || [ "$ARCH" == "amd64" ]; then
-				PHP_PLATFORM="Linux-x86_64"; PINNED_SHA256="$FENIX_PHP_SHA256_LINUX_X86_64"
-			else
-				fail "There is no prebuilt PHP for Linux on $ARCH yet. Build one with compile.sh from https://github.com/axolotl-pm/PHP-Binaries, put it in $DIR/bin/php7, and run this installer with -n."
-				return 1
-			fi
-			;;
-		Darwin)
-			if [ "$ARCH" == "arm64" ]; then
-				PHP_PLATFORM="MacOS-arm64"; PINNED_SHA256="$FENIX_PHP_SHA256_MACOS_ARM64"
-			else
-				PHP_PLATFORM="MacOS-x86_64"; PINNED_SHA256="$FENIX_PHP_SHA256_MACOS_X86_64"
-			fi
-			;;
-		*)
-			fail "Unsupported system: $OS. On Windows, use install.ps1 instead."
-			return 1
-			;;
-	esac
 
 	local PHP_REPO="${PHP_SOURCE%@*}" PHP_TAG="${PHP_SOURCE#*@}"
 	if [ "$PHP_REPO" == "$PHP_SOURCE" ] || [ -z "$PHP_TAG" ]; then

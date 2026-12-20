@@ -124,7 +124,9 @@ The start scripts check the most common problems before starting and print what 
 | `needs PHP 8.1 or newer` | Run the installer to get a current PHP build. |
 | `[WARNING] ... has no "webrtc" extension`, or `NetherNet transport is not running` in the server log | Players on current Minecraft versions **cannot join**: they connect through NetherNet, which needs this extension. Only older versions can still join over RakNet. Run the installer to get the default PHP build, which includes it. Older PHP builds (for example from `pmmp/PHP-Binaries`) don't have it. |
 | Current Minecraft versions don't see the server or can't join, but there is no error | Check that the server log shows `Started HTTP signaling on ...`. On a computer with a VPN or virtual network adapters (Tailscale, Hyper-V, Docker...), set `transport.nethernet.advertise-addresses` in `pocketmine.yml` to the address players should use (your LAN or public IP). A first attempt sometimes fails with a "multiplayer services" error on the client; try again after a minute or two. |
-| `opcache.so` / extension loading errors (Linux/macOS) | The `php.ini` extension path is wrong. Run the installer again, or the `sed` command from step 4. |
+| `opcache.so` / extension loading errors (Linux/macOS) | The `php.ini` extension path is wrong. Run the installer again, or the commands from step 4. |
+| `needs bash` | You ran `sh install.sh` or `sh start.sh`; on Debian/Ubuntu `sh` is not bash. Use `bash install.sh` and `./start.sh`. |
+| `There is no prebuilt PHP for Linux on aarch64` (Raspberry Pi, ARM servers) | There is no prebuilt PHP for Linux ARM yet. Build one with `compile.sh` from [`axolotl-pm/PHP-Binaries`](https://github.com/axolotl-pm/PHP-Binaries), put it in the server folder as `bin/php7`, and run the installer with `-n`. |
 
 Still stuck? Open an issue: <https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues>.
 
@@ -260,7 +262,9 @@ Los scripts de inicio revisan los problemas más comunes antes de arrancar y te 
 | `needs PHP 8.1 or newer` | Ejecuta el instalador para obtener un PHP actual. |
 | `[WARNING] ... has no "webrtc" extension`, o `NetherNet transport is not running` en el registro del servidor | Los jugadores con versiones actuales de Minecraft **no pueden entrar**: se conectan por NetherNet, que necesita esta extensión. Solo las versiones antiguas pueden entrar por RakNet. Ejecuta el instalador para obtener el PHP por defecto, que la incluye. Los PHP antiguos (por ejemplo los de `pmmp/PHP-Binaries`) no la tienen. |
 | Las versiones actuales de Minecraft no ven el servidor o no logran entrar, pero no hay ningún error | Comprueba que el registro del servidor muestre `Started HTTP signaling on ...`. En un equipo con VPN o adaptadores de red virtuales (Tailscale, Hyper-V, Docker...), pon en `transport.nethernet.advertise-addresses` de `pocketmine.yml` la dirección que deben usar los jugadores (tu IP local o pública). A veces el primer intento falla en el cliente con un error de "servicios multijugador"; vuelve a intentarlo tras uno o dos minutos. |
-| Errores de `opcache.so` o al cargar extensiones (Linux/macOS) | La ruta de extensiones de `php.ini` es incorrecta. Ejecuta el instalador otra vez, o el comando `sed` del paso 4. |
+| Errores de `opcache.so` o al cargar extensiones (Linux/macOS) | La ruta de extensiones de `php.ini` es incorrecta. Ejecuta el instalador otra vez, o los comandos del paso 4. |
+| `needs bash` | Ejecutaste `sh install.sh` o `sh start.sh`; en Debian/Ubuntu `sh` no es bash. Usa `bash install.sh` y `./start.sh`. |
+| `There is no prebuilt PHP for Linux on aarch64` (Raspberry Pi, servidores ARM) | Aún no hay PHP precompilado para Linux ARM. Compílalo con `compile.sh` de [`axolotl-pm/PHP-Binaries`](https://github.com/axolotl-pm/PHP-Binaries), ponlo en la carpeta del servidor como `bin/php7` y ejecuta el instalador con `-n`. |
 
 ¿Sigues atascado? Abre un issue: <https://github.com/PocketMine-Fenix/PocketMine-Fenix/issues>.
 
