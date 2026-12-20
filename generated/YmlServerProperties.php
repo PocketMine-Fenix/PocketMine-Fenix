@@ -79,6 +79,10 @@ final class YmlServerProperties{
 	public const MEMORY = 'memory';
 	public const MEMORY_ASYNC_WORKER_HARD_LIMIT = 'memory.async-worker-hard-limit';
 	public const MEMORY_CHECK_RATE = 'memory.check-rate';
+	public const MEMORY_CHUNK_MEMORY_GUARD = 'memory.chunk-memory-guard';
+	public const MEMORY_CHUNK_MEMORY_GUARD_ENABLED = 'memory.chunk-memory-guard.enabled';
+	public const MEMORY_CHUNK_MEMORY_GUARD_START_PERCENT = 'memory.chunk-memory-guard.start-percent';
+	public const MEMORY_CHUNK_MEMORY_GUARD_STOP_PERCENT = 'memory.chunk-memory-guard.stop-percent';
 	public const MEMORY_CONTINUOUS_TRIGGER = 'memory.continuous-trigger';
 	public const MEMORY_CONTINUOUS_TRIGGER_RATE = 'memory.continuous-trigger-rate';
 	public const MEMORY_GARBAGE_COLLECTION = 'memory.garbage-collection';

@@ -68,6 +68,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
 | `src/fenix/performance/**`, `resources/fenix/performance-profiles/*.yml` | performance profiles, `/perf check`, `/timings paste` host fallback (see `PERFORMANCE.md`) |
 | `tools/fenix-bench/*` | benchmark harness used to choose the profile values |
+| `src/fenix/world/ChunkMemoryGuard*.php` | under memory pressure, unloads chunks nothing holds after 10 s down to 1 s (shrinking with the pressure) instead of 30 s (players moving fast over new terrain otherwise exhaust `memory.main-hard-limit`); driven from `FenixHooks::onTick()`, public `World` API only; settings `memory.chunk-memory-guard.*` in `resources/pocketmine.yml` (see `PERFORMANCE.md`). Drop it if upstream fixes `World::unloadChunks()` / `MemoryManager` (draft issue for Axolotl-PM in the PR) |
 | `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds, and wraps the `anvil`, `mcregion` and `pmanvil` entries in a check that refuses worlds whose conversion would follow links (upstream's `FormatConverter`/`Filesystem::recursiveUnlink()` follow them); Java regions are read with its own read-only reader (upstream's `RegionLoader` opens them for writing) |
 | `resources/fenix-java/*`, `build/fenix-java-mappings.php` | the Java-to-Bedrock block state and biome table and its generator; derived from GeyserMC/mappings and PrismarineJS/minecraft-data (both MIT; exact commits, file hashes and licence texts in `resources/fenix-java/`) |
 | `tests/phpunit/fenix/**` | tests of Fenix code (including the updater against a fake release) |
@@ -95,7 +96,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |
 | `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
-| `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:`) |
+| `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:`), including the `memory.chunk-memory-guard` block |
 | `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
 | `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
 | `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()` |
