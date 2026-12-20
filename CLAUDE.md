@@ -121,7 +121,10 @@ Open work:
    `symfony/filesystem` below 6.4.50 has an advisory that is not reachable here (take the fix with the next sync);
    upstream reads `player.force_disable_vibrant_visuals` with `getConfigBool()`, that is from server.properties, so
    the pocketmine.yml setting does nothing (`NetworkSession.php`, upstream commit e31c15377; a drafted upstream
-   issue was not posted).
+   issue was not posted); on the command line only `0`, `false`, `off` and `no` switch an `auto-updater.*` option
+   off (`=n` or `=disabled` leave it on), and an empty list in pocketmine.yml reads as the default;
+   `tools/fenix-check-action-pins.sh` trusts the caller's Git environment for its link check (a foreign `GIT_DIR`
+   or a "dubious ownership" refusal skips that check without a message).
 7. **Not done:** release signing with a project key (authenticity currently rests on GitHub; see `SECURITY.md`);
    Java import phases 3–4; a real-client test on Linux/macOS; uploading `branding/social-preview.png` in the
    repository settings (cannot be done by API); a cheap way for users to say whether a release works for them
