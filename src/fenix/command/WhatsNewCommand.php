@@ -24,7 +24,6 @@ use pocketmine\command\defaults\VanillaCommand;
 use pocketmine\fenix\updater\GitHubUpdateChecker;
 use pocketmine\utils\TextFormat;
 use pocketmine\VersionInfo;
-use pocketmine\YmlServerProperties;
 use function explode;
 use function preg_replace;
 use function spl_object_id;
@@ -72,7 +71,7 @@ final class WhatsNewCommand extends VanillaCommand{
 		$release = $updater->getLatestKnown();
 		if($release === null){
 			//at most one extra GitHub API request per minute, however many players ask
-			$checksEnabled = $sender->getServer()->getConfigGroup()->getPropertyBool(YmlServerProperties::AUTO_UPDATER_ENABLED, true);
+			$checksEnabled = $updater->checksEnabled();
 			if($checksEnabled && $now - self::$lastCheckRequest >= self::CHECK_COOLDOWN_SECONDS){
 				self::$lastCheckRequest = $now;
 				$updater->doCheck();

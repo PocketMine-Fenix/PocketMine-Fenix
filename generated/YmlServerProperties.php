@@ -70,6 +70,8 @@ final class YmlServerProperties{
 	public const CONSOLE_TITLE_TICK = 'console.title-tick';
 	public const DEBUG = 'debug';
 	public const DEBUG_LEVEL = 'debug.level';
+	public const FENIX = 'fenix';
+	public const FENIX_ALLOW_EXTERNAL_REPORTS = 'fenix.allow-external-reports';
 	public const LEVEL_SETTINGS = 'level-settings';
 	public const LEVEL_SETTINGS_DEFAULT_FORMAT = 'level-settings.default-format';
 	public const LEVEL_SETTINGS_EXPERIMENTAL_JAVA_IMPORT = 'level-settings.experimental-java-import';
@@ -97,12 +99,14 @@ final class YmlServerProperties{
 	public const NETWORK_ASYNC_COMPRESSION = 'network.async-compression';
 	public const NETWORK_ASYNC_COMPRESSION_THRESHOLD = 'network.async-compression-threshold';
 	public const NETWORK_BATCH_THRESHOLD = 'network.batch-threshold';
+	public const NETWORK_BLOCK_NETWORK_IDS_ARE_HASHES = 'network.block-network-ids-are-hashes';
 	public const NETWORK_COMPRESSION_LEVEL = 'network.compression-level';
 	public const NETWORK_ENABLE_ENCRYPTION = 'network.enable-encryption';
 	public const NETWORK_MAX_MTU_SIZE = 'network.max-mtu-size';
 	public const NETWORK_QUERY_MULTIVERSION_TAG = 'network.query-multiversion-tag';
 	public const NETWORK_UPNP_FORWARDING = 'network.upnp-forwarding';
 	public const PLAYER = 'player';
+	public const PLAYER_FORCE_DISABLE_VIBRANT_VISUALS = 'player.force_disable_vibrant_visuals';
 	public const PLAYER_SAVE_PLAYER_DATA = 'player.save-player-data';
 	public const PLAYER_VERIFY_XUID = 'player.verify-xuid';
 	public const PLUGINS = 'plugins';
@@ -140,5 +144,6 @@ final class YmlServerProperties{
 	public const TRANSPORT_NETHERNET_KEY_FILE = 'transport.nethernet.key-file';
 	public const TRANSPORT_NETHERNET_MTU = 'transport.nethernet.mtu';
 	public const TRANSPORT_NETHERNET_PORT_RANGE = 'transport.nethernet.port-range';
+	public const TRANSPORT_NETHERNET_SCTP_RECOVERY_PROFILE = 'transport.nethernet.sctp-recovery-profile';
 	public const WORLDS = 'worlds';
 }

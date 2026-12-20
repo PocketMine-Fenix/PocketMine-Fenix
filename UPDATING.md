@@ -14,16 +14,18 @@ This guide is written for **three audiences**. Pick yours:
 
 ### How do I know which Minecraft versions my server accepts?
 
-Run this in your server folder:
+Run this in your server folder, with the PHP the installer put there (a `php` from elsewhere usually lacks the
+extensions PocketMine-Fenix needs):
 
 ```
-php PocketMine-Fenix.phar --version
+bin\php\php.exe PocketMine-Fenix.phar --version          (Windows)
+./bin/php7/bin/php PocketMine-Fenix.phar --version       (Linux/macOS)
 ```
 
 You will see something like:
 
 ```
-Multi-version support: accepting client protocols from 589 up to 2225 (32 versions supported)
+Multi-version support: Minecraft 1.20.0 - 1.26.70 (33 versions, protocols 589 to 2259)
 ```
 
 Everything between those protocol numbers can join your server.

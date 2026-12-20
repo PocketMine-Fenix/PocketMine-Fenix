@@ -81,9 +81,18 @@ final class CurlReleaseHttp implements ReleaseHttp{
 		"/usr/local/etc/openssl/cert.pem",
 	];
 
-	public function __construct(
-		private string $userAgent
-	){}
+	/** @phpstan-var non-empty-string */
+	private string $userAgent;
+
+	/**
+	 * @throws UpdateException if the user agent is empty (every caller of the updater already handles UpdateException)
+	 */
+	public function __construct(string $userAgent){
+		if($userAgent === ""){
+			throw new UpdateException("The user agent must not be empty");
+		}
+		$this->userAgent = $userAgent;
+	}
 
 	/**
 	 * @throws UpdateException if the URL is not HTTPS on an allowed host
@@ -100,6 +109,19 @@ final class CurlReleaseHttp implements ReleaseHttp{
 		if(!in_array($host, self::ALLOWED_HOSTS, true)){
 			throw new UpdateException("Refusing update download from untrusted host $host");
 		}
+	}
+
+	/**
+	 * The error for a final response other than 200. GitHub answers 403 or 429 when the API rate limit (60 requests
+	 * per hour per IP address without an account, shared by every server and program behind that address) is used up.
+	 */
+	public static function statusError(int $status, string $url) : string{
+		$host = parse_url($url, PHP_URL_HOST);
+		$host = is_string($host) ? $host : "?";
+		if(($status === 403 || $status === 429) && $host === "api.github.com"){
+			return "GitHub refused the request (HTTP $status), most likely because of its rate limit: 60 requests per hour per IP address, shared with every other server or program on the same address. Try again in an hour";
+		}
+		return "HTTP $status from $host";
 	}
 
 	public function get(string $url, array $headers, int $timeoutSeconds, int $maxBytes) : string{
@@ -142,7 +164,7 @@ final class CurlReleaseHttp implements ReleaseHttp{
 				continue;
 			}
 			if($status !== 200){
-				throw new UpdateException("HTTP $status from " . (parse_url($url, PHP_URL_HOST) ?? "?"));
+				throw new UpdateException(self::statusError($status, $url));
 			}
 			return;
 		}
@@ -157,6 +179,9 @@ final class CurlReleaseHttp implements ReleaseHttp{
 	 * @throws UpdateException
 	 */
 	private function request(string $url, array $headers, int $timeoutSeconds, int $maxBytes, \Closure $sink) : array{
+		if($url === ""){
+			throw new UpdateException("Refusing an empty update URL");
+		}
 		$ch = curl_init();
 		if($ch === false){
 			throw new UpdateException("Unable to create a curl handle");

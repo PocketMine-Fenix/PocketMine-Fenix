@@ -84,7 +84,7 @@ line) and restart.
 **First-run wizard:** after the usual questions the set-up wizard asks, in plain words, what the server is for:
 1 open world (survival), 2 minigames or arenas (minigames), 3 lobby or hub (lobby), 4 small computer (low-resources),
 or 0 "not sure / skip", which is the default and leaves everything as it is. On a small machine (2 CPU cores or less,
-or 2 GB of memory or less when that can be read) answer 1 selects `low-resources` instead of `survival`, the same advice
+or 2 GB of memory or less when that can be read; inside a container its CPU and memory limits count) answer 1 selects `low-resources` instead of `survival`, the same advice
 `/perf check` gives there. The choice is written exactly like `/perf profile` writes it, and the wizard then shows in
 two lines what the profile is for and what it changes (and which of your own values it keeps). English and Spanish.
 
@@ -563,7 +563,7 @@ ajustados; se deshace con `/perf profile none` (o borrando la línea) y reinicia
 **Asistente del primer arranque:** después de las preguntas de siempre, el asistente pregunta con palabras sencillas
 para qué es el servidor: 1 mundo abierto (survival), 2 minijuegos o arenas (minigames), 3 lobby o hub (lobby), 4 equipo
 pequeño (low-resources), o 0 "no estoy seguro / saltar", que es la opción por defecto y deja todo como está. En una
-máquina pequeña (2 núcleos o menos, o 2 GB de memoria o menos cuando se puede leer) la respuesta 1 elige `low-resources`
+máquina pequeña (2 núcleos o menos, o 2 GB de memoria o menos cuando se puede leer; dentro de un contenedor cuentan sus límites de CPU y memoria) la respuesta 1 elige `low-resources`
 en lugar de `survival`, el mismo consejo que da `/perf check` ahí. La elección se escribe exactamente igual que con
 `/perf profile`, y el asistente muestra en dos líneas para qué es el perfil y qué cambia (y qué valores tuyos mantiene).
 En inglés y en español.

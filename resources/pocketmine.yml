@@ -73,6 +73,9 @@ memory:
     stop-percent: 50
 
 network:
+  #Use canonical block state hashes for network block IDs instead of sequential palette offsets.
+  #Leave this disabled unless block hash IDs are required by your setup.
+  block-network-ids-are-hashes: false
   #Threshold for batching packets, in bytes. Only these packets will be compressed
   #Set to 0 to compress everything, -1 to disable.
   batch-threshold: 256
@@ -155,6 +158,12 @@ transport:
       #  username: <username for the TURN server>
       #  password: <password for the TURN server>
 
+    #How long clients wait before retrying lost data over NetherNet connections.
+    #Can be conservative, balanced or fast, from the longest wait to the shortest.
+    #Conservative is the vanilla behavior.
+    #Fast reduces stalls on packet loss, but may waste bandwidth on unstable connections.
+    sctp-recovery-profile: fast
+
     #Built-in signaling channels: HTTP signaling endpoint (GET/POST /v1/join) and LAN broadcast discovery.
     builtin-signaling:
       #Disable if signaling is handled externally (e.g. by a custom signaling plugin using NetherNetInterface::acceptOffer()).
@@ -199,6 +208,9 @@ player:
   #If true, checks that joining players' Xbox user ID (XUID) match what was previously recorded.
   #This also prevents non-XBL players using XBL players' usernames to steal their data on servers with xbox-auth=off.
   verify-xuid: true
+  #Choose whether to force disable vibrant visuals for players.
+  #NOTE: This setting might be removed in the future if Mojang decides to remove control from the server.
+  force_disable_vibrant_visuals: true
 
 level-settings:
   #The default format that worlds will use when created
@@ -245,6 +257,7 @@ auto-report:
   #Send crash reports for processing
   #PocketMine-Fenix: off by default, because the default archive belongs to the upstream project.
   #Crash dumps are always saved locally in crashdumps/.
+  #PocketMine-Fenix: only used when fenix.allow-external-reports (below) is true.
   enabled: false
   send-code: true
   send-settings: true
@@ -254,9 +267,17 @@ auto-report:
 
 anonymous-statistics:
   #Sends anonymous statistics for data aggregation, plugin usage tracking
-  #PocketMine-Fenix: the default host no longer answers, so keep this disabled.
-  enabled: false #TODO: re-enable this when we have a new stats host
-  host: stats.pocketmine.net
+  #PocketMine-Fenix: off by default. Fenix sends nothing to other hosts unless the operator turns it on.
+  #PocketMine-Fenix: only used when fenix.allow-external-reports (below) is true.
+  enabled: false
+  host: stats.axolotl-pm.org
+
+fenix:
+  #PocketMine-Fenix: auto-report (crash reports) and anonymous-statistics send data to hosts that PocketMine-Fenix
+  #does not run. Both stay off, whatever their own "enabled" says, unless this is true. A pocketmine.yml carried over
+  #from PocketMine-MP 5.52+ has anonymous-statistics turned on by the upstream default; that alone sends nothing.
+  #Set this to true (and the feature's own "enabled" to true) to send them.
+  allow-external-reports: false
 
 auto-updater:
   #PocketMine-Fenix checks this project's GitHub Releases for newer versions and warns in the console.
