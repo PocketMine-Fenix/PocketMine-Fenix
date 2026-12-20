@@ -113,6 +113,16 @@ final class FenixSetupWizardIpTest extends TestCase{
 		self::assertStringContainsString("what is my IP", $output);
 	}
 
+	/**
+	 * @dataProvider languages
+	 */
+	public function testInputNobodyTypesIsNotAsked(string $lang, string $askText, string $guidance) : void{
+		[$lookups, $output] = $this->answer("y\n\n", $lang, false);
+		self::assertSame(0, $lookups);
+		self::assertStringNotContainsString($askText, $output);
+		self::assertStringContainsString($guidance, $output);
+	}
+
 	public function testFailedLookupSaysUnknown() : void{
 		[$lookups, $output] = $this->answer("y\n\n", "eng", null, false);
 		self::assertSame(1, $lookups);
