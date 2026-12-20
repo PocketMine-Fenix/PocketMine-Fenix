@@ -100,7 +100,7 @@ main() {
 			elif [ "$SKIP_PHP" == "1" ]; then
 				PHP_PLATFORM="Linux-$ARCH" # not downloaded: the PHP in bin/php7 is the operator's own
 			else
-				fail "There is no prebuilt PHP for Linux on $ARCH yet (only x86_64), so nothing was installed. Build one with compile.sh from https://github.com/axolotl-pm/PHP-Binaries, put it in the server folder as bin/php7, and run this installer with -n."
+				fail "There is no prebuilt PHP for Linux on $ARCH yet (only x86_64), so nothing was installed. Build one with compile.sh from https://github.com/axolotl-pm/PHP-Binaries, put it in the server folder as bin/php7 (for a new server: ./PocketMine-Fenix/bin/php7, or DIR/bin/php7 with -d DIR), and run this installer with -n."
 				return 1
 			fi
 			;;
@@ -304,6 +304,15 @@ main() {
 	echo "${C_WARN}    cd \"$DIR\"${C_RESET}"
 	echo "${C_WARN}    ./start.sh${C_RESET}"
 	echo ""
+	if [ "$SKIP_PHP" == "1" ] && [ ! -f "$DIR/bin/php7/bin/php" ]; then
+		# -n: start.sh looks for PHP in its own folder's bin/php7, then on PATH; nothing else
+		warn "PHP was not installed (-n). start.sh uses $DIR/bin/php7/bin/php if it exists, otherwise \"php\" on your PATH."
+		if [ "$PWD" != "$DIR" ] && [ -f "$PWD/bin/php7/bin/php" ]; then
+			warn "Your PHP in $PWD/bin/php7 is not in the server folder: move that bin/php7 folder to $DIR/bin/php7."
+		fi
+		info "To use a PHP somewhere else, start the server with: ./start.sh -p /path/to/php"
+		echo ""
+	fi
 	echo "The first start asks a few questions (language, server name, ports...)."
 	echo "To update later, run this installer again in the same folder."
 	echo ""

@@ -66,7 +66,7 @@ final class PlayerSessionTracker{
 		if(
 			$updater instanceof GitHubUpdateChecker &&
 			$player->hasPermission(GitHubUpdateChecker::PERMISSION_UPDATEPM) &&
-			$player->getServer()->getConfigGroup()->getPropertyBool(GitHubUpdateChecker::CONFIG_NOTIFY_OPS_ON_JOIN, true)
+			GitHubUpdateChecker::notifyOpsOnJoin($player->getServer()->getConfigGroup())
 		){
 			$updateInfo = $updater->getUpdateInfo();
 			if($updateInfo !== null){

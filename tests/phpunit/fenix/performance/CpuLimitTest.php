@@ -122,4 +122,18 @@ class CpuLimitTest extends TestCase{
 		$this->write("cpu.max", "100000000 100000");
 		self::assertSame($machine > 0 ? $machine : 1000, PerformanceProfiles::detectCores($this->root));
 	}
+
+	/**
+	 * Some runtimes write a huge quota for "no limit". quota / period near 9.2e18 does not fit in an int; casting its
+	 * ceil() wrapped to PHP_INT_MIN, and the count became 1.
+	 */
+	public function testHugeLimitDoesNotOverflow() : void{
+		$machine = Utils::getCoreCount();
+
+		$this->write("cpu.max", "9223372036854775807 1");
+		self::assertSame($machine, PerformanceProfiles::detectCores($this->root));
+
+		$this->write("cpu.max", "9223372036854775807 100000");
+		self::assertSame($machine > 0 ? $machine : 92233720368548, PerformanceProfiles::detectCores($this->root));
+	}
 }
