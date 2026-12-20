@@ -96,7 +96,11 @@ class ChunkMemoryGuardTest extends TestCase{
 		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 550 * self::MB, $limit, 799 * self::MB));
 		self::assertSame(ChunkMemoryGuard::EMERGENCY_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 560 * self::MB, $limit, 800 * self::MB));
 		self::assertSame(ChunkMemoryGuard::EMERGENCY_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 900 * self::MB, $limit, 1000 * self::MB));
-		self::assertGreaterThan(ChunkMemoryGuard::MAX_MS_PER_TICK, ChunkMemoryGuard::EMERGENCY_MS_PER_TICK);
+		// near the limit the guard works harder than the highest budget used-memory pressure alone can give (capped)
+		self::assertGreaterThan(
+			ChunkMemoryGuard::budgetMilliseconds($s, 990 * self::MB, $limit),
+			ChunkMemoryGuard::budgetMilliseconds($s, 560 * self::MB, $limit, 800 * self::MB)
+		);
 		self::assertSame(0.0, ChunkMemoryGuard::budgetMilliseconds($s, 900 * self::MB, 0, 1000 * self::MB));
 	}
 

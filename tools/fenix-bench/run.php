@@ -83,139 +83,152 @@ const SEED = "20261128";
  */
 $base = ["players" => "10", "spread" => "160", "speed" => "0.2158", "client-radius" => "16", "entities" => "60", "items" => "300", "protocols" => "1", "fresh" => "0", "movement" => $movement];
 
-$suites = [
-	"settings" => [
-		"defaults" => [],
-		"view-distance=8" => ["props" => ["view-distance" => 8]],
-		"view-distance=6" => ["props" => ["view-distance" => 6]],
-		"view-distance=10" => ["props" => ["view-distance" => 10]],
-		"view-distance=12" => ["props" => ["view-distance" => 12]],
-		"tick-radius=2" => ["yml" => ["chunk-ticking.tick-radius" => 2]],
-		"tick-radius=0" => ["yml" => ["chunk-ticking.tick-radius" => 0]],
-		"tick-radius=6" => ["yml" => ["chunk-ticking.tick-radius" => 6]],
-		"blocks-per-subchunk=1" => ["yml" => ["chunk-ticking.blocks-per-subchunk-per-tick" => 1]],
-		"blocks-per-subchunk=10" => ["yml" => ["chunk-ticking.blocks-per-subchunk-per-tick" => 10]],
-		"disable-ticking=grass,leaves" => ["yml" => ["chunk-ticking.disable-block-ticking" => ["grass", "oak_leaves", "birch_leaves", "spruce_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves"]]],
-		"per-tick=4" => ["yml" => ["chunk-sending.per-tick" => 4]],
-		"per-tick=16" => ["yml" => ["chunk-sending.per-tick" => 16]],
-		"compression-level=1" => ["yml" => ["network.compression-level" => 1]],
-		"compression-level=6" => ["yml" => ["network.compression-level" => 6]],
-		"compression-level=7" => ["yml" => ["network.compression-level" => 7]],
-		"async-compression=false" => ["yml" => ["network.async-compression" => false]],
-		"async-workers=2" => ["yml" => ["settings.async-workers" => 2]],
-		"async-workers=4" => ["yml" => ["settings.async-workers" => 4]],
-		"async-workers=8" => ["yml" => ["settings.async-workers" => 8]],
-		"autosave-every-30s" => ["yml" => ["ticks-per.autosave" => 600]],
-		"auto-save=off" => ["props" => ["auto-save" => "off"]],
-		"gc-period=1200" => ["yml" => ["memory.garbage-collection.period" => 1200]],
-		"no-entities" => ["bench" => ["entities" => "0", "items" => "0"]],
-		"mobs=300" => ["bench" => ["entities" => "300"]],
-		"items=2000" => ["bench" => ["items" => "2000"]],
-		"protocols=3" => ["bench" => ["protocols" => "3"]],
-		"players-standing" => ["bench" => ["speed" => "0"]],
-	],
-	"generation" => [
-		"gen-defaults" => ["bench" => ["fresh" => "1", "speed" => "0.5"]],
-		"gen-population-queue=8" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["chunk-generation.population-queue-size" => 8]],
-		"gen-population-queue=128" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["chunk-generation.population-queue-size" => 128]],
-		"gen-async-workers=2" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["settings.async-workers" => 2]],
-		"gen-async-workers=4" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["settings.async-workers" => 4]],
-		"gen-async-workers=8" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["settings.async-workers" => 8]],
-		"gen-view-distance=8" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "props" => ["view-distance" => 8]],
-	],
-	// Needs a Fenix build that has the profiles (src/fenix). Timings are on in this suite to get the breakdown.
-	"profiles" => [
-		"no-profile" => ["bench" => ["timings" => "1"]],
-		"profile=lobby" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "lobby"]],
-		"profile=minigames" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "minigames"]],
-		"profile=survival" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "survival"]],
-		"profile=low-resources" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "low-resources"]],
-	],
-	// Variants added after the first full run (also part of "settings").
-	"extra" => [
-		"view-distance=10" => ["props" => ["view-distance" => 10]],
-		"compression-level=6" => ["yml" => ["network.compression-level" => 6]],
-		"async-compression=false" => ["yml" => ["network.async-compression" => false]],
-		"gen-fast-workers=2" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "yml" => ["settings.async-workers" => 2]],
-		"gen-fast-workers=8" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "yml" => ["settings.async-workers" => 8]],
-		"gen-fast-workers=auto" => ["bench" => ["fresh" => "1", "speed" => "2.0"]],
-	],
-	// Players flying at 40 blocks/s over new terrain, at the view distances the profiles use.
-	"fastgen" => [
-		"gen-fast-view=10-workers=8" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 10], "yml" => ["settings.async-workers" => 8]],
-		"gen-fast-view=6-workers=2" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 6], "yml" => ["settings.async-workers" => 2]],
-		"gen-fast-view=8-workers=4" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 8], "yml" => ["settings.async-workers" => 4]],
-	],
-	// Out-of-memory investigation: players over an empty world, memory and World bookkeeping traced every second.
-	// --fenixbench.* options given on the command line of run.php are not passed on; use the variants below.
-	"oom" => [
-		"fly40-p10" => ["bench" => ["fresh" => "1", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0"]],
-	],
-	// Regression check for the fast-travel crash (ChunkMemoryGuard): players flying apart over an empty world for
-	// 5 minutes. Measured 2026-12-13 (peak memory PHP allocated, limit 1024 MB): p10-v40-long crashes after 21 s without
-	// the guard and peaked at 868 MB with it; p5-v34-long survives without the guard but reaches 948 MB (93%), and
-	// peaked at 800 MB with it. The bounds sit ~6-10% above the guarded peaks and below the unguarded ones.
-	// These use the old per-tick movement (pinned below): players slow down with the server, so the guarded p10-v40 run
-	// really moved at ~16 blocks/s (8 TPS) and p5-v34 at ~31. At real 40 blocks/s see "oom-wall". The bounds were set
-	// with the 1-2 s grace of the first version and were not re-measured after the grace became 1-10 s.
-	"oom-long" => [
-		"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "expect" => ["max_mem_mb" => 920]],
-		"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "expect" => ["max_mem_mb" => 880]],
-	],
-	// The fast-travel evidence (2026-12-13, second review): players move by real time, so "40 blocks/s" is 40 blocks per
-	// second even when the server falls behind. Guard on (defaults) and off, 3 minutes for p10-v40, 5 for p5-v34.
-	"oom-wall" => [
-		"p10-v40-3min-on" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "180"]],
-		"p10-v40-3min-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "180"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
-		"p5-v34-5min-on" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"]],
-		"p5-v34-5min-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
-	],
-	// "Before" of oom-long: the same cases with the guard switched off through its setting (per-tick movement too).
-	"oom-before" => [
-		"p10-v40-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
-		"p5-v34-long-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
-	],
-	// A server that stays above the guard's threshold for good (start-percent 10): players on the fixed world walking
-	// back and forth (turning every 5 s), so chunks leave and re-enter their view all the time. Compare with the guard off.
-	"oom-steady" => [
-		"steady-guard-off" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
-		"steady-guard-always-on" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.start-percent" => 10, "memory.chunk-memory-guard.stop-percent" => 5]],
-	],
-	// Crash threshold: N players flying apart at V blocks/s over an empty world.
-	"oom-matrix" => [
-		"p1-v10" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p1-v20" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p1-v30" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p1-v40" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p2-v10" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p2-v20" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p2-v30" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p2-v40" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p5-v10" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p5-v20" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p5-v30" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p5-v40" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p10-v10" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p10-v20" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p10-v30" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
-		"p10-v40" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
-	],
-	"compression" => [
-		"compression-microbench" => ["bench" => ["compressbench" => "1", "entities" => "0", "items" => "0"]],
-	],
-	// The profiles on a small machine: run with --cores=2 or --cores=4 (and --interleave). All with timings on.
-	"small" => [
-		"no-profile" => ["bench" => ["timings" => "1"]],
-		"profile=lobby" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "lobby"]],
-		"profile=minigames" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "minigames"]],
-		"profile=survival" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "survival"]],
-		"profile=low-resources" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "low-resources"]],
-		"tick-radius=0" => ["bench" => ["timings" => "1"], "yml" => ["chunk-ticking.tick-radius" => 0]],
-	],
-	"idle" => [
-		"idle-empty" => ["bench" => ["players" => "0", "entities" => "0", "items" => "0"]],
-	],
-];
+/**
+ * Suite name => variant name => what the variant changes against $base. Every part is optional:
+ * - bench: --fenixbench.* options of the FenixBench plugin (strings, merged over $base)
+ * - yml: pocketmine.yml overrides, nested keys written "a.b.c"
+ * - props: server.properties overrides
+ * - expect: makes the variant a regression check (see the top of this file)
+ *
+ * @return array<string, array<string, array{bench?: array<string, string>, yml?: array<string, mixed>, props?: array<string, string|int|float|bool>, expect?: array{max_mem_mb?: int}}>>
+ */
+function benchmarkSuites() : array{
+	return [
+		"settings" => [
+			"defaults" => [],
+			"view-distance=8" => ["props" => ["view-distance" => 8]],
+			"view-distance=6" => ["props" => ["view-distance" => 6]],
+			"view-distance=10" => ["props" => ["view-distance" => 10]],
+			"view-distance=12" => ["props" => ["view-distance" => 12]],
+			"tick-radius=2" => ["yml" => ["chunk-ticking.tick-radius" => 2]],
+			"tick-radius=0" => ["yml" => ["chunk-ticking.tick-radius" => 0]],
+			"tick-radius=6" => ["yml" => ["chunk-ticking.tick-radius" => 6]],
+			"blocks-per-subchunk=1" => ["yml" => ["chunk-ticking.blocks-per-subchunk-per-tick" => 1]],
+			"blocks-per-subchunk=10" => ["yml" => ["chunk-ticking.blocks-per-subchunk-per-tick" => 10]],
+			"disable-ticking=grass,leaves" => ["yml" => ["chunk-ticking.disable-block-ticking" => ["grass", "oak_leaves", "birch_leaves", "spruce_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves"]]],
+			"per-tick=4" => ["yml" => ["chunk-sending.per-tick" => 4]],
+			"per-tick=16" => ["yml" => ["chunk-sending.per-tick" => 16]],
+			"compression-level=1" => ["yml" => ["network.compression-level" => 1]],
+			"compression-level=6" => ["yml" => ["network.compression-level" => 6]],
+			"compression-level=7" => ["yml" => ["network.compression-level" => 7]],
+			"async-compression=false" => ["yml" => ["network.async-compression" => false]],
+			"async-workers=2" => ["yml" => ["settings.async-workers" => 2]],
+			"async-workers=4" => ["yml" => ["settings.async-workers" => 4]],
+			"async-workers=8" => ["yml" => ["settings.async-workers" => 8]],
+			"autosave-every-30s" => ["yml" => ["ticks-per.autosave" => 600]],
+			"auto-save=off" => ["props" => ["auto-save" => "off"]],
+			"gc-period=1200" => ["yml" => ["memory.garbage-collection.period" => 1200]],
+			"no-entities" => ["bench" => ["entities" => "0", "items" => "0"]],
+			"mobs=300" => ["bench" => ["entities" => "300"]],
+			"items=2000" => ["bench" => ["items" => "2000"]],
+			"protocols=3" => ["bench" => ["protocols" => "3"]],
+			"players-standing" => ["bench" => ["speed" => "0"]],
+		],
+		"generation" => [
+			"gen-defaults" => ["bench" => ["fresh" => "1", "speed" => "0.5"]],
+			"gen-population-queue=8" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["chunk-generation.population-queue-size" => 8]],
+			"gen-population-queue=128" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["chunk-generation.population-queue-size" => 128]],
+			"gen-async-workers=2" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["settings.async-workers" => 2]],
+			"gen-async-workers=4" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["settings.async-workers" => 4]],
+			"gen-async-workers=8" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "yml" => ["settings.async-workers" => 8]],
+			"gen-view-distance=8" => ["bench" => ["fresh" => "1", "speed" => "0.5"], "props" => ["view-distance" => 8]],
+		],
+		// Needs a Fenix build that has the profiles (src/fenix). Timings are on in this suite to get the breakdown.
+		"profiles" => [
+			"no-profile" => ["bench" => ["timings" => "1"]],
+			"profile=lobby" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "lobby"]],
+			"profile=minigames" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "minigames"]],
+			"profile=survival" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "survival"]],
+			"profile=low-resources" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "low-resources"]],
+		],
+		// Variants added after the first full run (also part of "settings").
+		"extra" => [
+			"view-distance=10" => ["props" => ["view-distance" => 10]],
+			"compression-level=6" => ["yml" => ["network.compression-level" => 6]],
+			"async-compression=false" => ["yml" => ["network.async-compression" => false]],
+			"gen-fast-workers=2" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "yml" => ["settings.async-workers" => 2]],
+			"gen-fast-workers=8" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "yml" => ["settings.async-workers" => 8]],
+			"gen-fast-workers=auto" => ["bench" => ["fresh" => "1", "speed" => "2.0"]],
+		],
+		// Players flying at 40 blocks/s over new terrain, at the view distances the profiles use.
+		"fastgen" => [
+			"gen-fast-view=10-workers=8" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 10], "yml" => ["settings.async-workers" => 8]],
+			"gen-fast-view=6-workers=2" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 6], "yml" => ["settings.async-workers" => 2]],
+			"gen-fast-view=8-workers=4" => ["bench" => ["fresh" => "1", "speed" => "2.0"], "props" => ["view-distance" => 8], "yml" => ["settings.async-workers" => 4]],
+		],
+		// Out-of-memory investigation: players over an empty world, memory and World bookkeeping traced every second.
+		// --fenixbench.* options given on the command line of run.php are not passed on; use the variants below.
+		"oom" => [
+			"fly40-p10" => ["bench" => ["fresh" => "1", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0"]],
+		],
+		// Regression check for the fast-travel crash (ChunkMemoryGuard): players flying apart over an empty world for
+		// 5 minutes. Measured 2026-12-13 (peak memory PHP allocated, limit 1024 MB): p10-v40-long crashes after 21 s without
+		// the guard and peaked at 868 MB with it; p5-v34-long survives without the guard but reaches 948 MB (93%), and
+		// peaked at 800 MB with it. The bounds sit ~6-10% above the guarded peaks and below the unguarded ones.
+		// These use the old per-tick movement (pinned below): players slow down with the server, so the guarded p10-v40 run
+		// really moved at ~16 blocks/s (8 TPS) and p5-v34 at ~31. At real 40 blocks/s see "oom-wall". The bounds were set
+		// with the 1-2 s grace of the first version and were not re-measured after the grace became 1-10 s.
+		"oom-long" => [
+			"p10-v40-long" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "expect" => ["max_mem_mb" => 920]],
+			"p5-v34-long" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "expect" => ["max_mem_mb" => 880]],
+		],
+		// The fast-travel evidence (2026-12-13, second review): players move by real time, so "40 blocks/s" is 40 blocks per
+		// second even when the server falls behind. Guard on (defaults) and off, 3 minutes for p10-v40, 5 for p5-v34.
+		"oom-wall" => [
+			"p10-v40-3min-on" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "180"]],
+			"p10-v40-3min-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2.0", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "180"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+			"p5-v34-5min-on" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"]],
+			"p5-v34-5min-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+		],
+		// "Before" of oom-long: the same cases with the guard switched off through its setting (per-tick movement too).
+		"oom-before" => [
+			"p10-v40-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+			"p5-v34-long-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+		],
+		// A server that stays above the guard's threshold for good (start-percent 10): players on the fixed world walking
+		// back and forth (turning every 5 s), so chunks leave and re-enter their view all the time. Compare with the guard off.
+		"oom-steady" => [
+			"steady-guard-off" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
+			"steady-guard-always-on" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.start-percent" => 10, "memory.chunk-memory-guard.stop-percent" => 5]],
+		],
+		// Crash threshold: N players flying apart at V blocks/s over an empty world.
+		"oom-matrix" => [
+			"p1-v10" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p1-v20" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p1-v30" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p1-v40" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p2-v10" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p2-v20" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p2-v30" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p2-v40" => ["bench" => ["fresh" => "1", "players" => "2", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p5-v10" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p5-v20" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p5-v30" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p5-v40" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p10-v10" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p10-v20" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "1", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p10-v30" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "1.5", "trace" => "1", "entities" => "0", "items" => "0"]],
+			"p10-v40" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0"]],
+		],
+		"compression" => [
+			"compression-microbench" => ["bench" => ["compressbench" => "1", "entities" => "0", "items" => "0"]],
+		],
+		// The profiles on a small machine: run with --cores=2 or --cores=4 (and --interleave). All with timings on.
+		"small" => [
+			"no-profile" => ["bench" => ["timings" => "1"]],
+			"profile=lobby" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "lobby"]],
+			"profile=minigames" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "minigames"]],
+			"profile=survival" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "survival"]],
+			"profile=low-resources" => ["bench" => ["timings" => "1"], "props" => ["performance-profile" => "low-resources"]],
+			"tick-radius=0" => ["bench" => ["timings" => "1"], "yml" => ["chunk-ticking.tick-radius" => 0]],
+		],
+		"idle" => [
+			"idle-empty" => ["bench" => ["players" => "0", "entities" => "0", "items" => "0"]],
+		],
+	];
+}
+
+$suites = benchmarkSuites();
 
 if(isset($opts["list"])){
 	foreach(array_keys($suites) as $name){
@@ -495,11 +508,7 @@ $failures = [];
 foreach($plan as [$name, $i]){
 	$variant = $suite[$name] ?? [];
 	// a variant may bring its own duration; --warmup / --measure given on the command line win
-	$variantBench = [];
-	$rawBench = $variant["bench"] ?? [];
-	foreach(array_keys($rawBench) as $k){
-		$variantBench[$k] = is_scalar($rawBench[$k]) ? (string) $rawBench[$k] : "";
-	}
+	$variantBench = $variant["bench"] ?? [];
 	$bench = array_merge($base, ["warmup" => $warmup, "measure" => $measure], $variantBench);
 	foreach(["warmup" => $warmup, "measure" => $measure] as $k => $v){
 		if(isset($opts[$k])){
