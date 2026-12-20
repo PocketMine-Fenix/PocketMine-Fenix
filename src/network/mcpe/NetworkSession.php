@@ -99,8 +99,10 @@ use pocketmine\network\mcpe\protocol\types\command\CommandParameter;
 use pocketmine\network\mcpe\protocol\types\command\CommandPermissions;
 use pocketmine\network\mcpe\protocol\types\CompressionAlgorithm;
 use pocketmine\network\mcpe\protocol\types\DimensionIds;
+use pocketmine\network\mcpe\protocol\types\DisconnectReason;
 use pocketmine\network\mcpe\protocol\types\PlayerListEntry;
 use pocketmine\network\mcpe\protocol\types\PlayerPermissions;
+use pocketmine\network\mcpe\protocol\types\SCTPRecoveryProfile;
 use pocketmine\network\mcpe\protocol\UpdateAbilitiesPacket;
 use pocketmine\network\mcpe\protocol\UpdateAdventureSettingsPacket;
 use pocketmine\network\NetworkSessionManager;
@@ -226,8 +228,10 @@ class NetworkSession{
 		private TypeConverter $typeConverter,
 		private string $ip,
 		private int $port,
+		//TODO: the transport-specific parameters below don't belong here, they should be provided by the transport instead
 		private ?TransportIdentityKey $transportIdentityKey = null,
-		private bool $transportEncrypted = false
+		private bool $transportEncrypted = false,
+		SCTPRecoveryProfile $sctpRecoveryProfile = SCTPRecoveryProfile::FAST
 	){
 		$this->logger = new \PrefixedLogger($this->server->getLogger(), $this->getLogPrefix());
 
@@ -241,7 +245,8 @@ class NetworkSession{
 
 		$this->setHandler(new SessionStartPacketHandler(
 			$this,
-			$this->onSessionStartSuccess(...)
+			$this->onSessionStartSuccess(...),
+			$sctpRecoveryProfile
 		));
 
 		$this->manager->add($this);
@@ -310,7 +315,7 @@ class NetworkSession{
 			$effectManager->getEffectRemoveHooks()->remove($effectRemoveHook);
 		});
 
-		$permissionHooks = $this->player->getPermissionRecalculationCallbacks();
+		$permissionHooks = $player->getPermissionRecalculationCallbacks();
 		$permissionHooks->add($permHook = function() : void{
 			$this->logger->debug("Syncing available commands and abilities/permissions due to permission recalculation");
 			$this->syncAbilities($this->player);
@@ -871,7 +876,8 @@ class NetworkSession{
 		}else{
 			$translated = $message;
 		}
-		$this->sendDataPacket(DisconnectPacket::create(0, $translated, ""));
+		//TODO: this should give different reason rather than UNKNOWN
+		$this->sendDataPacket(DisconnectPacket::create(DisconnectReason::UNKNOWN, $translated, ""));
 	}
 
 	/**
@@ -915,7 +921,8 @@ class NetworkSession{
 	public function transfer(string $ip, int $port, Translatable|string|null $reason = null) : void{
 		$reason ??= KnownTranslationFactory::pocketmine_disconnect_transfer();
 		$this->tryDisconnect(function() use ($ip, $port, $reason) : void{
-			$this->sendDataPacket(TransferPacket::create($ip, $port, false, null), true);
+			//TODO: API for serverTransferSettings
+			$this->sendDataPacket(TransferPacket::create($ip, $port, false, null, null), true);
 			if($this->player !== null){
 				$this->player->onPostDisconnect($reason, null);
 			}
@@ -1088,9 +1095,16 @@ class NetworkSession{
 		}
 		$event = new PlayerResourcePackOfferEvent($this->info, $resourcePacks, $keys, $packManager->resourcePacksRequired());
 		$event->call();
-		$this->setHandler(new ResourcePacksPacketHandler($this, $event->getResourcePacks(), $event->getEncryptionKeys(), $event->mustAccept(), function() : void{
-			$this->createPlayer();
-		}));
+		$this->setHandler(new ResourcePacksPacketHandler(
+			$this,
+			$event->getResourcePacks(),
+			$event->getEncryptionKeys(),
+			$event->mustAccept(),
+			$this->server->getConfigGroup()->getConfigBool(YmlServerProperties::PLAYER_FORCE_DISABLE_VIBRANT_VISUALS, true),
+			function() : void{
+				$this->createPlayer();
+			}
+		));
 	}
 
 	private function beginSpawnSequence() : void{

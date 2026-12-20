@@ -47,7 +47,7 @@ final class ServerConfigGroup{
 		if(!array_key_exists($variable, $this->propertyCache)){
 			$v = getopt("", ["$variable::"]);
 			if(isset($v[$variable])){
-				$this->propertyCache[$variable] = $v[$variable];
+				$this->propertyCache[$variable] = fenix\privacy\ExternalReports::commandLineProperty($this->pocketmineYml, $variable, $v[$variable]); //PocketMine-Fenix: crash reports and statistics need fenix.allow-external-reports
 			}else{
 				$this->propertyCache[$variable] = fenix\performance\ProfileOverlay::property($this->pocketmineYml, $this->serverProperties, $variable, $this->pocketmineYml->getNested($variable)); //PocketMine-Fenix: performance profiles
 			}
