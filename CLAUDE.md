@@ -84,7 +84,7 @@ statistics only with `fenix.allow-external-reports`, no external time-zone or pu
 performance profiles and `/perf` (#14), the wizard's profile step (#18), a container's CPU limit counted for the
 "small machine" decision (#28); the chunk memory guard (#23); Java world import phases 1–2 and the conversion
 checks (#17); install, start-script and updater fixes (#27); fixes for the review findings of #18–#20 (#26);
-minor review follow-ups and Minecraft 26.71 in the tables (#FOLLOWUP).
+minor review follow-ups and Minecraft 26.71 in the tables (#29).
 
 How it was verified: the full suite, PHPStan, code generation, a boot from source with a status ping and the
 NetherNet handshake probe on Windows, and CI on Linux, Windows and macOS. **Not verified:** a real Minecraft
@@ -118,7 +118,10 @@ Open work:
    deletes it; `NetworkSession::disconnectIncompatibleProtocol()` tells a too-new client to update when
    `network.accepted-protocols` is restricted (upstream file); a UTF-8 BOM on piped wizard answers; `start.ps1 -php`
    with a path containing spaces; the prerelease channel picks the newest-created release;
-   `symfony/filesystem` below 6.4.50 has an advisory that is not reachable here (take the fix with the next sync).
+   `symfony/filesystem` below 6.4.50 has an advisory that is not reachable here (take the fix with the next sync);
+   upstream reads `player.force_disable_vibrant_visuals` with `getConfigBool()`, that is from server.properties, so
+   the pocketmine.yml setting does nothing (`NetworkSession.php`, upstream commit e31c15377; a drafted upstream
+   issue was not posted).
 7. **Not done:** release signing with a project key (authenticity currently rests on GitHub; see `SECURITY.md`);
    Java import phases 3–4; a real-client test on Linux/macOS; uploading `branding/social-preview.png` in the
    repository settings (cannot be done by API); a cheap way for users to say whether a release works for them
