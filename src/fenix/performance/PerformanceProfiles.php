@@ -34,6 +34,7 @@ use function min;
 use function preg_match;
 use function strtolower;
 use function trim;
+use const PHP_INT_MAX;
 
 /**
  * Public entry point for choosing a performance profile, used by the first-run wizard
@@ -138,7 +139,8 @@ final class PerformanceProfiles{
 	public static function detectCores(string $cgroupRoot = "/sys/fs/cgroup") : int{
 		$cores = Utils::getCoreCount();
 		$limit = self::detectCpuLimit($cgroupRoot);
-		if($limit === null){
+		//compared as floats before any int cast: a huge quota ("no limit" on some runtimes) does not fit in an int
+		if($limit === null || ($cores > 0 && $limit >= $cores) || $limit >= (float) PHP_INT_MAX){
 			return $cores;
 		}
 		$limited = max(1, (int) ceil($limit));
