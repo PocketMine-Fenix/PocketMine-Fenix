@@ -34,7 +34,7 @@
 ---
 
 **PocketMine-Fenix** es un servidor PocketMine listo para usar en *Minecraft: Bedrock Edition* donde
-jugadores en <!--v:count-->33<!--/v--> versiones del cliente, desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.70<!--/v-->, entran al **mismo servidor al mismo tiempo**:
+jugadores en <!--v:count-->33<!--/v--> versiones del cliente, desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.71<!--/v-->, entran al **mismo servidor al mismo tiempo**:
 sin obligar a nadie a actualizar y sin proxy delante. El motor multiversión es el
 [PocketMine-MP multiprotocolo de NetherGames](https://github.com/NetherGamesMC/PocketMine-MP), que sigue a
 [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), la continuación activa de PocketMine-MP.
@@ -122,7 +122,7 @@ Los jugadores con cualquiera de estas versiones pueden entrar. Los clientes más
 
 | Versión del juego | Protocolo | Estado |
 |---|---|---|
-| **26.70** | 2259 | 🔥 Más reciente |
+| **26.70 – 26.71** | 2259 | 🔥 Más reciente |
 | 26.60 – 26.66 | 2225 | ✅ Compatible |
 | 26.50 – 26.52 | 2193 | ✅ Compatible |
 | 26.40 – 26.45 | 2168 – 2169 | ✅ Compatible |
@@ -138,7 +138,7 @@ Los jugadores con cualquiera de estas versiones pueden entrar. Los clientes más
 
 | Versión del juego | Protocolo |
 |---|---|
-| 26.70 | 2259 |
+| 26.70 – 26.71 | 2259 |
 | 26.60 – 26.66 | 2225 |
 | 26.50 – 26.52 | 2193 |
 | 26.45 | 2169 |
@@ -236,7 +236,7 @@ una consola más amigable y documentación en inglés y español. [UPSTREAM.md](
 <details>
 <summary><b>¿Pueden entrar jugadores con versiones antiguas de Minecraft?</b></summary>
 
-Sí, es la función principal. Clientes desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.70<!--/v--> juegan en el mismo mundo al mismo tiempo.
+Sí, es la función principal. Clientes desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.71<!--/v--> juegan en el mismo mundo al mismo tiempo.
 La traducción de paquetes, paletas de bloques y tablas de ítems se hace por jugador, automáticamente.
 </details>
 

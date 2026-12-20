@@ -222,7 +222,7 @@ and GeyserMC's version table):
 | 26.45 | 2169 | |
 | 26.50, 26.51, 26.52 | 2193 | schemas identical; 2192 was the 26.50 preview |
 | 26.60, 26.61, 26.62, 26.65, 26.66 | 2225 | schemas identical |
-| 26.70 | 2259 | |
+| 26.70, 26.71 | 2259 | 26.71 only adds `x-runtime-constraint-description` text to `AnimatedImageData.json` and `SerializedSkin.json`; taken from Mojang's protocol docs, not measured with a real 26.71 client |
 
 So a Windows client with package version 1.26.6501.0 (26.65) uses 2225, which upstream accepts.
 
