@@ -86,7 +86,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 
 | File | Change |
 |------|--------|
-| `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; fewer links in the startup splash |
+| `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; crash report host fallback `crash.axolotl-pm.org`; fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
 | `src/ServerConfigGroup.php` | 5 one-line hooks: settings are read through `ProfileOverlay` (performance profiles; its pocketmine.yml hook also applies `ExternalReports`), and a pocketmine.yml setting given on the command line goes through `ExternalReports::commandLineProperty()` (the line that upstream has as `$this->propertyCache[$variable] = $v[$variable];`) |
 | `src/utils/Timezone.php` | 1 line before upstream's `ip-api.com` lookup: `TimezoneFallback::useUtc()` sets UTC and returns, so the lookup never runs |
@@ -320,7 +320,7 @@ list covers the server only.
 
 | Setting / link | Endpoint | Status | On `next` |
 |----------------|----------|--------|-----------|
-| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.pmmp.io` | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix); sent only with `fenix.allow-external-reports: true` |
+| `auto-report` (crash upload) | yml `crash.axolotl-pm.org`, code fallback `crash.axolotl-pm.org` (Fenix, `src/Server.php`; upstream's is `crash.pmmp.io`) | `crash.pmmp.io` has no DNS; `crash.axolotl-pm.org` answers (405 to a HEAD request) | off in yml **and** in code (Fenix); sent only with `fenix.allow-external-reports: true` |
 | `anonymous-statistics` | yml `stats.axolotl-pm.org`, code fallback `stats.pocketmine.net`, HTTPS since upstream 360280743 | `stats.axolotl-pm.org` up; `stats.pocketmine.net` no answer | **upstream turned it on** in 5.52 (360280743); Fenix keeps it off in yml **and** in code, and sends it only with `fenix.allow-external-reports: true` |
 | `timings.host` | `timings.axolotl-pm.org` | up | upstream default kept |
 | `auto-updater.host` | `update.axolotl-pm.org` | up | not used: Fenix reads GitHub Releases |
