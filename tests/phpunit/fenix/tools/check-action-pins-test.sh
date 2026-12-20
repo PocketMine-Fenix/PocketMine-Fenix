@@ -483,6 +483,24 @@ else
 	echo "skip  a symbolic link in the workflows folder (this system cannot create one)"
 fi
 
+# with core.symlinks=false (Windows) Git checks a committed link out as a regular file holding the target path; the
+# index still says mode 120000. Built by hand here, so it runs without symlink support.
+if command -v git > /dev/null 2>&1; then
+	repo="$WORK/gitrepo"
+	mkdir -p "$repo/wf"
+	git -C "$repo" init -q
+	printf '    steps:\n      - uses: actions/checkout@%s #v7.0.1\n' "$CHECKOUT" > "$repo/wf/good.yml"
+	printf '    steps:\n      - uses: evil/x@main\n' > "$repo/evil.yml"
+	printf '../evil.yml' > "$repo/wf/-link.yml"
+	blob="$(printf '../evil.yml' | git -C "$repo" hash-object -w --stdin)"
+	git -C "$repo" update-index --add --cacheinfo "120000,$blob,wf/-link.yml"
+	check "a link Git checked out as a regular file (index mode 120000) is rejected" "$repo/wf" 1 \
+		"REJECTED  $repo/wf/-link.yml: a symbolic link; not followed" "OK        actions/checkout v7.0.1" \
+		--absent "evil/x"
+else
+	echo "skip  a link Git checked out as a regular file (git is not installed)"
+fi
+
 # --- the stub applies the checker's filters: a checker with a broken filter must fail -------------------------------
 
 checker_source="$(cat "$CHECKER")"

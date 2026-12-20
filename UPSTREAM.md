@@ -358,8 +358,9 @@ Reviewing such a pull request, before merging:
    with certainty. What it guarantees: every line of every `*.yml`/`*.yaml` file that mentions `uses` in any letter
    case is either a comment line, a local `./` path, a verified pin (`OK`) or reported. What it refuses: a whole file
    with a NUL byte, a CR not followed by LF, or a NEL/LS/PS character (all can put several YAML lines on one
-   physical line) is `REJECTED`, and so is any symbolic link under the workflows folder (it is not followed); anywhere
-   in a file, an explicit key (`? `), a backslash escape in a double-quoted key, an alias used as a key (`*name :`) or
+   physical line) is `REJECTED`, and so is any symbolic link under the workflows folder (it is not followed; inside
+   a Git work tree also an index entry with mode 120000, which `core.symlinks=false` checks out as a plain file);
+   anywhere in a file, an explicit key (`? `), a backslash escape in a double-quoted key, an alias used as a key (`*name :`) or
    a non-comment line with a byte >= 0x80 (a look-alike key such as `u<U+017F>es:` could match `uses` for a
    Unicode-aware reader; use plain ASCII on that line or move the text into a comment line) is `UNVERIFIED`; so is
    any other line that mentions `uses` but is not a
