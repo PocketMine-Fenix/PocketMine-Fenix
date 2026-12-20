@@ -14,7 +14,7 @@ $finder = PhpCsFixer\Finder::create()
 	->notPath('data/bedrock/item/upgrade/model')
 	//PocketMine-Fenix: files written for Fenix carry their own header, see .php-cs-fixer.fenix.php
 	->notPath('#(^|/)fenix/#')
-	->notName('fenix-release.php')
+	->notName('fenix-*.php')
 
 	->notName('PocketMine.php');
 
