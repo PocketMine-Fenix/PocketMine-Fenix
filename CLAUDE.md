@@ -64,7 +64,8 @@ php tools/ping-server.php 127.0.0.1 19132
 ```
 
 - Releasing: see "Releasing PocketMine-Fenix" in `UPSTREAM.md` (bump `src/fenix/FenixVersion.php`, add the changelog,
-  merge, push tag `X.Y.Z` on `next`, check the draft's phar SHA-256 against the build summary, publish).
+  merge; then, only after the owner's yes, push tag `X.Y.Z` on `next`, check the draft's phar SHA-256 against the
+  build summary and publish).
 - Real-client testing is described in `TESTING.md`. Driving the game's menus by remote control is unreliable for
   repeated trials; use the assisted runner in section 7 and let a person press Play.
 
@@ -78,7 +79,8 @@ Windows client and with the public one-line installer on Windows.
 check the draft's phar SHA-256 against the build summary, write the release notes (same layout as 5.49.0, English
 and Spanish; a draft is in the body of the release pull request), publish.
 
-What 5.50.0 contains, all merged through pull requests with green CI and an independent review:
+What 5.50.0 contains, all merged through pull requests with green CI. Each had an independent review before it
+was merged, except #18–#20, which were reviewed afterwards (their fixes are #26):
 upstream sync to 5.53.1 with Minecraft 26.70, protocol 2259, 33 client protocols (PR #24); crash reports and
 statistics only with `fenix.allow-external-reports`, no external time-zone or public-IP lookups (#24);
 performance profiles and `/perf` (#14), the wizard's profile step (#18), a container's CPU limit counted for the
@@ -87,14 +89,16 @@ checks (#17); install, start-script and updater fixes (#27); fixes for the revie
 minor review follow-ups and Minecraft 26.71 in the tables (#29).
 
 How it was verified: the full suite, PHPStan, code generation, a boot from source with a status ping and the
-NetherNet handshake probe on Windows, and CI on Linux, Windows and macOS. **Not verified:** a real Minecraft
-client on 26.70 or 26.71 (the last real-client test was 26.65 on 5.49.0), a real Linux arm64 machine, a real
-container or hosting panel, GitHub's real rate limit, breaking and placing blocks in game.
+NetherNet handshake probe on Windows, and CI, which runs on Linux only (PHP 8.1 to 8.5). **Not verified:** a real
+Minecraft client on 26.70 or 26.71 (the last real-client test was 26.65 on 5.49.0), macOS at all, Windows beyond
+one machine, a real Linux arm64 machine, a real container or hosting panel, GitHub's real rate limit, the real
+update from 5.49.0 with `/updatepm`, breaking and placing blocks in game.
 
 Open work:
 
 1. **Publish 5.50.0** when the owner says yes. A real-client join on 26.70 or 26.71 before publishing would close
-   the largest gap (`TESTING.md`, section 7).
+   the largest gap (`TESTING.md`, section 7). Until it is published, README and the website (generated from `next`)
+   already list 26.70 and 26.71, while the one-line installer still installs 5.49.0, which stops at 26.66.
 2. **Server crash when players explore fast: mitigated, not solved.** The cause is upstream's 30-second wait before
    an unused chunk is unloaded (`World::unloadChunks()`), not the population queue. The chunk memory guard lowers
    peak memory, but 10 simulated players at 40 blocks/s still exhaust memory (after 97 s instead of 21 s). A drafted
@@ -105,11 +109,12 @@ Open work:
    a server start, but it is not proven. Next step: the owner runs
    `bin\php\php.exe tests/phpunit/fenix/multiversion/smoke/nethernet-real-client-trials.php --trials=5` and presses
    Play each time; if the 15 s condition fixes first attempts, raise the limit from a Fenix-owned configurator and
-   send the drafted issue to Axolotl-PM.
+   show the drafted issue for Axolotl-PM to the owner.
 4. **Upstream contributions awaiting maintainers:** NetherGamesMC/BedrockProtocol PRs #128, #130, #131 and #132
    (from the fork `PocketMine-Fenix/BedrockProtocol`); their known-failure markers in the multiversion suite name
-   the PRs. Already resolved upstream, markers removed: #129 (redundant), axolotl-pm/BedrockProtocol issue #14,
-   NetherGamesMC/PocketMine-MP issue #635.
+   the PRs. Resolved upstream, markers removed: axolotl-pm/BedrockProtocol issue #14 and
+   NetherGamesMC/PocketMine-MP issue #635. PR #129 is still open but redundant since Axolotl-PM 83edb33bd; closing
+   it is the owner's call.
 5. **Upstream sync automation does not open its pull request**: the repository setting "Allow GitHub Actions to
    create and approve pull requests" is off, so the *Upstream sync* workflow fails when upstream moves. Either the
    owner turns it on, or syncs are done by hand as `UPSTREAM.md` describes (the last one was). On 2026-12-20

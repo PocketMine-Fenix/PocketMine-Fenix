@@ -39,7 +39,7 @@ use function trim;
  * Keeps upstream's crash auto-report and anonymous statistics off unless the operator opted in with
  * `fenix.allow-external-reports`, a setting upstream never ships.
  *
- * Upstream turned `anonymous-statistics.enabled` on by default in PocketMine-MP 5.52, so a pocketmine.yml carried over
+ * Upstream turned `anonymous-statistics.enabled` on by default in PocketMine-MP 5.53, so a pocketmine.yml carried over
  * from such an install says `true` without the operator ever choosing it. Without the opt-in, both switches read as
  * false (in memory only: the operator's file is never changed) and the server logs one line saying what was ignored.
  *

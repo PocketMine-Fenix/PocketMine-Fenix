@@ -287,7 +287,7 @@ case) mean yes, so `--anonymous-statistics.enabled=false` is off (upstream would
 Without the opt-in, `src/fenix/privacy/ExternalReports.php` makes both switches read as `false` whatever the file or the
 command line says (in memory only, the operator's `pocketmine.yml` is never rewritten), and when either of them was
 turned on the server logs one WARNING at startup naming what was ignored, where it came from and the setting that
-enables it. This matters for every `pocketmine.yml` carried over from Axolotl-PM 5.52+ or NetherGames `stable`, where
+enables it. This matters for every `pocketmine.yml` carried over from Axolotl-PM 5.53+ or NetherGames `stable`, where
 upstream turned statistics on by default. With the opt-in, upstream's behaviour applies (apart from the strict reading
 of command-line values).
 
