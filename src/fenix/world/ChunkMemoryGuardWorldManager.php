@@ -69,6 +69,14 @@ final class ChunkMemoryGuardWorldManager implements ChunkMemoryGuardWorlds{
 		return $world->unloadChunk($x, $z, true) ? ChunkMemoryGuard::RESULT_UNLOADED : ChunkMemoryGuard::RESULT_REFUSED;
 	}
 
+	public function continuePopulation() : void{
+		foreach($this->worldManager->getWorlds() as $world){
+			if($world->isLoaded()){ // what a request was waiting for may have unloaded it, in the world before
+				$world->drainPopulationRequestQueue();
+			}
+		}
+	}
+
 	private static function isUnloadable(World $world, int $x, int $z, ?bool $spawnChunk = null) : bool{
 		return ChunkMemoryGuard::mayUnload(
 			$world->isChunkInUse($x, $z),

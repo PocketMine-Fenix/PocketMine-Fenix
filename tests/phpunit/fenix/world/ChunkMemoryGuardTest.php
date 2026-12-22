@@ -303,7 +303,7 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds = new FakeGuardWorlds([1 => []]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(400, 700, 900, $worlds, $logger, $now);
+		self::runTicks(400, 600, 900, $worlds, $logger, $now);
 		self::assertTrue(ChunkMemoryGuard::isActive());
 		self::assertSame([], $logger->lines, "memory outside chunks is high: the guard cannot help, so it says nothing");
 	}
@@ -363,6 +363,66 @@ class ChunkMemoryGuardTest extends TestCase{
 		self::assertSame([1 => [3]], $queues);
 	}
 
+	public function testBrakeStartsAboveTheUnloadsAndStopsWithAGap() : void{
+		$limit = 1000 * self::MB;
+		self::assertFalse(ChunkMemoryGuard::shouldBrake(false, 649 * self::MB, $limit));
+		self::assertTrue(ChunkMemoryGuard::shouldBrake(false, 650 * self::MB, $limit), "at 65% it starts");
+		self::assertTrue(ChunkMemoryGuard::shouldBrake(true, 600 * self::MB, $limit), "between 60% and 65% it keeps going");
+		self::assertFalse(ChunkMemoryGuard::shouldBrake(true, 599 * self::MB, $limit), "below 60% it stops");
+		self::assertFalse(ChunkMemoryGuard::shouldBrake(true, PHP_INT_MAX, 0), "never without a limit");
+	}
+
+	public function testNewTerrainIsGeneratedOneByOneWhileTheMemoryIsNearlyFull() : void{
+		$worlds = new FakeGuardWorlds([1 => []]);
+		$logger = new RecordingLogger();
+		$now = 1000.0;
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32), "before the first tick");
+		self::runTicks(1, 600, 850, $worlds, $logger, $now);
+		self::assertTrue(ChunkMemoryGuard::isActive());
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32), "the unloads alone come first");
+		self::runTicks(1, 660, 850, $worlds, $logger, $now);
+		self::assertSame(1, ChunkMemoryGuard::populationLimit(32), "one place while nothing else is waiting");
+		self::assertSame(1, ChunkMemoryGuard::populationLimit(1));
+		self::runTicks(1, 610, 850, $worlds, $logger, $now);
+		self::assertSame(1, ChunkMemoryGuard::populationLimit(32));
+		self::runTicks(1, 590, 850, $worlds, $logger, $now);
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32));
+		self::runTicks(1, 700, 850, $worlds, $logger, $now);
+		self::runTicks(1, 100, 850, $worlds, $logger, $now);
+		self::assertFalse(ChunkMemoryGuard::isActive());
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32), "also when the memory drops below both thresholds at once");
+	}
+
+	public function testNewRequestsGoBehindTheOnesThatAreWaitingWhileTheBrakeIsOn() : void{
+		$worlds = new FakeGuardWorlds([1 => []]);
+		$logger = new RecordingLogger();
+		$now = 1000.0;
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32, 5), "without the brake as upstream");
+		self::runTicks(1, 700, 850, $worlds, $logger, $now);
+		self::assertSame(1, ChunkMemoryGuard::populationLimit(32, 0));
+		self::assertSame(0, ChunkMemoryGuard::populationLimit(32, 5));
+	}
+
+	public function testQueuesAreContinuedOncePerSecondFromTheFirstBrakeOn() : void{
+		$worlds = new FakeGuardWorlds([1 => []]);
+		$logger = new RecordingLogger();
+		$now = 1000.0;
+		self::runTicks(100, 600, 850, $worlds, $logger, $now);
+		self::assertSame([], $worlds->continued, "the brake was never on");
+		self::runTicks(100, 700, 850, $worlds, $logger, $now);
+		self::assertSame([8, 8, 8, 8, 8], $worlds->continued, "places while it is on");
+		self::runTicks(40, 100, 850, $worlds, $logger, $now);
+		self::assertSame([8, 8, 8, 8, 8, 32, 32], $worlds->continued, "requests may still be waiting after it");
+	}
+
+	public function testTheBrakeIsReportedAlsoWithNothingToUnload() : void{
+		$worlds = new FakeGuardWorlds([1 => []]);
+		$logger = new RecordingLogger();
+		$now = 1000.0;
+		self::runTicks(400, 700, 900, $worlds, $logger, $now);
+		self::assertCount(1, $logger->lines, "new terrain comes more slowly: the owner has to know why");
+	}
+
 	public function testTheOnlySettingIsOnByDefault() : void{
 		$yml = new Config(Path::join(__DIR__, "../../../../resources/pocketmine.yml"), Config::YAML);
 		self::assertSame(["enabled" => true], $yml->getNested("memory.chunk-memory-guard"));
@@ -415,6 +475,8 @@ class ChunkMemoryGuardTest extends TestCase{
 final class FakeGuardWorlds implements ChunkMemoryGuardWorlds{
 	public int $scans = 0;
 	public int $attempts = 0;
+	/** @var int[] the population limit at each call of continuePopulation() */
+	public array $continued = [];
 	/** @var string[] "world:hash" in the order they were unloaded */
 	public array $unloaded = [];
 	/** @var bool[][] world id => hash => true */
@@ -434,6 +496,10 @@ final class FakeGuardWorlds implements ChunkMemoryGuardWorlds{
 
 	public function add(int $worldId, int $hash) : void{
 		$this->chunks[$worldId][] = $hash;
+	}
+
+	public function continuePopulation() : void{
+		$this->continued[] = ChunkMemoryGuard::populationLimit(32);
 	}
 
 	public function findUnloadable(array $skip) : array{

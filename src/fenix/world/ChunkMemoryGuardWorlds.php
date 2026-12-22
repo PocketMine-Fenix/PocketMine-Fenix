@@ -43,4 +43,10 @@ interface ChunkMemoryGuardWorlds{
 	 * @return int ChunkMemoryGuard::RESULT_UNLOADED, RESULT_REFUSED (a plugin cancelled the event) or RESULT_SKIPPED
 	 */
 	public function unload(int $worldId, int $chunkHash) : int;
+
+	/**
+	 * Lets every world go on with the requests for new terrain that are waiting, as far as
+	 * ChunkMemoryGuard::populationLimit() allows.
+	 */
+	public function continuePopulation() : void;
 }
