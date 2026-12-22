@@ -122,6 +122,20 @@ jobs:
       - name: Run integration tests
         run: ./tests/travis.sh -t4
 
+      #PocketMine-Fenix: hosting panels give containers a 100 MB temporary folder, too small to unpack the phar in it.
+      #Delete together with the FENIX_SPACE_* code in build/server-phar-stub.php
+      - name: Start the built phar with a 100 MB temporary folder
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/small-tmp"
+          sudo mount -t tmpfs -o size=100m,mode=1777 tmpfs "$RUNNER_TEMP/small-tmp"
+          TMPDIR="$RUNNER_TEMP/small-tmp" php PocketMine-Fenix.phar --version | tee "$RUNNER_TEMP/small-tmp.log"
+          grep -F "unpacking into" "$RUNNER_TEMP/small-tmp.log"
+
+      #PocketMine-Fenix: the release workflow runs this same check on the phar it is about to publish
+      - name: Start the built phar as a server
+        run: php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php --phar=PocketMine-Fenix.phar --timeout=240 --require-nethernet
+
   codegen:
     name: Generated Code consistency checks
     runs-on: ${{ inputs.image }}
