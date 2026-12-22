@@ -135,6 +135,9 @@ final class PacketFixtures{
 		$f->registerValueOverride("PhotoTransferPacket::photoName", fn() => "0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0.jpeg");
 		$f->registerValueOverride("PhotoTransferPacket::newPhotoName", fn() => "0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0.jpeg");
 
+		//a random UUID when not given; the bytes must be the same on every run (PacketBytesTest)
+		$f->registerValueOverride("SkinData::fullSkinId", fn() => "fenix");
+
 		self::registerImplementations($f);
 
 		return self::$factory = $f;

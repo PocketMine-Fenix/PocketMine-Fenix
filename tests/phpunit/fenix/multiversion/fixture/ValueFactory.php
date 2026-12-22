@@ -94,8 +94,22 @@ final class ValueFactory{
 	/** @phpstan-var array<string, true> */
 	private array $touchedAbstracts = [];
 
+	/** @phpstan-var array<class-string, true> */
+	private array $chosenImplementations = [];
+
 	public function resetTouchedAbstracts() : void{
 		$this->touchedAbstracts = [];
+		$this->chosenImplementations = [];
+	}
+
+	/**
+	 * Implementations picked for polymorphic types since the last reset.
+	 *
+	 * @return string[]
+	 * @phpstan-return list<class-string>
+	 */
+	public function getChosenImplementations() : array{
+		return array_keys($this->chosenImplementations);
 	}
 
 	/**
@@ -325,7 +339,9 @@ final class ValueFactory{
 		if(isset($this->implementations[$class]) && count($this->implementations[$class]) > 0){
 			$impls = $this->implementations[$class];
 			$this->touchedAbstracts[$class] = true;
-			return $this->forClass($impls[$this->variant % count($impls)], $mode, $context, $depth + 1);
+			$implementation = $impls[$this->variant % count($impls)];
+			$this->chosenImplementations[$implementation] = true;
+			return $this->forClass($implementation, $mode, $context, $depth + 1);
 		}
 		foreach(Utils::stringifyKeys($this->classFactories) as $known => $factory){
 			//a factory for a concrete subtype satisfies a request for an abstract parent / interface
