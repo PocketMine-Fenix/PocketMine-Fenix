@@ -41,6 +41,6 @@ abstract class BlockParticle implements Particle{
 	}
 
 	public function toRuntimeId() : int{
-		return $this->blockTranslator->internalIdToNetworkId($this->b->getStateId());
+		return ($this->blockTranslator ??= \pocketmine\network\mcpe\convert\TypeConverter::getInstance()->getBlockTranslator())->internalIdToNetworkId($this->b->getStateId()); //PocketMine-Fenix: plugins call encode() without setBlockTranslator()
 	}
 }

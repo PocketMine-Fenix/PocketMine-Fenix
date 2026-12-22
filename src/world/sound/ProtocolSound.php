@@ -25,7 +25,7 @@ namespace pocketmine\world\sound;
 
 abstract class ProtocolSound implements Sound{
 
-	protected int $protocolId;
+	protected int $protocolId = \pocketmine\network\mcpe\protocol\ProtocolInfo::CURRENT_PROTOCOL; //PocketMine-Fenix: plugins call encode() without setProtocolId()
 
 	public function setProtocolId(int $protocolId) : void{
 		$this->protocolId = $protocolId;
