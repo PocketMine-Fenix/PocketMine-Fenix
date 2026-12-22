@@ -127,7 +127,7 @@ final class SelfUpdateTask extends AsyncTask{
 
 	private function warnAboutWorldFormat(CommandSender $sender) : void{
 		if($this->worldVersion > WorldDataVersions::NETWORK){
-			$sender->sendMessage(TextFormat::RED . "Copy the worlds folder before restarting: the new version saves worlds in a newer format, and the older version cannot open them afterwards.");
+			$sender->sendMessage(TextFormat::RED . "Do not just restart: stop the server (if it restarts by itself, press CTRL+C during the 5-second wait), copy the worlds folder, then start it again. The new version saves worlds in a newer format, and the older version cannot open them afterwards.");
 		}
 	}
 }

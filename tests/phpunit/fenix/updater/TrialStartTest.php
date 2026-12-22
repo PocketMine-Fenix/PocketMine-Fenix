@@ -21,12 +21,14 @@ namespace pocketmine\fenix\updater;
 
 use PHPUnit\Framework\TestCase;
 use pocketmine\utils\Filesystem;
+use function addcslashes;
 use function bin2hex;
 use function dirname;
 use function fclose;
 use function file_get_contents;
 use function file_put_contents;
 use function hrtime;
+use function implode;
 use function is_resource;
 use function mkdir;
 use function proc_close;
@@ -36,12 +38,17 @@ use function stream_get_contents;
 use function sys_get_temp_dir;
 use function var_export;
 use const DIRECTORY_SEPARATOR;
+use const PATH_SEPARATOR;
 use const PHP_BINARY;
+use const PHP_OS_FAMILY;
 
 /**
  * Tries small PHP scripts in place of a release phar.
  */
 final class TrialStartTest extends TestCase{
+	/** What the phar stub prints before the release's own code runs. */
+	private const UNPACKED = "echo \"Cache ready at example in 0.10s\\n\";\n";
+
 	private string $dir;
 	private string $folder;
 
@@ -80,7 +87,7 @@ final class TrialStartTest extends TestCase{
 	}
 
 	public function testAVersionThatExitsWithAnErrorIsRefusedWithItsLastLines() : void{
-		$script = $this->script("for(\$i = 1; \$i <= 30; ++\$i){ echo \"line \$i\\n\\n\"; } fwrite(STDERR, \"missing extension\\n\"); exit(1);");
+		$script = $this->script(self::UNPACKED . "for(\$i = 1; \$i <= 30; ++\$i){ echo \"line \$i\\n\\n\"; } fwrite(STDERR, \"missing extension\\n\"); exit(1);");
 
 		try{
 			(new TrialStart())->run($script, $this->folder);
@@ -92,6 +99,33 @@ final class TrialStartTest extends TestCase{
 			self::assertStringNotContainsString("line 20\n", $e->getMessage(), "only the last lines");
 		}
 		self::assertDirectoryDoesNotExist($this->folder);
+	}
+
+	public function testANativeCrashOnWindowsIsRefused() : void{
+		if(PHP_OS_FAMILY !== "Windows"){
+			self::markTestSkipped("negative exit codes only exist on Windows");
+		}
+		foreach([-1073741819, -1] as $exitCode){
+			try{
+				(new TrialStart())->run($this->script(self::UNPACKED . "exit($exitCode);"), $this->folder);
+				self::fail("exit code $exitCode must refuse the update");
+			}catch(UpdateException $e){
+				self::assertStringContainsString("exit code $exitCode", $e->getMessage());
+			}
+		}
+	}
+
+	public function testAVersionThatCannotUnpackItselfIsOnlyAWarning() : void{
+		//a full disk quota, for example: says nothing about this PHP
+		$trial = new TrialStart();
+		$trial->run($this->script("echo 'Preparing cache...'; exit(255);"), $this->folder);
+
+		self::assertStringContainsString("could not unpack itself in the server folder (exit code 255)", (string) $trial->getWarning());
+		self::assertDirectoryDoesNotExist($this->folder);
+	}
+
+	public function testThePharStubPrintsTheLineThatTellsItUnpackedItself() : void{
+		self::assertStringContainsString('echo "Cache ready at $cacheName', (string) file_get_contents(dirname(__DIR__, 4) . "/build/server-phar-stub.php"));
 	}
 
 	public function testAVersionThatDoesNotFinishInTimeIsOnlyAWarning() : void{
@@ -126,24 +160,37 @@ final class TrialStartTest extends TestCase{
 		self::assertDirectoryDoesNotExist($this->folder);
 	}
 
+	public function testAPhpOutsideOpenBasedirIsOnlyAWarning() : void{
+		//not the whole repository, which may contain the PHP that runs this test
+		$root = dirname(__DIR__, 4);
+		$allowed = implode(PATH_SEPARATOR, [$root . "/src", $root . "/vendor", $this->dir]);
+		$warning = $this->warningWithSetting("open_basedir=\"" . addcslashes($allowed, "\\\"$") . "\"");
+		self::assertStringContainsString("could not be started", $warning);
+	}
+
 	public function testWithProcOpenDisabledThereIsOnlyAWarning() : void{
+		self::assertStringContainsString("disable_functions", $this->warningWithSetting("disable_functions=proc_open"));
+		self::assertDirectoryDoesNotExist($this->folder);
+	}
+
+	private function warningWithSetting(string $setting) : string{
 		$autoload = var_export(dirname(__DIR__, 4) . "/vendor/autoload.php", true);
 		$script = var_export($this->script("exit(1);"), true);
 		$folder = var_export($this->folder, true);
 		$runner = $this->dir . DIRECTORY_SEPARATOR . "runner.php";
 		file_put_contents($runner, "<?php
 			require $autoload;
+			pocketmine\\errorhandler\\ErrorToExceptionHandler::set();
 			\$trial = new pocketmine\\fenix\\updater\\TrialStart();
 			\$trial->run($script, $folder);
 			echo \$trial->getWarning();");
 
-		$process = proc_open([PHP_BINARY, "-d", "disable_functions=proc_open", $runner], [1 => ["pipe", "w"]], $pipes);
+		$process = proc_open([PHP_BINARY, "-d", $setting, $runner], [1 => ["pipe", "w"]], $pipes);
 		self::assertTrue(is_resource($process));
 		$output = (string) stream_get_contents($pipes[1]);
 		fclose($pipes[1]);
 
 		self::assertSame(0, proc_close($process), $output);
-		self::assertStringContainsString("disable_functions", $output);
-		self::assertDirectoryDoesNotExist($this->folder);
+		return $output;
 	}
 }

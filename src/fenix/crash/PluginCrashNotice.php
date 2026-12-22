@@ -63,6 +63,10 @@ final class PluginCrashNotice{
 		if(!is_string($message) || !is_string($file) || !is_int($line)){
 			return [];
 		}
+		if(preg_match('/^(?:Allowed memory size of|Out of memory \()/', $message) === 1){
+			//the plugin only made the last allocation; what filled the memory may be something else
+			return [];
+		}
 		$plugin = $data->plugin !== "" ? $data->plugin : self::pluginFromPaths([$file, ...$data->trace]);
 		if($plugin === null){
 			return [];

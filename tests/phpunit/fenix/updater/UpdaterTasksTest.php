@@ -244,7 +244,8 @@ final class UpdaterTasksTest extends TestCase{
 
 		self::assertCount(3, $messages);
 		self::assertStringContainsString("Installed PocketMine-Fenix 5.49.1", $messages[0]);
-		self::assertStringContainsString("Copy the worlds folder before restarting", $messages[2]);
+		//copying the worlds of a running server gives a broken copy
+		self::assertMatchesRegularExpression('/stop the server .*copy the worlds folder, then start it again/', $messages[2]);
 		self::assertSame(1_000_000, (new PendingUpdate($this->installed))->installedWorldVersion());
 	}
 

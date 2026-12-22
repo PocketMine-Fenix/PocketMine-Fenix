@@ -87,6 +87,14 @@ final class PluginCrashNoticeTest extends TestCase{
 		self::assertSame("", self::text(self::data(CrashDump::PLUGIN_INVOLVEMENT_DIRECT, "", "somewhere/else")));
 	}
 
+	public function testRunningOutOfMemoryIsNotBlamedOnThePluginThatAskedLast() : void{
+		foreach(['Allowed memory size of 1073741824 bytes exhausted (tried to allocate 20480 bytes)', 'Out of memory (allocated 2097152 bytes) (tried to allocate 20480 bytes)'] as $message){
+			$data = self::data(CrashDump::PLUGIN_INVOLVEMENT_DIRECT, "Shop");
+			$data->error["message"] = $message;
+			self::assertSame("", self::text($data));
+		}
+	}
+
 	public function testWritesInTheServerLanguage() : void{
 		$server = $this->createMock(Server::class);
 		$server->method("getLogger")->willReturn(new MainLogger(null, false, "Main", new \DateTimeZone("UTC")));

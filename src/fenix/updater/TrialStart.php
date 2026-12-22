@@ -43,6 +43,7 @@ use function str_contains;
 use function usleep;
 use const DIRECTORY_SEPARATOR;
 use const PHP_BINARY;
+use const PHP_OS_FAMILY;
 use const PREG_SPLIT_NO_EMPTY;
 
 /**
@@ -60,6 +61,8 @@ final class TrialStart{
 
 	private const SHOWN_OUTPUT_LINES = 10;
 	private const SIGKILL = 9;
+	/** Printed by build/server-phar-stub.php when the release has unpacked itself and its own code starts. */
+	private const UNPACKED_LINE = "Cache ready at ";
 
 	private ?string $warning = null;
 
@@ -94,7 +97,7 @@ final class TrialStart{
 			return;
 		}
 		self::removeFolder($folder);
-		if(!is_file($this->phpBinary) || !@mkdir($folder)){
+		if(!@is_file($this->phpBinary) || !@mkdir($folder)){
 			$this->warning = "it could not be started";
 			return;
 		}
@@ -155,9 +158,20 @@ final class TrialStart{
 		}
 		//a crash by another signal is the exit code a shell would report
 		$exitCode = $status["signaled"] ? 128 + $status["termsig"] : $status["exitcode"];
-		if($exitCode > 0){
-			throw new UpdateException("The new version does not start with this PHP (exit code $exitCode), so it was not installed and nothing was changed. Its last lines:\n" . self::lastLines($log));
+		if($exitCode === 0){
+			return;
 		}
+		if($exitCode === -1 && PHP_OS_FAMILY !== "Windows"){
+			//PHP could not read how it ended; on Windows negative codes are real ones (native crashes)
+			$this->warning = "the system did not say how it ended";
+			return;
+		}
+		if(!str_contains((string) @file_get_contents($log, false, null, 0, 65536), self::UNPACKED_LINE)){
+			//not a matter of PHP version or extensions: for example a full disk, or a folder name PHP cannot pass on
+			$this->warning = "it could not unpack itself in the server folder (exit code $exitCode); check the free disk space";
+			return;
+		}
+		throw new UpdateException("The new version does not start with this PHP (exit code $exitCode), so it was not installed and nothing was changed. Its last lines:\n" . self::lastLines($log));
 	}
 
 	private static function lastLines(string $log) : string{

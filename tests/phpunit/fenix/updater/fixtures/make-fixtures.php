@@ -32,8 +32,8 @@ use function unlink;
 
 $force = in_array("--force", $argv ?? [], true);
 
-//a release that cannot run on this PHP: its stub prints why and exits with an error
-$broken = "<?php echo 'Unable to find the Example (example) extension.', PHP_EOL; exit(1); __HALT_COMPILER();";
+//a release that cannot run on this PHP: it unpacks itself, prints why and exits with an error
+$broken = "<?php echo 'Cache ready at example', PHP_EOL, 'Unable to find the Example (example) extension.', PHP_EOL; exit(1); __HALT_COMPILER();";
 
 foreach([
 	"release-5.49.0.phar" => ["fenix_release" => "5.49.0", "fenix_development_build" => false],
