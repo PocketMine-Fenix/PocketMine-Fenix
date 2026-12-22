@@ -115,7 +115,7 @@ Open work:
    already list 26.70 and 26.71, while the one-line installer still installs 5.49.0, which stops at 26.66.
 2. **Many players exploring fast: no crash any more in the simulation, but a slow server.** Dark light arrays are not
    stored, the chunk memory guard unloads sooner, and the brake (`ChunkMemoryGuard::populationLimit()`) slows new terrain
-   down from 65% of the limit. 10 simulated players at 40 blocks/s now survive (3 of 3 runs) at 5 to 7 TPS; results in
+   down from 65% of the limit. 10 simulated players at 40 blocks/s now survive (3 of 3 runs) at 4 to 6 TPS; results in
    `PERFORMANCE.md`. Most of that time is the main thread taking in, saving and sending so much terrain, not the guard:
    shorter guard ticks did not help. Idea for the next step, not tried: use the same `populationLimit()` hook to generate
    less at a time whenever ticks get long, not only when memory is short. Not measured: many players flying over existing

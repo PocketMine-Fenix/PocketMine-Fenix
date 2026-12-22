@@ -317,7 +317,9 @@ off. Without a memory limit (`main-hard-limit: 0`) it does nothing; a limit it c
 **The brake on new terrain.** When many players fly apart, chunks are generated faster than old ones can be saved and
 unloaded, so unloading sooner is not enough. From 65% of the limit until memory is back below 60%, each world works on one
 chunk at a time instead of `chunk-generation.population-queue-size` (32 by default). Players who fly ahead wait for new
-terrain. Terrain that already exists is not slowed down. `enabled: false` switches the brake off together with the guard.
+terrain. Once a second each world may work on up to 8, so that a plugin that generates or locks chunks cannot keep
+everybody else waiting. Terrain that already exists is not slowed down, and neither are flat and void worlds, which are
+generated at once. `enabled: false` switches the brake off together with the guard.
 
 ```yaml
 memory:
@@ -330,8 +332,8 @@ not understand keeps the guard on and is reported in the log. The percentages ar
 for a server, raise `memory.main-hard-limit`.
 
 When the guard works, the log says so once per episode: a warning the first time chunks are unloaded early after memory
-was fine for at least 10 minutes (memory hovering around the thresholds counts as one episode), then a notice at most once
-an hour while it lasts, only if chunks were unloaded since. The text says that memory use is high and to raise
+was fine for at least 10 minutes (memory hovering around the thresholds counts as one episode), or when the brake starts,
+then a notice at most once an hour while it lasts, only if chunks were unloaded since. The text says that memory use is high and to raise
 `main-hard-limit`.
 
 **For plugin developers.** A chunk a plugin reads or edits over several ticks (copying or scanning an area, arena
@@ -346,12 +348,12 @@ a limit of 1024 MB:
 
 | case | before, as in 5.49.0 (2026-12-13, one run each) | 5.50.0 (2026-12-21) |
 | --- | --- | --- |
-| 10 players, 40 blocks/s, 3 min | **crash after 21 s** | ok in 3 of 3 runs, 892 to 914 MB, 5.4 to 6.6 TPS |
+| 10 players, 40 blocks/s, 3 min | **crash after 21 s** | ok in 3 of 3 runs, 806 to 842 MB, 3.9 to 5.7 TPS |
 | 5 players, 33.5 blocks/s, 5 min | ok, 958 MB, 17.5 TPS | ok in 2 of 2 runs, 572 and 586 MB, the guard never started; 17.2 TPS, and 12.7 in the run that shared the machine with the first case |
 
 The first case needs the brake: with the guard alone it crashed in 3 of 3 runs, after 81 to 94 s, and with neither of them
 in 3 of 3 runs, after 38 to 100 s. The server is slow in that case mostly because it generates and saves so much terrain:
-giving the unloads less time per tick did not make it faster (4.8 TPS).
+giving the unloads less time per tick did not make it faster.
 
 Not measured: many players flying over terrain that already exists. It is loaded from disk, which the brake does not slow
 down.
@@ -796,7 +798,9 @@ dice una vez en el registro.
 rápido de lo que se pueden guardar y descargar los viejos, así que descargar antes no basta. Desde el 65% del límite y
 hasta que la memoria baja del 60%, cada mundo trabaja en un solo chunk a la vez en lugar de los que diga
 `chunk-generation.population-queue-size` (32 por defecto). Quien vuela por delante espera a que aparezca el terreno
-nuevo. El terreno que ya existe no se frena. `enabled: false` desactiva el freno junto con el guardián.
+nuevo. Una vez por segundo cada mundo puede trabajar en hasta 8, para que un plugin que genera o bloquea chunks no deje
+esperando a los demás. El terreno que ya existe no se frena, y tampoco los mundos planos y vacíos, que se generan al
+momento. `enabled: false` desactiva el freno junto con el guardián.
 
 ```yaml
 memory:
@@ -810,8 +814,8 @@ fijos. Si el guardián empieza demasiado pronto en un servidor, sube `memory.mai
 
 Cuando el guardián trabaja, el registro lo dice una vez por episodio: un aviso la primera vez que descarga chunks antes de
 tiempo después de que la memoria estuviera bien al menos 10 minutos (la memoria que sube y baja alrededor de los umbrales
-cuenta como un solo episodio), y después una nota como mucho una vez por hora, mientras dure y solo si descargó chunks
-desde entonces. El texto dice que el uso de memoria está alto y que subas `main-hard-limit`.
+cuenta como un solo episodio) o cuando empieza el freno, y después una nota como mucho una vez por hora, mientras dure y
+solo si descargó chunks desde entonces. El texto dice que el uso de memoria está alto y que subas `main-hard-limit`.
 
 **Para quien desarrolla plugins.** Un chunk que un plugin lee o modifica durante varios ticks (copiar o recorrer una
 zona, instantáneas de arenas, tareas tipo world-edit) debe retenerse con un `ChunkLoader`
@@ -826,12 +830,12 @@ PHP llegó a reservar, con un límite de 1024 MB:
 
 | caso | antes, como en la 5.49.0 (13-12-2026, una prueba de cada) | 5.50.0 (21-12-2026) |
 | --- | --- | --- |
-| 10 jugadores, 40 bloques/s, 3 min | **se cae a los 21 s** | aguanta en 3 de 3 pruebas, de 892 a 914 MB, de 5,4 a 6,6 TPS |
+| 10 jugadores, 40 bloques/s, 3 min | **se cae a los 21 s** | aguanta en 3 de 3 pruebas, de 806 a 842 MB, de 3,9 a 5,7 TPS |
 | 5 jugadores, 33,5 bloques/s, 5 min | aguanta, 958 MB, 17,5 TPS | aguanta en 2 de 2 pruebas, 572 y 586 MB, el guardián no llegó a actuar; 17,2 TPS, y 12,7 en la prueba que compartió la máquina con el primer caso |
 
 El primer caso necesita el freno: solo con el guardián se cayó en 3 de 3 pruebas, entre 81 y 94 s, y sin ninguno de los
 dos en 3 de 3, entre 38 y 100 s. En ese caso el servidor va lento sobre todo porque genera y guarda muchísimo terreno: dar
-menos tiempo por tick a las descargas no lo hizo más rápido (4,8 TPS).
+menos tiempo por tick a las descargas no lo hizo más rápido.
 
 Sin medir: muchos jugadores volando sobre terreno que ya existe. Ese se carga del disco, y el freno no lo ralentiza.
 
