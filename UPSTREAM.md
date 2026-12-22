@@ -195,6 +195,23 @@ Normally there is nothing Fenix-specific to do: NetherGamesMC adds the protocol 
 brings it in. After the sync, check `vendor/nethergamesmc/bedrock-protocol/src/ProtocolInfo.php`
 (`ACCEPTED_PROTOCOL`).
 
+**Release it alone.** A sync that adds a Minecraft version or a security fix ships as its own patch release within
+days. It does not wait for features that are in progress. (26.70 took 12 days to reach `next` and then waited for a
+feature release, while players on 26.70 could not join any released version.)
+
+### If NetherGames has not added the version
+
+Axolotl-PM usually has it first, for one protocol only. For Minecraft 27.0 (protocol 2272 in the previews of December
+2026) it had `bedrock-1.27.0` branches in PocketMine-MP, BedrockProtocol and BedrockData on 2026-12-19, when NetherGames
+had none. A trial merge of its protocol branch into the NetherGames library conflicted in four files; BedrockData merged
+cleanly. What to watch when doing it for real, on a fork and never in this repository:
+
+- Fields that merge without a conflict and without a version check change the bytes sent to older clients
+  (`ManagedChatJoinInfo` and `ClientboundTextureShiftPacket` did). The round-trip tests cannot see this, because encoder
+  and decoder change together. Compare the encoded bytes of every packet before and after, for all older protocols.
+- The previous version's data files must be kept under a versioned name, and the lookup tables extended.
+- Drop the fork as soon as NetherGames ships the version, after comparing the bytes with ours.
+
 ### Which protocol does a client use?
 
 [Mojang/bedrock-protocol-docs](https://github.com/Mojang/bedrock-protocol-docs) has a git tag per

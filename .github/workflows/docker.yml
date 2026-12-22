@@ -1,0 +1,43 @@
+#PocketMine-Fenix: checks the commands in docker/README.md. Runs only when the Docker files change. Publishes nothing.
+name: Docker image
+
+on:
+  pull_request:
+    paths:
+      - "docker/**"
+      - ".github/workflows/docker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    name: Build and start the image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: docker build -f docker/Dockerfile --build-arg GIT_HASH="$(git rev-parse HEAD)" -t pocketmine-fenix .
+
+      - name: Start and wait until it is ready
+        run: |
+          mkdir data plugins
+          sudo chown 1000:1000 data plugins
+          docker run -d --name fenix \
+            -p 19132:19132/udp -p 19132:19132/tcp -p 19140-19150:19140-19150/udp \
+            -v "$PWD/data:/data" -v "$PWD/plugins:/plugins" \
+            -e POCKETMINE_ARGS="--settings.enable-dev-builds=1" \
+            pocketmine-fenix
+          for _ in $(seq 90); do
+            if docker logs fenix 2>&1 | grep -q "Done ("; then break; fi
+            sleep 1
+          done
+          docker logs fenix
+          docker logs fenix 2>&1 | grep -q "Done ("
+          docker logs fenix 2>&1 | grep -q "Started HTTP signaling"
+          docker stop fenix

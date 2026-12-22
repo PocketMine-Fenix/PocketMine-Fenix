@@ -39,7 +39,7 @@ no forced updates, no proxy in front. The multiversion engine is
 [NetherGames' multi-protocol PocketMine-MP](https://github.com/NetherGamesMC/PocketMine-MP), which follows
 [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), the active continuation of PocketMine-MP.
 Fenix packages it with a one-command installer, a self-updater and docs in English and Spanish,
-and keeps up with upstream so you don't have to. PocketMine-MP 5.x plugins keep working.
+and keeps up with upstream so you don't have to. Most PocketMine-MP 5 plugins run unchanged.
 
 > [!NOTE]
 > **The story.** Fenix started as a kid's dream of running a Minecraft server, back when the choice was
@@ -52,8 +52,8 @@ and keeps up with upstream so you don't have to. PocketMine-MP 5.x plugins keep 
 | | |
 |---|---|
 | 🌉 **Native multiversion** | <!--v:count-->33<!--/v--> client protocols in one server, powered by NetherGames' multi-protocol engine. Packets, block palettes and item tables are translated per player. |
-| 🔌 **PocketMine-MP 5.x plugins** | Same plugin API. Plugins built for PocketMine-MP 5 go in `plugins/` and run as they are. |
-| 🔄 **Updates itself** | `updatepm` downloads the newest release and swaps it in, `whatsnew` shows what changed, and ops are told on join when an update is out. |
+| 🔌 **PocketMine-MP 5 plugins** | Same plugin API. Put them in `plugins/`; most run unchanged, some need an update ([details](#faq)). |
+| 🔄 **Updates with one command** | `updatepm` downloads the newest release and swaps it in, `whatsnew` shows what changed, and ops are told on join when an update is out. |
 | 🎛️ **You choose who joins** | Limit accepted versions with `network.accepted-protocols`; an optional `[MV]` tag in the server list shows multiversion is on. |
 | 🗺️ **Your worlds** | Multiple worlds per server (LevelDB and Anvil). Old Java Edition worlds (1.12.2 and older) are converted on load; importing 1.18+ Java worlds is experimental. |
 | 📡 **NetherNet and RakNet** | Current clients connect over NetherNet (WebRTC), older ones over RakNet; both run side by side on port 19132. |
@@ -66,7 +66,7 @@ and keeps up with upstream so you don't have to. PocketMine-MP 5.x plugins keep 
 | [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) | The original server software and plugin API, by the PocketMine team. Archived in July 2026. |
 | [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP) | The active continuation of PocketMine-MP (single protocol). Also maintains NetherNet, PHP-Binaries, BedrockProtocol, BedrockData and the upgrade schemas. |
 | [NetherGames](https://github.com/NetherGamesMC/PocketMine-MP) | Axolotl-PM plus **multi-version support**: one server, many client protocols. Merges every Axolotl-PM release. |
-| **PocketMine-Fenix** | NetherGames' `stable` plus a small set of Fenix changes: installer, self-updater (`updatepm`, `whatsnew`, update checks), experimental Java 1.18+ world import, friendlier console and bilingual docs. Upstream syncs are automated. |
+| **PocketMine-Fenix** | NetherGames' `stable` plus a small set of Fenix changes: installer, self-updater (`updatepm`, `whatsnew`, update checks), experimental Java 1.18+ world import, friendlier console and bilingual docs. Upstream syncs are prepared automatically and reviewed before they are merged. |
 
 New Minecraft versions reach Fenix through upstream: when NetherGames supports a version, the next sync brings it in.
 The details, including which files are Fenix's own, are in [UPSTREAM.md](UPSTREAM.md).
@@ -175,6 +175,9 @@ Players on any of these versions can join. Older clients get a clear "outdated c
 
 <!-- END GENERATED: versions -->
 
+This table describes the current code. A version added after the newest release arrives with the next one; the
+[release notes](https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest) say what the newest release accepts.
+
 Starting with 26.0, the game shows year-based version numbers; on the network they are reported as 1.26.x.
 One protocol number often covers several releases: 26.60 to 26.66, for example, all speak protocol 2225.
 To allow only some versions, list their protocol numbers in `network.accepted-protocols` in `pocketmine.yml`.
@@ -219,8 +222,28 @@ adapters, advertised addresses and debug logging.
 <details>
 <summary><b>Do my PocketMine-MP plugins work?</b></summary>
 
-Yes. PocketMine-Fenix keeps the PocketMine-MP 5.x plugin API. Plugins built for PocketMine-MP 5 work as they are:
-put the `.phar` (or the plugin folder) in `plugins/` and restart.
+Most of them. PocketMine-Fenix keeps the PocketMine-MP 5 plugin API: put the `.phar` (or the plugin folder) in
+`plugins/` and restart.
+
+In December 2026 we checked the code of the 675 API 5 plugins archived from Poggit: 502 of them (74 %) use nothing
+that is missing here. That check reads the code and does not run it, so try your plugins on a copy of your server first.
+The ones that fail usually build network packets themselves or work directly on chunk data, which changed after
+PocketMine-MP 5.0. Plugins for API 4 or older have to be ported.
+
+If an error in a plugin stops the server, the console names the plugin: update it, or move it out of `plugins/`.
+Poggit no longer publishes plugins. Its approved releases are kept in
+[poggit/release-archive](https://github.com/poggit/release-archive), and [poggit-archive.github.io](https://poggit-archive.github.io/)
+is an independent page to browse them.
+</details>
+
+<details>
+<summary><b>When is Fenix the wrong choice?</b></summary>
+
+- You want vanilla survival with redstone, mobs and vanilla terrain. Use the
+  [official Bedrock Dedicated Server](https://www.minecraft.net/download/server/bedrock).
+- All your players are on the newest Minecraft and you want the closest continuation of PocketMine-MP. Use
+  [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP): one game version, and much of Fenix's engine comes from there.
+- Your server depends on a plugin that fails here and nobody updates it any more.
 </details>
 
 <details>
@@ -252,7 +275,7 @@ More in [UPSTREAM.md](UPSTREAM.md#nethernet-raknet-and-php-binaries).
 <summary><b>A new Minecraft version just came out. What do I do?</b></summary>
 
 Wait for a Fenix release that supports it, then type `updatepm` in the console (or in-game as an OP) and restart.
-New versions arrive through upstream: once NetherGames supports a version, Fenix's automated upstream sync brings it in.
+New versions arrive through upstream: once NetherGames supports a version, the next Fenix release brings it in.
 Until then, players on the brand-new version see "outdated server" while everyone else keeps playing.
 Servers on **5.48.0 or older** must replace `PocketMine-Fenix.phar` by hand once: the self-updater in releases 5.45–5.48 never replaced the installed file. `updatepm` works from Fenix release 5.49.0 onward. See [UPDATING.md](UPDATING.md).
 </details>

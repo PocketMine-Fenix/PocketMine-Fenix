@@ -38,8 +38,8 @@ jugadores en <!--v:count-->33<!--/v--> versiones del cliente, desde la <!--v:old
 sin obligar a nadie a actualizar y sin proxy delante. El motor multiversión es el
 [PocketMine-MP multiprotocolo de NetherGames](https://github.com/NetherGamesMC/PocketMine-MP), que sigue a
 [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP), la continuación activa de PocketMine-MP.
-Fenix lo empaqueta con un instalador de un solo comando, un actualizador automático y
-documentación en inglés y español, y se mantiene al día con ellos para que tú no tengas que hacerlo. Los plugins de PocketMine-MP 5.x siguen funcionando.
+Fenix lo empaqueta con un instalador de un solo comando, un actualizador y
+documentación en inglés y español, y se mantiene al día con ellos para que tú no tengas que hacerlo. La mayoría de los plugins de PocketMine-MP 5 funcionan sin cambios.
 
 > [!NOTE]
 > **La historia.** Fenix nació del sueño de un niño que quería tener su propio servidor de Minecraft, cuando las opciones eran
@@ -52,8 +52,8 @@ documentación en inglés y español, y se mantiene al día con ellos para que t
 | | |
 |---|---|
 | 🌉 **Multiversión nativa** | <!--v:count-->33<!--/v--> protocolos de cliente en un mismo servidor, gracias al motor multiprotocolo de NetherGames. Paquetes, paletas de bloques y tablas de ítems se traducen por jugador. |
-| 🔌 **Plugins de PocketMine-MP 5.x** | La misma API de plugins. Los plugins hechos para PocketMine-MP 5 van en `plugins/` y funcionan tal cual. |
-| 🔄 **Se actualiza solo** | `updatepm` descarga la versión más reciente y la instala, `whatsnew` muestra qué cambió y los OP reciben un aviso al entrar cuando hay una nueva. |
+| 🔌 **Plugins de PocketMine-MP 5** | La misma API de plugins. Van en `plugins/`; la mayoría funcionan sin cambios y algunos necesitan una actualización ([detalles](#preguntas-frecuentes)). |
+| 🔄 **Se actualiza con un comando** | `updatepm` descarga la versión más reciente y la instala, `whatsnew` muestra qué cambió y los OP reciben un aviso al entrar cuando hay una nueva. |
 | 🎛️ **Tú decides quién entra** | Limita las versiones aceptadas con `network.accepted-protocols`; una etiqueta opcional `[MV]` en la lista de servidores indica que la multiversión está activa. |
 | 🗺️ **Tus mundos** | Varios mundos por servidor (LevelDB y Anvil). Los mundos antiguos de Java Edition (1.12.2 y anteriores) se convierten al cargarlos; importar mundos de Java 1.18+ es experimental. |
 | 📡 **NetherNet y RakNet** | Los clientes actuales se conectan por NetherNet (WebRTC) y los antiguos por RakNet; ambos funcionan a la vez en el puerto 19132. |
@@ -66,7 +66,7 @@ documentación en inglés y español, y se mantiene al día con ellos para que t
 | [PocketMine-MP](https://github.com/pmmp/PocketMine-MP) | El software de servidor original y la API de plugins, del equipo de PocketMine. Archivado en julio de 2026. |
 | [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP) | La continuación activa de PocketMine-MP (un solo protocolo). También mantiene NetherNet, PHP-Binaries, BedrockProtocol, BedrockData y los esquemas de actualización. |
 | [NetherGames](https://github.com/NetherGamesMC/PocketMine-MP) | Axolotl-PM más **soporte multiversión**: un servidor, muchos protocolos de cliente. Integra cada versión de Axolotl-PM. |
-| **PocketMine-Fenix** | El `stable` de NetherGames más un conjunto pequeño de cambios de Fenix: instalador, actualizador (`updatepm`, `whatsnew`, avisos), importación experimental de mundos de Java 1.18+, consola más amigable y documentación bilingüe. La sincronización con upstream está automatizada. |
+| **PocketMine-Fenix** | El `stable` de NetherGames más un conjunto pequeño de cambios de Fenix: instalador, actualizador (`updatepm`, `whatsnew`, avisos), importación experimental de mundos de Java 1.18+, consola más amigable y documentación bilingüe. Las sincronizaciones con upstream se preparan automáticamente y se revisan antes de integrarse. |
 
 Las versiones nuevas de Minecraft llegan a Fenix a través de upstream: cuando NetherGames soporta una versión, la siguiente
 sincronización la trae. Los detalles, incluido qué archivos son propios de Fenix, están en [UPSTREAM.md](UPSTREAM.md) (en inglés).
@@ -176,6 +176,9 @@ Los jugadores con cualquiera de estas versiones pueden entrar. Los clientes más
 
 <!-- END GENERATED: versions -->
 
+Esta tabla describe el código actual. Una versión añadida después de la última publicación llega con la siguiente; las
+[notas de la versión](https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest) dicen qué acepta la última publicada.
+
 Desde la 26.0, el juego muestra números de versión basados en el año; en la red se reportan como 1.26.x.
 Un mismo número de protocolo suele cubrir varias versiones: de la 26.60 a la 26.66, por ejemplo, todas usan el protocolo 2225.
 Para permitir solo algunas versiones, pon sus números de protocolo en `network.accepted-protocols` dentro de `pocketmine.yml`.
@@ -220,8 +223,28 @@ cubre VPN y adaptadores de red virtuales, direcciones anunciadas y registros de 
 <details>
 <summary><b>¿Funcionan mis plugins de PocketMine-MP?</b></summary>
 
-Sí. PocketMine-Fenix mantiene la API de plugins de PocketMine-MP 5.x. Los plugins hechos para PocketMine-MP 5 funcionan tal cual:
-pon el `.phar` (o la carpeta del plugin) en `plugins/` y reinicia.
+La mayoría. PocketMine-Fenix mantiene la API de plugins de PocketMine-MP 5: pon el `.phar` (o la carpeta del plugin) en
+`plugins/` y reinicia.
+
+En diciembre de 2026 revisamos el código de los 675 plugins de API 5 archivados de Poggit: 502 (el 74 %) no usan nada
+que falte aquí. Esa revisión lee el código, no lo ejecuta, así que prueba primero tus plugins en una copia de tu servidor.
+Los que fallan suelen construir paquetes de red por su cuenta o trabajar directamente con los datos de los chunks, que
+cambiaron después de PocketMine-MP 5.0. Los plugins de API 4 o anterior hay que adaptarlos.
+
+Si un error de un plugin detiene el servidor, la consola dice cuál fue: actualízalo o sácalo de `plugins/`.
+Poggit ya no publica plugins. Sus versiones aprobadas se conservan en
+[poggit/release-archive](https://github.com/poggit/release-archive), y [poggit-archive.github.io](https://poggit-archive.github.io/)
+es una página independiente para explorarlas.
+</details>
+
+<details>
+<summary><b>¿Cuándo no te conviene Fenix?</b></summary>
+
+- Quieres supervivencia vanilla con redstone, mobs y terreno vanilla. Usa el
+  [Bedrock Dedicated Server oficial](https://www.minecraft.net/download/server/bedrock).
+- Todos tus jugadores usan el Minecraft más nuevo y buscas la continuación más fiel de PocketMine-MP. Usa
+  [Axolotl-PM](https://github.com/axolotl-pm/PocketMine-MP): una sola versión del juego, y de ahí viene gran parte del motor de Fenix.
+- Tu servidor depende de un plugin que falla aquí y que ya nadie actualiza.
 </details>
 
 <details>
@@ -253,7 +276,7 @@ Más en [UPSTREAM.md](UPSTREAM.md#nethernet-raknet-and-php-binaries) (en inglés
 <summary><b>Salió una versión nueva de Minecraft. ¿Qué hago?</b></summary>
 
 Espera una versión de Fenix que la soporte, escribe `updatepm` en la consola (o en el juego como OP) y reinicia.
-Las versiones nuevas llegan desde upstream: cuando NetherGames soporta una versión, la sincronización automática de Fenix la trae.
+Las versiones nuevas llegan desde upstream: cuando NetherGames soporta una versión, la siguiente publicación de Fenix la trae.
 Mientras tanto, los jugadores con la versión recién salida verán "servidor desactualizado" y todos los demás seguirán jugando.
 Los servidores en **5.48.0 o anterior** deben reemplazar `PocketMine-Fenix.phar` a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. `updatepm` funciona a partir de la versión 5.49.0 de Fenix. Consulta [UPDATING.md](UPDATING.md).
 </details>

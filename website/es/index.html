@@ -4,7 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>PocketMine-Fenix · Servidor de Bedrock multiversión</title>
-	<meta name="description" content="El PocketMine multiversión fácil y siempre al día para Minecraft: Bedrock Edition. Clientes viejos y nuevos en un mismo servidor, con plugins de PocketMine-MP 5.x. Construido sobre el PocketMine-MP multiprotocolo de NetherGames.">
+	<meta name="description" content="El PocketMine multiversión fácil y siempre al día para Minecraft: Bedrock Edition. Clientes viejos y nuevos en un mismo servidor, con la API de plugins de PocketMine-MP 5. Construido sobre el PocketMine-MP multiprotocolo de NetherGames.">
 	<link rel="canonical" href="https://pocketmine-fenix.github.io/PocketMine-Fenix/es/">
 	<link rel="alternate" hreflang="en" href="https://pocketmine-fenix.github.io/PocketMine-Fenix/">
 	<link rel="alternate" hreflang="es" href="https://pocketmine-fenix.github.io/PocketMine-Fenix/es/">
@@ -60,7 +60,7 @@
 			<h1 id="hero-title">Clientes viejos. Clientes nuevos. <span class="fire">Un solo servidor.</span></h1>
 			<p class="lead"><strong>PocketMine-Fenix</strong> es un servidor libre y listo para usar para <em>Minecraft: Bedrock Edition</em>.
 				Jugadores en <strong><!--v:count-->33<!--/v--> versiones del cliente</strong>, desde la <!--v:oldest-->1.20.0<!--/v--> hasta la <!--v:latest-->26.71<!--/v-->, entran al mismo mundo al mismo tiempo,
-				tus plugins de PocketMine-MP 5.x siguen funcionando y actualizar es un solo comando.</p>
+				la mayoría de los plugins de PocketMine-MP 5 funcionan sin cambios y actualizar es un solo comando.</p>
 			<div class="cta">
 				<a class="btn btn-primary" href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/releases/latest/download/PocketMine-Fenix.phar" data-release-download>
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16"/></svg>
@@ -146,7 +146,7 @@
 			</article>
 			<article class="card">
 				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="2" y="0" width="1" height="2" fill="#8C7B72"/><rect x="5" y="0" width="1" height="2" fill="#8C7B72"/><rect x="1" y="2" width="6" height="3" fill="#FF6B1A"/><rect x="3" y="5" width="2" height="3" fill="#D62E1F"/></svg>Plugins de PocketMine-MP 5.x</h3>
-				<p>La misma API de plugins. Los plugins hechos para PocketMine-MP 5 van en <code>plugins/</code> y funcionan tal cual.</p>
+				<p>La misma API de plugins. Van en <code>plugins/</code>; la mayoría funcionan sin cambios y algunos necesitan una actualización.</p>
 			</article>
 			<article class="card">
 				<h3><svg class="ico" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="0" width="2" height="1" fill="#FFE7A3"/><rect x="2" y="1" width="4" height="1" fill="#FFB627"/><rect x="1" y="2" width="6" height="1" fill="#FF6B1A"/><rect x="3" y="3" width="2" height="5" fill="#D62E1F"/></svg>Se actualiza solo</h3>
@@ -179,7 +179,7 @@
 			<li><div class="card"><span class="role">El original</span><h3><a href="https://github.com/pmmp/PocketMine-MP">PocketMine-MP</a></h3><p>El software de servidor y la API de plugins, del equipo de PocketMine y sus colaboradores. Archivado en julio de 2026.</p></div></li>
 			<li><div class="card"><span class="role">La continuación</span><h3><a href="https://github.com/axolotl-pm/PocketMine-MP">Axolotl-PM</a></h3><p>Mantiene vivo y al día PocketMine-MP, y mantiene NetherNet, PHP-Binaries y las bibliotecas de protocolo y datos.</p></div></li>
 			<li><div class="card"><span class="role">El motor multiversión</span><h3><a href="https://github.com/NetherGamesMC/PocketMine-MP">NetherGames</a></h3><p>Axolotl-PM más soporte multiversión: un servidor, muchos protocolos de cliente. Integra cada versión de Axolotl-PM.</p></div></li>
-			<li class="is-fenix"><div class="card"><span class="role">La distribución fácil</span><h3>PocketMine-Fenix</h3><p>El <code>stable</code> de NetherGames más un conjunto pequeño de cambios: instalador, actualizador (<code>updatepm</code>, <code>whatsnew</code>), importación experimental de mundos de Java 1.18+, consola más amigable y documentación bilingüe. La sincronización con upstream está automatizada. <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPSTREAM.md">UPSTREAM.md</a></p></div></li>
+			<li class="is-fenix"><div class="card"><span class="role">La distribución fácil</span><h3>PocketMine-Fenix</h3><p>El <code>stable</code> de NetherGames más un conjunto pequeño de cambios: instalador, actualizador (<code>updatepm</code>, <code>whatsnew</code>), importación experimental de mundos de Java 1.18+, consola más amigable y documentación bilingüe. Las sincronizaciones con upstream se preparan automáticamente y se revisan antes de integrarse. <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPSTREAM.md">UPSTREAM.md</a></p></div></li>
 		</ol>
 	</div>
 </section>
@@ -321,7 +321,7 @@
 		<div class="faq">
 			<details>
 				<summary>¿Funcionan mis plugins de PocketMine-MP?</summary>
-				<div><p>Sí. PocketMine-Fenix mantiene la API de plugins de PocketMine-MP 5.x. Los plugins hechos para PocketMine-MP 5 funcionan tal cual: pon el <code>.phar</code> (o la carpeta del plugin) en <code>plugins/</code> y reinicia.</p></div>
+				<div><p>La mayoría. PocketMine-Fenix mantiene la API de plugins de PocketMine-MP 5: pon el <code>.phar</code> (o la carpeta del plugin) en <code>plugins/</code> y reinicia.</p><p>En diciembre de 2026 revisamos el código de los 675 plugins de API 5 archivados de Poggit: 502 (el 74 %) no usan nada que falte aquí. Esa revisión lee el código, no lo ejecuta, así que prueba primero tus plugins en una copia de tu servidor. Si un error de un plugin detiene el servidor, la consola dice cuál fue.</p></div>
 			</details>
 			<details>
 				<summary>¿En qué se diferencia Fenix del PocketMine-MP de NetherGames?</summary>
@@ -337,7 +337,7 @@
 			</details>
 			<details>
 				<summary>Salió una versión nueva de Minecraft. ¿Qué hago?</summary>
-				<div><p>Espera una versión de Fenix que la soporte, escribe <code>updatepm</code> en la consola (o en el juego como OP) y reinicia. Las versiones nuevas llegan desde upstream: cuando NetherGames soporta una versión, la sincronización automática de Fenix la trae. Mientras tanto, los jugadores con la versión recién salida verán "servidor desactualizado" y todos los demás seguirán jugando. Los servidores en <strong>5.48.0 o anterior</strong> deben reemplazar <code>PocketMine-Fenix.phar</code> a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. <code>updatepm</code> funciona a partir de la versión 5.49.0 de Fenix. Más en <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPDATING.md">UPDATING.md</a>.</p></div>
+				<div><p>Espera una versión de Fenix que la soporte, escribe <code>updatepm</code> en la consola (o en el juego como OP) y reinicia. Las versiones nuevas llegan desde upstream: cuando NetherGames soporta una versión, la siguiente publicación de Fenix la trae. Mientras tanto, los jugadores con la versión recién salida verán "servidor desactualizado" y todos los demás seguirán jugando. Los servidores en <strong>5.48.0 o anterior</strong> deben reemplazar <code>PocketMine-Fenix.phar</code> a mano una vez: el actualizador de las versiones 5.45–5.48 nunca reemplazaba el archivo instalado. <code>updatepm</code> funciona a partir de la versión 5.49.0 de Fenix. Más en <a href="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/UPDATING.md">UPDATING.md</a>.</p></div>
 			</details>
 			<details>
 				<summary>¿Es un servidor vanilla?</summary>

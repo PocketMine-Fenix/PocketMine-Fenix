@@ -54,6 +54,9 @@ automatically (`auto-updater.enabled` in `pocketmine.yml`, on by default).
 
 **Do not delete** your `worlds/`, `players/`, `plugins/` or `pocketmine.yml` folders when updating.
 
+**Copy the `worlds/` folder before you update.** A newer version may save worlds in a newer format, and an older
+version cannot open them afterwards. The copy is what lets you go back.
+
 ### What `updatepm` does, and how to roll back
 
 `updatepm` only installs a release whose `PocketMine-Fenix.phar` matches the SHA-256 digest GitHub
@@ -74,9 +77,17 @@ On Windows a running server's phar cannot be overwritten, so it is moved aside a
 moment and `PocketMine-Fenix.phar` is missing, `start.cmd`, `start.ps1` and `start.sh` put it back
 by themselves (the verified new version if it is there, otherwise the old one) and say so.
 
-The backup is never deleted automatically; the next update after a restart replaces it. To roll
-back: stop the server, delete `PocketMine-Fenix.phar`, rename `PocketMine-Fenix.phar.old` to
-`PocketMine-Fenix.phar`, and start again.
+The backup is never deleted automatically; the next update after a restart replaces it.
+
+**To roll back**, stop the server first. If the start script restarts it in a loop, close the script (Ctrl+C) too.
+Then do one of these:
+
+- Delete `PocketMine-Fenix.phar` and rename `PocketMine-Fenix.phar.old` to `PocketMine-Fenix.phar`.
+- Or install a release by number with the installer files from [INSTALL.md](INSTALL.md), in the server folder:
+  `powershell -ExecutionPolicy Bypass -File install.ps1 -Version 5.49.0` (Windows) or `bash install.sh -v 5.49.0`
+  (Linux/macOS). This also puts back that release's start scripts.
+
+If the newer version already opened your worlds and the older one refuses them, put back the copy of `worlds/`.
 
 `updatepm` and the background download only trust GitHub: the file must come over verified HTTPS from
 GitHub's release hosts and match the SHA-256 digest that GitHub publishes for the release asset. That
@@ -154,7 +165,9 @@ Rules of engagement:
 **¿Dueño de un servidor?** Cuando salga una versión nueva de Minecraft: espera a que aparezca una
 release aquí, descarga el `PocketMine-Fenix.phar` nuevo, reemplaza el archivo viejo y reinicia
 (en 5.48.0 o anterior hay que hacerlo a mano una vez; `updatepm` funciona a partir de la versión 5.49.0 de Fenix).
-Tus mundos y plugins no se tocan. Con `php PocketMine-Fenix.phar --version` ves qué versiones
+Antes de actualizar, copia la carpeta `worlds/`: una versión nueva puede guardar los mundos en un formato que la
+anterior ya no abre. Para volver atrás, para el servidor y ejecuta el instalador con el número de versión, por ejemplo
+`install.ps1 -Version 5.49.0` o `install.sh -v 5.49.0`. Con `php PocketMine-Fenix.phar --version` ves qué versiones
 acepta tu servidor.
 
 **¿Desarrollador?** Las versiones nuevas de Minecraft llegan desde upstream
