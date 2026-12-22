@@ -99,18 +99,16 @@ final class PharStubTmpDirectoryTest extends TestCase{
 		self::assertSame($expected, \pocketmine\server_phar_stub\chooseTmpDirectory("/tmp", "/srv", $free));
 	}
 
-	public function testErrorSaysHowMuchSpaceAndWhere() : void{
+	public function testWarningSaysHowMuchSpaceAndWhere() : void{
 		self::loadStubFunctions();
-		$this->expectException(\RuntimeException::class);
-		$this->expectExceptionMessage("needs about 280 MB of free space to unpack itself. Temporary folder /tmp: 100 MB free. Folder of the phar /srv: not writable.");
+		$this->expectOutputString("Warning: PocketMine-Fenix needs about 280 MB of free space to unpack itself. Temporary folder /tmp: 100 MB free. Folder of the phar /srv: not writable. If it does not start, free up space in one of them.\n");
 
 		\pocketmine\server_phar_stub\chooseTmpDirectory("/tmp", "/srv", fn(string $dir) : float => $dir === "/tmp" ? 100 * self::MB : -1);
 	}
 
-	public function testErrorWhenPhpIniFixesTheTemporaryFolder() : void{
+	public function testWarningWhenPhpIniFixesTheTemporaryFolder() : void{
 		self::loadStubFunctions();
-		$this->expectException(\RuntimeException::class);
-		$this->expectExceptionMessage("change sys_temp_dir in php.ini");
+		$this->expectOutputRegex("/change sys_temp_dir in php.ini/");
 
 		\pocketmine\server_phar_stub\chooseTmpDirectory("/tmp", null, fn(string $dir) : float => 100 * self::MB);
 	}

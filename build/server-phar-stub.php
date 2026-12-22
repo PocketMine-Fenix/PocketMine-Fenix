@@ -173,7 +173,7 @@ function preparePharCache(string $tmpPath, string $pharPath) : string{
 //PocketMine-Fenix: the data of every client version makes unpacking take about 260 MB, and hosting panels often give a
 //100 MB temporary folder. Delete everything about FENIX_SPACE_* once the phar unpacks in less than that.
 const FENIX_SPACE_WANTED = 350 * 1024 * 1024; //with less than this, look for a roomier folder
-const FENIX_SPACE_NEEDED = 280 * 1024 * 1024; //with less than this, do not try
+const FENIX_SPACE_NEEDED = 280 * 1024 * 1024; //with less than this, warn
 
 /**
  * PocketMine-Fenix: bytes free in a folder, -1 if nothing can be written there, INF if the system does not say.
@@ -189,12 +189,11 @@ function freeSpace(string $dir) : float{
 
 /**
  * PocketMine-Fenix: picks where to unpack. A folder beside the phar replaces the temporary folder when the latter is
- * short of space or read-only and the former has more room.
+ * short of space or read-only and the former has more room. When neither has enough, it warns and tries anyway, because
+ * some hosts report the free space wrongly.
  *
  * @param string|null $pharDir null if PHP's temporary folder cannot be changed
  * @phpstan-param \Closure(string) : float $freeSpace
- *
- * @throws \RuntimeException if there is not enough room to unpack
  */
 function chooseTmpDirectory(string $tmpDir, ?string $pharDir, \Closure $freeSpace) : string{
 	$tmpFree = $freeSpace($tmpDir);
@@ -205,11 +204,11 @@ function chooseTmpDirectory(string $tmpDir, ?string $pharDir, \Closure $freeSpac
 	$chosen = $pharDir !== null && $pharFree > $tmpFree ? $pharDir . "/phar-cache" : $tmpDir;
 	if(($chosen === $tmpDir ? $tmpFree : $pharFree) < FENIX_SPACE_NEEDED){
 		$describe = fn(float $free) : string => $free < 0 ? "not writable" : number_format($free / 1024 / 1024) . " MB free";
-		throw new \RuntimeException("PocketMine-Fenix needs about " . (FENIX_SPACE_NEEDED / 1024 / 1024) . " MB of free space to unpack itself. " .
+		echo "Warning: PocketMine-Fenix needs about " . (FENIX_SPACE_NEEDED / 1024 / 1024) . " MB of free space to unpack itself. " .
 			"Temporary folder $tmpDir: " . $describe($tmpFree) . ". " .
 			($pharDir === null ?
-				"Free up space there, or change sys_temp_dir in php.ini." :
-				"Folder of the phar $pharDir: " . $describe($pharFree) . ". Free up space in one of them."));
+				"If it does not start, free up space there, or change sys_temp_dir in php.ini.\n" :
+				"Folder of the phar $pharDir: " . $describe($pharFree) . ". If it does not start, free up space in one of them.\n");
 	}
 	return $chosen;
 }
