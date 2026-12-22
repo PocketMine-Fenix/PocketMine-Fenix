@@ -78,7 +78,8 @@ abstract class Spawnable extends Tile{
 	 *
 	 * @phpstan-return CacheableNbt<CompoundTag>
 	 */
-	final public function getSerializedSpawnCompound(TypeConverter $typeConverter) : CacheableNbt{
+	final public function getSerializedSpawnCompound(?TypeConverter $typeConverter = null) : CacheableNbt{ //PocketMine-Fenix: optional, as in PocketMine-MP
+		$typeConverter ??= TypeConverter::getInstance(); //PocketMine-Fenix: plugins written for PocketMine-MP
 		return $this->spawnCompoundCaches[spl_object_id($typeConverter)] ??= new CacheableNbt($this->getSpawnCompound($typeConverter));
 	}
 

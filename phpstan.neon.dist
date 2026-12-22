@@ -41,6 +41,8 @@ parameters:
 		- tests/plugins/TesterPlugin
 		- tools
 	excludePaths:
+		analyse:
+			- generated/network/mcpe/protocol #PocketMine-Fenix: adjusted copies of library classes, the library checks its own code
 		analyseAndScan:
 			- build/php
 	dynamicConstantNames:
