@@ -33,7 +33,6 @@ use function random_bytes;
 use function sys_get_temp_dir;
 use function unlink;
 use const INF;
-use const NAN;
 use const PHP_INT_MAX;
 
 class ChunkMemoryGuardTest extends TestCase{
@@ -43,65 +42,43 @@ class ChunkMemoryGuardTest extends TestCase{
 		ChunkMemoryGuard::reset();
 	}
 
-	private static function settings(int $start = 55, int $stop = 50, bool $enabled = true) : ChunkMemoryGuardSettings{
-		return new ChunkMemoryGuardSettings($enabled, $start / 100, $stop / 100);
-	}
-
 	public function testStartsAtTheThresholdAndStopsWithAGap() : void{
-		$s = self::settings();
 		$limit = 1024 * self::MB;
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive($s, false, 563 * self::MB, $limit), "below 55% nothing changes");
-		self::assertTrue(ChunkMemoryGuard::shouldBeActive($s, false, 564 * self::MB, $limit), "at 55% (563.2 MB) it starts");
-		self::assertTrue(ChunkMemoryGuard::shouldBeActive($s, true, 540 * self::MB, $limit), "between 50% and 55% it keeps going");
-		self::assertTrue(ChunkMemoryGuard::shouldBeActive($s, true, 512 * self::MB, $limit), "exactly 50% still counts as above");
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive($s, true, 511 * self::MB, $limit), "below 50% it stops");
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive($s, false, 540 * self::MB, $limit), "between the thresholds it does not start");
-	}
-
-	public function testThresholdsFollowTheSettings() : void{
-		$s = self::settings(80, 70);
-		$limit = 1000 * self::MB;
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive($s, false, 790 * self::MB, $limit));
-		self::assertTrue(ChunkMemoryGuard::shouldBeActive($s, false, 800 * self::MB, $limit));
-		self::assertTrue(ChunkMemoryGuard::shouldBeActive($s, true, 700 * self::MB, $limit));
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive($s, true, 699 * self::MB, $limit));
-	}
-
-	public function testOffSwitchMeansNeverActive() : void{
-		$off = self::settings(enabled: false);
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive($off, false, 1000 * self::MB, 1000 * self::MB));
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive($off, true, 1000 * self::MB, 1000 * self::MB));
+		self::assertFalse(ChunkMemoryGuard::shouldBeActive(false, 563 * self::MB, $limit), "below 55% nothing changes");
+		self::assertTrue(ChunkMemoryGuard::shouldBeActive(false, 564 * self::MB, $limit), "at 55% (563.2 MB) it starts");
+		self::assertTrue(ChunkMemoryGuard::shouldBeActive(true, 540 * self::MB, $limit), "between 50% and 55% it keeps going");
+		self::assertTrue(ChunkMemoryGuard::shouldBeActive(true, 512 * self::MB, $limit), "exactly 50% still counts as above");
+		self::assertFalse(ChunkMemoryGuard::shouldBeActive(true, 511 * self::MB, $limit), "below 50% it stops");
+		self::assertFalse(ChunkMemoryGuard::shouldBeActive(false, 540 * self::MB, $limit), "between the thresholds it does not start");
 	}
 
 	public function testNoLimitMeansNeverActive() : void{
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive(self::settings(), false, PHP_INT_MAX, 0));
-		self::assertFalse(ChunkMemoryGuard::shouldBeActive(self::settings(), true, PHP_INT_MAX, 0));
+		self::assertFalse(ChunkMemoryGuard::shouldBeActive(false, PHP_INT_MAX, 0));
+		self::assertFalse(ChunkMemoryGuard::shouldBeActive(true, PHP_INT_MAX, 0));
 	}
 
 	public function testBudgetGrowsWithPressure() : void{
-		$s = self::settings();
 		$limit = 1000 * self::MB;
-		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 500 * self::MB, $limit), "below start (still active between stop and start)");
-		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 550 * self::MB, $limit));
-		self::assertEqualsWithDelta(27.5, ChunkMemoryGuard::budgetMilliseconds($s, 625 * self::MB, $limit), 0.01, "half way between 55% and 70%");
-		self::assertEqualsWithDelta(ChunkMemoryGuard::MAX_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 700 * self::MB, $limit), 0.001);
-		self::assertSame(ChunkMemoryGuard::MAX_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 990 * self::MB, $limit), "capped");
-		self::assertSame(0.0, ChunkMemoryGuard::budgetMilliseconds($s, 990 * self::MB, 0));
+		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds(500 * self::MB, $limit), "below start (still active between stop and start)");
+		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds(550 * self::MB, $limit));
+		self::assertEqualsWithDelta(27.5, ChunkMemoryGuard::budgetMilliseconds(625 * self::MB, $limit), 0.01, "half way between 55% and 70%");
+		self::assertEqualsWithDelta(ChunkMemoryGuard::MAX_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds(700 * self::MB, $limit), 0.001);
+		self::assertSame(ChunkMemoryGuard::MAX_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds(990 * self::MB, $limit), "capped");
+		self::assertSame(0.0, ChunkMemoryGuard::budgetMilliseconds(990 * self::MB, 0));
 	}
 
 	public function testBudgetJumpsWhenAllocatedMemoryNearsTheLimit() : void{
-		$s = self::settings();
 		$limit = 1000 * self::MB;
 		// used memory says "light pressure", but memory_limit is enforced on what PHP allocated
-		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 550 * self::MB, $limit, 799 * self::MB));
-		self::assertSame(ChunkMemoryGuard::EMERGENCY_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 560 * self::MB, $limit, 800 * self::MB));
-		self::assertSame(ChunkMemoryGuard::EMERGENCY_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 900 * self::MB, $limit, 1000 * self::MB));
+		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds(550 * self::MB, $limit, 799 * self::MB));
+		self::assertSame(ChunkMemoryGuard::EMERGENCY_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds(560 * self::MB, $limit, 800 * self::MB));
+		self::assertSame(ChunkMemoryGuard::EMERGENCY_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds(900 * self::MB, $limit, 1000 * self::MB));
 		// near the limit the guard works harder than the highest budget used-memory pressure alone can give (capped)
 		self::assertGreaterThan(
-			ChunkMemoryGuard::budgetMilliseconds($s, 990 * self::MB, $limit),
-			ChunkMemoryGuard::budgetMilliseconds($s, 560 * self::MB, $limit, 800 * self::MB)
+			ChunkMemoryGuard::budgetMilliseconds(990 * self::MB, $limit),
+			ChunkMemoryGuard::budgetMilliseconds(560 * self::MB, $limit, 800 * self::MB)
 		);
-		self::assertSame(0.0, ChunkMemoryGuard::budgetMilliseconds($s, 900 * self::MB, 0, 1000 * self::MB));
+		self::assertSame(0.0, ChunkMemoryGuard::budgetMilliseconds(900 * self::MB, 0, 1000 * self::MB));
 	}
 
 	public function testOnlyChunksNobodyNeedsMayBeUnloaded() : void{
@@ -112,14 +89,6 @@ class ChunkMemoryGuardTest extends TestCase{
 		self::assertFalse(ChunkMemoryGuard::mayUnload(false, false, true, true, false), "locked (async edit or generation)");
 		self::assertFalse(ChunkMemoryGuard::mayUnload(false, false, false, false, true), "autosave off: the changes would be discarded");
 		self::assertFalse(ChunkMemoryGuard::mayUnload(false, false, false, true, null), "not loaded");
-	}
-
-	public function testBudgetCurveMovesWithStartPercent() : void{
-		$s = self::settings(80, 70);
-		$limit = 1000 * self::MB;
-		self::assertSame(ChunkMemoryGuard::MIN_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 800 * self::MB, $limit));
-		self::assertEqualsWithDelta(27.5, ChunkMemoryGuard::budgetMilliseconds($s, 875 * self::MB, $limit), 0.01);
-		self::assertSame(ChunkMemoryGuard::MAX_MS_PER_TICK, ChunkMemoryGuard::budgetMilliseconds($s, 960 * self::MB, $limit));
 	}
 
 	public function testMemoryLimitParsing() : void{
@@ -178,51 +147,40 @@ class ChunkMemoryGuardTest extends TestCase{
 	}
 
 	public function testGraceIsTenSecondsAtTheStartAndOneAtTheEmergencyLevel() : void{
-		$s = self::settings();
 		$limit = 1000 * self::MB;
-		self::assertSame(ChunkMemoryGuard::MAX_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds($s, 550 * self::MB, $limit, 550 * self::MB), "at start-percent");
-		self::assertSame(ChunkMemoryGuard::MAX_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds($s, 510 * self::MB, $limit, 520 * self::MB), "still active between stop and start");
-		self::assertEqualsWithDelta(5.5, ChunkMemoryGuard::graceSeconds($s, 600 * self::MB, $limit, 675 * self::MB), 0.0001, "half way between 55% and 80% allocated");
-		self::assertEqualsWithDelta(1.36, ChunkMemoryGuard::graceSeconds($s, 600 * self::MB, $limit, 790 * self::MB), 0.0001);
-		self::assertEqualsWithDelta(ChunkMemoryGuard::MIN_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds($s, 600 * self::MB, $limit, 800 * self::MB), 0.0001, "at the emergency level");
-		self::assertSame(ChunkMemoryGuard::MIN_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds($s, 900 * self::MB, $limit, 990 * self::MB), "capped");
-		self::assertEqualsWithDelta(5.5, ChunkMemoryGuard::graceSeconds($s, 675 * self::MB, $limit), 0.0001, "without the allocated figure, used memory counts");
+		self::assertSame(ChunkMemoryGuard::MAX_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds(550 * self::MB, $limit, 550 * self::MB), "at the start threshold");
+		self::assertSame(ChunkMemoryGuard::MAX_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds(510 * self::MB, $limit, 520 * self::MB), "still active between stop and start");
+		self::assertEqualsWithDelta(5.5, ChunkMemoryGuard::graceSeconds(600 * self::MB, $limit, 675 * self::MB), 0.0001, "half way between 55% and 80% allocated");
+		self::assertEqualsWithDelta(1.36, ChunkMemoryGuard::graceSeconds(600 * self::MB, $limit, 790 * self::MB), 0.0001);
+		self::assertEqualsWithDelta(ChunkMemoryGuard::MIN_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds(600 * self::MB, $limit, 800 * self::MB), 0.0001, "at the emergency level");
+		self::assertSame(ChunkMemoryGuard::MIN_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds(900 * self::MB, $limit, 990 * self::MB), "capped");
+		self::assertEqualsWithDelta(5.5, ChunkMemoryGuard::graceSeconds(675 * self::MB, $limit), 0.0001, "without the allocated figure, used memory counts");
 	}
 
 	public function testGraceShrinksSteadily() : void{
-		$s = self::settings();
 		$limit = 1000 * self::MB;
 		$previous = INF;
 		for($mb = 550; $mb <= 800; $mb += 5){
-			$grace = ChunkMemoryGuard::graceSeconds($s, $mb * self::MB, $limit, $mb * self::MB);
+			$grace = ChunkMemoryGuard::graceSeconds($mb * self::MB, $limit, $mb * self::MB);
 			self::assertLessThan($previous, $grace, "at $mb MB");
 			self::assertLessThanOrEqual(0.181, $previous === INF ? 0.0 : $previous - $grace, "no jumps (5 MB = 0.18 s)");
 			$previous = $grace;
 		}
 	}
 
-	public function testGraceWithAStartAboveTheEmergencyLevel() : void{
-		$s = self::settings(90, 85);
-		$limit = 1000 * self::MB;
-		self::assertSame(ChunkMemoryGuard::MAX_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds($s, 700 * self::MB, $limit, 790 * self::MB));
-		self::assertSame(ChunkMemoryGuard::MIN_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds($s, 900 * self::MB, $limit, 920 * self::MB));
-		self::assertSame(ChunkMemoryGuard::MAX_GRACE_SECONDS, ChunkMemoryGuard::graceSeconds($s, 900 * self::MB, 0, 920 * self::MB), "no limit");
-	}
-
 	public function testGraceTicks() : void{
-		$s = self::settings();
 		$limit = 1000 * self::MB;
-		self::assertSame(200, ChunkMemoryGuard::graceTicks($s, 550 * self::MB, $limit, 550 * self::MB));
-		self::assertSame(110, ChunkMemoryGuard::graceTicks($s, 600 * self::MB, $limit, 675 * self::MB));
-		self::assertSame(20, ChunkMemoryGuard::graceTicks($s, 600 * self::MB, $limit, 950 * self::MB), "never less than one scan interval");
+		self::assertSame(200, ChunkMemoryGuard::graceTicks(550 * self::MB, $limit, 550 * self::MB));
+		self::assertSame(110, ChunkMemoryGuard::graceTicks(600 * self::MB, $limit, 675 * self::MB));
+		self::assertSame(20, ChunkMemoryGuard::graceTicks(600 * self::MB, $limit, 950 * self::MB), "never less than one scan interval");
 	}
 
 	/**
 	 * Runs step() $ticks times, one tick = 50 ms of $now.
 	 */
-	private static function runTicks(int $ticks, ChunkMemoryGuardSettings $s, int $usedMb, int $allocatedMb, FakeGuardWorlds $worlds, RecordingLogger $logger, float &$now) : void{
+	private static function runTicks(int $ticks, int $usedMb, int $allocatedMb, FakeGuardWorlds $worlds, RecordingLogger $logger, float &$now) : void{
 		for($i = 0; $i < $ticks; $i++){
-			ChunkMemoryGuard::step($s, 1000 * self::MB, $usedMb * self::MB, $allocatedMb * self::MB, $now, $worlds, $logger, fn(string $key, array $params) : string => $key . " " . ($params["unloaded"] ?? ""));
+			ChunkMemoryGuard::step(1000 * self::MB, $usedMb * self::MB, $allocatedMb * self::MB, $now, $worlds, $logger, fn(string $key, array $params) : string => $key . " " . ($params["unloaded"] ?? ""));
 			$now += 0.05;
 		}
 	}
@@ -231,7 +189,7 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds = new FakeGuardWorlds([1 => [1, 2, 3]]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(400, self::settings(), 540, 600, $worlds, $logger, $now);
+		self::runTicks(400, 540, 600, $worlds, $logger, $now);
 		self::assertSame(0, $worlds->scans);
 		self::assertSame([], $worlds->unloaded);
 		self::assertFalse(ChunkMemoryGuard::isActive());
@@ -242,11 +200,11 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds = new FakeGuardWorlds([1 => [1, 2, 3]]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(190, self::settings(), 560, 560, $worlds, $logger, $now);
+		self::runTicks(190, 560, 560, $worlds, $logger, $now);
 		self::assertTrue(ChunkMemoryGuard::isActive());
 		self::assertGreaterThan(5, $worlds->scans, "it scans about once per second");
 		self::assertSame([], $worlds->unloaded, "after 9.5 s nothing is unloaded yet (grace 9.64 s at 56%)");
-		self::runTicks(40, self::settings(), 560, 560, $worlds, $logger, $now);
+		self::runTicks(40, 560, 560, $worlds, $logger, $now);
 		self::assertSame(["1:1", "1:2", "1:3"], $worlds->unloaded, "oldest first, within about 10-11 s");
 		self::assertSame(3, ChunkMemoryGuard::getUnloadedCount());
 	}
@@ -255,9 +213,9 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds = new FakeGuardWorlds([1 => [1], 2 => [5]]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(20, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(20, 600, 850, $worlds, $logger, $now);
 		self::assertSame([], $worlds->unloaded, "one scan only: never on the first sight");
-		self::runTicks(2, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(2, 600, 850, $worlds, $logger, $now);
 		self::assertSame(["1:1", "2:5"], $worlds->unloaded);
 	}
 
@@ -265,9 +223,9 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds = new FakeGuardWorlds([1 => [1, 2]]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(15, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(15, 600, 850, $worlds, $logger, $now);
 		$worlds->inUse[1][2] = true; // a player came back before the next scan
-		self::runTicks(30, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(30, 600, 850, $worlds, $logger, $now);
 		self::assertSame(["1:1"], $worlds->unloaded);
 	}
 
@@ -276,13 +234,13 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds->refuse[1][1] = true;
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(40, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(40, 600, 850, $worlds, $logger, $now);
 		self::assertSame(1, $worlds->attempts, "tried once");
 		self::assertSame(1, ChunkMemoryGuard::getRefusedCount());
-		self::runTicks(500, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(500, 600, 850, $worlds, $logger, $now);
 		self::assertSame(1, $worlds->attempts, "not tried again within 30 s");
 		self::assertArrayHasKey(1, $worlds->lastSkip[1] ?? [], "the scan does not even look at it");
-		self::runTicks(200, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(200, 600, 850, $worlds, $logger, $now);
 		self::assertSame(2, $worlds->attempts, "tried again after 30 s");
 	}
 
@@ -290,30 +248,29 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds = new FakeGuardWorlds([1 => [1]]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(15, self::settings(), 600, 850, $worlds, $logger, $now);
-		self::runTicks(1, self::settings(), 400, 450, $worlds, $logger, $now);
+		self::runTicks(15, 600, 850, $worlds, $logger, $now);
+		self::runTicks(1, 400, 450, $worlds, $logger, $now);
 		self::assertFalse(ChunkMemoryGuard::isActive());
-		self::runTicks(15, self::settings(), 600, 850, $worlds, $logger, $now);
+		self::runTicks(15, 600, 850, $worlds, $logger, $now);
 		self::assertSame([], $worlds->unloaded, "the chunk's unused time started over");
 	}
 
 	public function testOneWarningPerEpisodeThenAnHourlyNotice() : void{
-		$s = self::settings();
 		$worlds = new FakeGuardWorlds([1 => [1, 2, 3]]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(25, $s, 600, 850, $worlds, $logger, $now);
+		self::runTicks(25, 600, 850, $worlds, $logger, $now);
 		self::assertSame([["warning", "pocketmine.fenix.world.memoryGuard 3"]], $logger->lines, "one warning, when chunks are first unloaded early");
 
 		for($minute = 1; $minute < 60; $minute++){
 			$worlds->add(1, 100 + $minute);
 			$now += 58; // + 1.25 s of ticks: still under an hour after 59 rounds
-			self::runTicks(25, $s, 600, 850, $worlds, $logger, $now);
+			self::runTicks(25, 600, 850, $worlds, $logger, $now);
 		}
 		self::assertCount(1, $logger->lines, "nothing more within the hour");
 		$worlds->add(1, 500);
 		$now += 120;
-		self::runTicks(25, $s, 600, 850, $worlds, $logger, $now);
+		self::runTicks(25, 600, 850, $worlds, $logger, $now);
 		self::assertCount(2, $logger->lines);
 		self::assertSame("notice", $logger->lines[1][0], "after an hour: a notice...");
 		self::assertMatchesRegularExpression('/^pocketmine\.fenix\.world\.memoryGuardStill (59|60)$/', $logger->lines[1][1], "...with what was unloaded since the warning");
@@ -321,23 +278,23 @@ class ChunkMemoryGuardTest extends TestCase{
 		// memory hovering around the thresholds: in and out every few seconds is the same episode, so nothing is logged
 		// until the next hourly notice
 		for($i = 0; $i < 300; $i++){
-			self::runTicks(1, $s, 400, 450, $worlds, $logger, $now);
+			self::runTicks(1, 400, 450, $worlds, $logger, $now);
 			$now += 8;
 			$worlds->add(1, 1000 + $i);
-			self::runTicks(45, $s, 600, 850, $worlds, $logger, $now);
+			self::runTicks(45, 600, 850, $worlds, $logger, $now);
 		}
 		self::assertCount(2, $logger->lines, "no message each time it went in and out");
 		$worlds->add(1, 5000);
 		$now += 600;
-		self::runTicks(45, $s, 600, 850, $worlds, $logger, $now);
+		self::runTicks(45, 600, 850, $worlds, $logger, $now);
 		self::assertSame("notice", $logger->lines[2][0]);
 		self::assertMatchesRegularExpression('/^pocketmine\.fenix\.world\.memoryGuardStill 30[0-2]$/', $logger->lines[2][1], "...counting all of it");
 
 		// memory fine for more than ten minutes, then high again: a new episode, a new warning
-		self::runTicks(1, $s, 400, 450, $worlds, $logger, $now);
+		self::runTicks(1, 400, 450, $worlds, $logger, $now);
 		$now += 700;
 		$worlds->add(1, 7000);
-		self::runTicks(45, $s, 600, 850, $worlds, $logger, $now);
+		self::runTicks(45, 600, 850, $worlds, $logger, $now);
 		self::assertSame(["warning", "pocketmine.fenix.world.memoryGuard 1"], $logger->lines[3]);
 		self::assertCount(4, $logger->lines);
 	}
@@ -346,7 +303,7 @@ class ChunkMemoryGuardTest extends TestCase{
 		$worlds = new FakeGuardWorlds([1 => []]);
 		$logger = new RecordingLogger();
 		$now = 1000.0;
-		self::runTicks(400, self::settings(), 700, 900, $worlds, $logger, $now);
+		self::runTicks(400, 700, 900, $worlds, $logger, $now);
 		self::assertTrue(ChunkMemoryGuard::isActive());
 		self::assertSame([], $logger->lines, "memory outside chunks is high: the guard cannot help, so it says nothing");
 	}
@@ -406,77 +363,48 @@ class ChunkMemoryGuardTest extends TestCase{
 		self::assertSame([1 => [3]], $queues);
 	}
 
-	public function testSettingsDefaults() : void{
-		$s = ChunkMemoryGuardSettings::parse(null, null, null);
-		self::assertTrue($s->enabled, "servers whose pocketmine.yml predates the setting get the guard on");
-		self::assertSame(0.55, $s->startFraction);
-		self::assertSame(0.50, $s->stopFraction);
-		self::assertCount(3, $s->problems, "unusable values are reported (fromConfig() never passes null: getProperty() gives the default)");
-
-		$d = ChunkMemoryGuardSettings::parse(true, 55, 50);
-		self::assertSame([], $d->problems);
-		self::assertEquals(ChunkMemoryGuardSettings::defaults(), $d);
+	public function testTheOnlySettingIsOnByDefault() : void{
+		$yml = new Config(Path::join(__DIR__, "../../../../resources/pocketmine.yml"), Config::YAML);
+		self::assertSame(["enabled" => true], $yml->getNested("memory.chunk-memory-guard"));
 	}
 
-	public function testSettingsFromTheCommandLineAreStrings() : void{
-		self::assertFalse(ChunkMemoryGuardSettings::parse("false", "55", "50")->enabled, "(bool) \"false\" would be true");
-		self::assertFalse(ChunkMemoryGuardSettings::parse("0", "55", "50")->enabled);
-		self::assertFalse(ChunkMemoryGuardSettings::parse("off", "55", "50")->enabled);
-		self::assertFalse(ChunkMemoryGuardSettings::parse(false, 55, 50)->enabled);
-		self::assertTrue(ChunkMemoryGuardSettings::parse("on", "55", "50")->enabled);
-		$s = ChunkMemoryGuardSettings::parse("true", " 70 ", "60.5");
-		self::assertSame(0.70, $s->startFraction);
-		self::assertSame(0.605, $s->stopFraction);
-		self::assertSame([], $s->problems);
-	}
-
-	public function testInvalidSettingsFallBackToDefaults() : void{
-		$s = ChunkMemoryGuardSettings::parse("maybe", "lots", 50);
-		self::assertTrue($s->enabled);
-		self::assertSame(0.55, $s->startFraction);
-		self::assertSame([ChunkMemoryGuardSettings::CONFIG_ENABLED, ChunkMemoryGuardSettings::CONFIG_START_PERCENT], $s->problems);
-
-		$s = ChunkMemoryGuardSettings::parse(true, 99, 50);
-		self::assertSame(0.55, $s->startFraction, "above 95% there is no room left to react");
-
-		$s = ChunkMemoryGuardSettings::parse(true, 70, 80);
-		self::assertSame(0.70, $s->startFraction);
-		self::assertSame(0.65, $s->stopFraction, "stop must be below start: the default gap is kept");
-		self::assertSame([ChunkMemoryGuardSettings::CONFIG_STOP_PERCENT], $s->problems);
-
-		$s = ChunkMemoryGuardSettings::parse(true, NAN, INF);
-		self::assertSame(0.55, $s->startFraction, ".nan in YAML");
-		self::assertSame(0.50, $s->stopFraction, ".inf in YAML");
-
-		$s = ChunkMemoryGuardSettings::parse(true, 10, 2);
-		self::assertSame(0.10, $s->startFraction);
-		self::assertSame(0.05, $s->stopFraction);
-	}
-
-	public function testSettingsAreReadFromPocketmineYml() : void{
-		$dir = sys_get_temp_dir();
-		$yml = Path::join($dir, "guard-" . bin2hex(random_bytes(4)) . ".yml");
-		$props = Path::join($dir, "guard-" . bin2hex(random_bytes(4)) . ".properties");
+	/**
+	 * @param mixed[] $yml content of pocketmine.yml
+	 * @phpstan-param array<string, mixed> $yml
+	 */
+	private static function readEnabled(array $yml, RecordingLogger $logger) : bool{
+		$dir = Path::join(sys_get_temp_dir(), "guard-" . bin2hex(random_bytes(4)));
+		$files = [$dir . ".yml", $dir . ".properties"];
 		try{
-			$group = new ServerConfigGroup(
-				new Config($yml, Config::YAML, ["memory" => ["chunk-memory-guard" => ["enabled" => false, "start-percent" => 75, "stop-percent" => 65]]]),
-				new Config($props, Config::PROPERTIES, [])
-			);
-			$s = ChunkMemoryGuardSettings::fromConfig($group);
-			self::assertFalse($s->enabled);
-			self::assertSame(0.75, $s->startFraction);
-			self::assertSame(0.65, $s->stopFraction);
-			self::assertSame([], $s->problems);
-
-			$old = new ServerConfigGroup(new Config($yml . ".old", Config::YAML, ["memory" => ["main-hard-limit" => 1024]]), new Config($props, Config::PROPERTIES, []));
-			$s = ChunkMemoryGuardSettings::fromConfig($old);
-			self::assertEquals(ChunkMemoryGuardSettings::defaults(), $s, "a pocketmine.yml without the keys gets the defaults, without warnings");
+			return ChunkMemoryGuard::readEnabled(new ServerConfigGroup(new Config($files[0], Config::YAML, $yml), new Config($files[1], Config::PROPERTIES, [])), $logger);
 		}finally{
-			foreach([$yml, $yml . ".old", $props] as $f){
-				if(file_exists($f)){
-					unlink($f);
+			foreach($files as $file){
+				if(file_exists($file)){
+					unlink($file);
 				}
 			}
+		}
+	}
+
+	public function testTheSettingIsReadFromPocketmineYml() : void{
+		$logger = new RecordingLogger();
+		foreach([true, 1, "true", "on", "Yes"] as $on){
+			self::assertTrue(self::readEnabled(["memory" => ["chunk-memory-guard" => ["enabled" => $on]]], $logger));
+		}
+		foreach([false, 0, "false", "0", " Off ", "no"] as $off){
+			self::assertFalse(self::readEnabled(["memory" => ["chunk-memory-guard" => ["enabled" => $off]]], $logger), "(bool) \"false\" would be true");
+		}
+		self::assertTrue(self::readEnabled(["memory" => ["main-hard-limit" => 1024]], $logger), "a pocketmine.yml without the setting");
+		self::assertSame([], $logger->lines);
+	}
+
+	public function testAValueThatIsNotUnderstoodIsReported() : void{
+		foreach(["disabled", "flase", "", 2] as $value){
+			$logger = new RecordingLogger();
+			self::assertTrue(self::readEnabled(["memory" => ["chunk-memory-guard" => ["enabled" => $value]]], $logger));
+			self::assertCount(1, $logger->lines);
+			self::assertSame("warning", $logger->lines[0][0]);
+			self::assertStringContainsString("memory.chunk-memory-guard.enabled", $logger->lines[0][1]);
 		}
 	}
 }

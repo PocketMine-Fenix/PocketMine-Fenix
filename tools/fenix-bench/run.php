@@ -185,12 +185,6 @@ function benchmarkSuites() : array{
 			"p10-v40-off" => ["bench" => ["fresh" => "1", "players" => "10", "speed" => "2", "trace" => "1", "entities" => "0", "items" => "0", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
 			"p5-v34-long-off" => ["bench" => ["fresh" => "1", "players" => "5", "speed" => "1.675", "trace" => "1", "entities" => "0", "items" => "0", "measure" => "300", "movement" => "tick"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
 		],
-		// A server that stays above the guard's threshold for good (start-percent 10): players on the fixed world walking
-		// back and forth (turning every 5 s), so chunks leave and re-enter their view all the time. Compare with the guard off.
-		"oom-steady" => [
-			"steady-guard-off" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.enabled" => false]],
-			"steady-guard-always-on" => ["bench" => ["reverse-every" => "100", "trace" => "1"], "yml" => ["memory.chunk-memory-guard.start-percent" => 10, "memory.chunk-memory-guard.stop-percent" => 5]],
-		],
 		// Crash threshold: N players flying apart at V blocks/s over an empty world.
 		"oom-matrix" => [
 			"p1-v10" => ["bench" => ["fresh" => "1", "players" => "1", "speed" => "0.5", "trace" => "1", "entities" => "0", "items" => "0"]],
