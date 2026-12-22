@@ -92,7 +92,9 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/utils/Timezone.php` | 1 line before upstream's `ip-api.com` lookup: `TimezoneFallback::useUtc()` sets UTC and returns, so the lookup never runs |
 | `src/command/defaults/TimingsCommand.php` | 1 line: `TimingsHost::filterMode()`: no upload when `timings.host` is empty or the retired `timings.pmmp.io` |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
-| `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
+| `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD; `LoginErrorBarrier::closeSession()` |
+| `src/network/mcpe/nethernet/NetherNetInterface.php` | `LoginErrorBarrier::closeSession()`: an unexpected error before a login finished closes that connection instead of stopping the server |
+| `src/entity/Skin.php`, `src/network/mcpe/JwtUtils.php`, `NetworkSession.php`, `PacketRateLimiter.php`, `convert/LegacySkinAdapter.php` | input checks copied unchanged from the open pull request axolotl-pm/PocketMine-MP 97 (its `InventoryManager` and `InGamePacketHandler` parts were left out). When upstream merges it, take upstream's version and delete this row |
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |
 | `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
