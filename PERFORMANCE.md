@@ -301,11 +301,11 @@ Walking, riding and normal flight are safe. It takes several players at elytra-a
 same time, far apart, on terrain that was never generated, which is realistic on an open survival server.
 
 **The fix: the chunk memory guard** (`src/fenix/world/ChunkMemoryGuard.php`, on by default). When the memory the main
-thread really uses reaches `start-percent` (55%) of `memory.main-hard-limit`, chunks that no player, plugin or other
+thread really uses reaches 55% of `memory.main-hard-limit`, chunks that no player, plugin or other
 chunk loader holds are unloaded after a **grace time that shrinks with the pressure** instead of 30 seconds: 10 s
-while memory is at `start-percent`, falling in a straight line to 1 s as the memory PHP has *allocated* reaches 80% of
+while memory is at 55%, falling in a straight line to 1 s as the memory PHP has *allocated* reaches 80% of
 the limit (the limit is enforced on allocated memory, which after much chunk churn is up to 40% more than the memory in
-use). Oldest first, taking turns between worlds, until memory is back below `stop-percent` (50%). Per tick it does at
+use). Oldest first, taking turns between worlds, until memory is back below 50%. Per tick it does at
 most 96 unloads (as upstream does) within a time limit that grows with the pressure: 5 ms at 55%, 50 ms from 70%, and
 150 ms once allocated memory reaches 80%. Long ticks are deliberate there: chunk requests and generation are per tick,
 so the server slows down. Chunks are saved as usual and `ChunkUnloadEvent` is fired; a chunk whose unload a plugin
@@ -317,15 +317,14 @@ off. Without a memory limit (`main-hard-limit: 0`) it does nothing; a limit it c
 memory:
   chunk-memory-guard:
     enabled: true        # false: upstream behaviour (also --memory.chunk-memory-guard.enabled=false)
-    start-percent: 55    # 10-95
-    stop-percent: 50     # 5 to start-percent minus 1
 ```
 
-Servers created before 5.50 do not have these lines in their `pocketmine.yml`; the defaults apply. The log says it
+Servers created before 5.50 do not have these lines in their `pocketmine.yml`; the guard is on there too. The 55% and 50%
+are fixed: the `start-percent` and `stop-percent` lines of earlier versions are no longer read and can be deleted. If the
+guard starts too early for a server, raise `memory.main-hard-limit`. The log says it
 once per episode, as a warning, the first time chunks are unloaded early after memory was fine for at least 10 minutes
 (memory hovering around the thresholds counts as one episode), then at most once an hour as a notice while it lasts,
-only if chunks were unloaded since. The text says memory use is high and how to raise `main-hard-limit`, tune the
-thresholds or turn the guard off.
+only if chunks were unloaded since. The text says memory use is high and to raise `main-hard-limit`.
 
 **For plugin developers.** A chunk a plugin reads or edits over several ticks (copying or scanning an area, arena
 snapshots, world-edit style tasks) must be held with a `ChunkLoader` (`World::registerChunkLoader()`) or
@@ -368,9 +367,9 @@ players at 40 blocks/s (per tick) after 86 s with a 50 ms cap and no 80% level: 
 737 MB were in use. That is why the 80% level exists.
 
 **A server that sits above the threshold for good** (many plugins or worlds, so more than 55% of the limit is used
-outside chunks): the guard then stays on. With the graduated grace, near `start-percent` a chunk waits about 10 s
+outside chunks): the guard then stays on. With the graduated grace, near 55% a chunk waits about 10 s
 instead of 30, so the extra cost is small; the measurement below was made with the first version (grace 1-2 s) and
-`start-percent: 10` (always on), 10 players walking back and forth (turning every 5 s) on the fixed world, 45 s, 2 runs
+the threshold lowered to 10% (always on; that version had a setting for it), 10 players walking back and forth (turning every 5 s) on the fixed world, 45 s, 2 runs
 each, so it is the worst case:
 
 | guard | mean ms per tick (2 runs) | p95 ms | worst ms | chunks loaded at the end | chunks re-loaded from disk in 45 s | early unloads | guard time (unload + scan) |
@@ -380,7 +379,7 @@ each, so it is the worst case:
 
 The tick times of the two runs went in opposite directions, so they are within noise; the counts are exact. The cost
 is bounded by how fast players leave and re-enter chunks. Owners who prefer upstream's behaviour set `enabled: false`;
-owners whose plugins legitimately use more memory can raise `start-percent` and `stop-percent` or `main-hard-limit`.
+owners whose plugins legitimately use more memory can raise `main-hard-limit`.
 
 **The very long tick at tick 6000 is autosave, not the guard.** Without the guard, 5 players at 33.5 blocks/s had one
 36.4 s tick in the run above (40.7 s in the earlier per-tick run): it was tick 6000 (`ticks-per.autosave`), with about
@@ -399,7 +398,7 @@ Benchmarks: `php tools/fenix-bench/run.php --work=<new folder> --suite=oom-wall 
 cases above (guard on and off). `--suite=oom-long` is the older regression check, pinned to per-tick movement (two
 5-minute runs; exit code 2 if a run crashes or allocated memory goes over 920 MB for 10 players or 880 MB for 5; the
 bounds date from the first guard version and were not re-measured). `--suite=oom-before` runs those cases with the
-guard off, `--suite=oom-steady` the always-on comparison.
+guard off.
 
 #### Re-check on the final base (32 threads, 2 runs each)
 
@@ -477,7 +476,7 @@ The raw results of every run are in `tools/fenix-bench/results/` (`php tools/fen
   stopped (`/perf profile` also updates the running server's in-memory copy), `getSelected()`.
   `ProfileOverlay::preview($dataPath, $name)` tells what a profile would change without writing anything.
 - Run the benchmark: `php tools/fenix-bench/run.php --work=<new folder outside the repo> --suite=small --cores=4 --interleave`
-  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, and for the memory guard `oom`, `oom-matrix`, `oom-wall`, `oom-long`, `oom-before`, `oom-steady`; `--movement=wall|tick`; `--list` shows
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, and for the memory guard `oom`, `oom-matrix`, `oom-wall`, `oom-long`, `oom-before`; `--movement=wall|tick`; `--list` shows
   the variants). `php tools/fenix-bench/table.php <results.json>` prints a table. The raw results behind this page are
   in `tools/fenix-bench/results/`.
 
@@ -789,12 +788,12 @@ con cohetes o de barca sobre hielo, lejos unos de otros, por terreno nunca gener
 supervivencia de mundo abierto.
 
 **La solución: el guardián de memoria de chunks** (`src/fenix/world/ChunkMemoryGuard.php`, activado por defecto).
-Cuando la memoria que el hilo principal usa de verdad llega a `start-percent` (55%) de `memory.main-hard-limit`, los
+Cuando la memoria que el hilo principal usa de verdad llega al 55% de `memory.main-hard-limit`, los
 chunks que no retiene ningún jugador, plugin ni otro cargador de chunks se descargan tras una **espera que se acorta con
-la presión** en vez de 30 segundos: 10 s mientras la memoria está en `start-percent`, bajando en línea recta hasta 1 s
+la presión** en vez de 30 segundos: 10 s mientras la memoria está en el 55%, bajando en línea recta hasta 1 s
 cuando la memoria que PHP tiene *reservada* llega al 80% del límite (el límite se aplica a la memoria reservada, que
 tras mucho trasiego de chunks es hasta un 40% más que la usada). Los más antiguos primero y por turnos entre mundos,
-hasta volver por debajo de `stop-percent` (50%). En cada tick hace como mucho 96 descargas (como upstream) dentro de un
+hasta volver por debajo del 50%. En cada tick hace como mucho 96 descargas (como upstream) dentro de un
 límite de tiempo que crece con la presión: 5 ms al 55%, 50 ms desde el 70%, y 150 ms en cuanto la memoria reservada
 llega al 80%. Ahí los ticks largos son a propósito: las peticiones de chunks y la generación van por tick, así que el
 servidor va más lento. Los chunks se guardan como siempre y se lanza `ChunkUnloadEvent`; si un plugin cancela la
@@ -807,16 +806,15 @@ dice una vez en el registro.
 memory:
   chunk-memory-guard:
     enabled: true        # false: lo mismo que upstream (también --memory.chunk-memory-guard.enabled=false)
-    start-percent: 55    # 10-95
-    stop-percent: 50     # de 5 a start-percent menos 1
 ```
 
-Los servidores creados antes de la 5.50 no tienen estas líneas en su `pocketmine.yml`; se usan los valores por
-defecto. El registro lo dice una vez por episodio, como aviso, la primera vez que descarga chunks antes de tiempo
+Los servidores creados antes de la 5.50 no tienen estas líneas en su `pocketmine.yml`; ahí el guardián
+también está activado. El 55% y el 50% son fijos: las líneas `start-percent` y `stop-percent` de versiones anteriores ya
+no se leen y se pueden borrar. Si el guardián empieza demasiado pronto en un servidor, sube `memory.main-hard-limit`. El
+registro lo dice una vez por episodio, como aviso, la primera vez que descarga chunks antes de tiempo
 después de que la memoria estuviera bien al menos 10 minutos (la memoria que sube y baja alrededor de los umbrales
 cuenta como un solo episodio), y después como mucho una vez por hora, como nota, mientras dure y solo si descargó
-chunks desde entonces. El texto dice que el uso de memoria está alto y cómo subir `main-hard-limit`, ajustar los
-umbrales o desactivar el guardián.
+chunks desde entonces. El texto dice que el uso de memoria está alto y que subas `main-hard-limit`.
 
 **Para quien desarrolla plugins.** Un chunk que un plugin lee o modifica durante varios ticks (copiar o recorrer una
 zona, instantáneas de arenas, tareas tipo world-edit) debe retenerse con un `ChunkLoader`
@@ -863,9 +861,9 @@ anterior también **se cayó** con 10 jugadores a 40 bloques/s (por tick) a los 
 del 80%: PHP tenía reservados 1022 MB y solo usaba 737 MB. Por eso existe el nivel del 80%.
 
 **Un servidor que se queda por encima del umbral para siempre** (muchos plugins o mundos, de modo que más del 55% del
-límite se usa fuera de los chunks): el guardián se queda activo. Con la espera graduada, cerca de `start-percent` un
+límite se usa fuera de los chunks): el guardián se queda activo. Con la espera graduada, cerca del 55% un
 chunk espera unos 10 s en vez de 30, así que el coste extra es pequeño; la medición de abajo se hizo con la primera
-versión (espera de 1-2 s) y `start-percent: 10` (siempre activo), 10 jugadores andando adelante y atrás (dan la vuelta
+versión (espera de 1-2 s) y el umbral bajado al 10% (siempre activo; esa versión tenía un ajuste para ello), 10 jugadores andando adelante y atrás (dan la vuelta
 cada 5 s) en el mundo fijo, 45 s, 2 ejecuciones cada uno, así que es el peor caso:
 
 | guardián | ms medios por tick (2 ejecuciones) | p95 ms | peor ms | chunks cargados al final | chunks vueltos a cargar del disco en 45 s | descargas antes de tiempo | tiempo del guardián (descargar + buscar) |
@@ -876,7 +874,7 @@ cada 5 s) en el mundo fijo, 45 s, 2 ejecuciones cada uno, así que es el peor ca
 Los tiempos de tick de las dos ejecuciones van en direcciones opuestas, así que están dentro del ruido; los recuentos
 son exactos. El coste está acotado por lo rápido que los jugadores salen de los chunks y vuelven a ellos. Quien prefiera
 el comportamiento de upstream pone `enabled: false`; quien tenga plugins que de verdad usan más memoria puede subir
-`start-percent` y `stop-percent` o `main-hard-limit`.
+`main-hard-limit`.
 
 **El tick larguísimo del tick 6000 es el autoguardado, no el guardián.** Sin el guardián, 5 jugadores a 33,5 bloques/s
 tuvieron un tick de 36,4 s en la ejecución de arriba (40,7 s en la ejecución anterior por tick): era el tick 6000
@@ -896,8 +894,7 @@ Benchmarks: `php tools/fenix-bench/run.php --work=<carpeta nueva> --suite=oom-wa
 a velocidad real de arriba (con y sin guardián). `--suite=oom-long` es la comprobación de regresión anterior, fijada al
 movimiento por tick (dos ejecuciones de 5 minutos; sale con código 2 si una se cae o la memoria reservada pasa de 920 MB
 con 10 jugadores u 880 MB con 5; los límites son de la primera versión del guardián y no se volvieron a medir).
-`--suite=oom-before` ejecuta esos casos con el guardián desactivado y `--suite=oom-steady` la comparación con el
-guardián siempre activo.
+`--suite=oom-before` ejecuta esos casos con el guardián desactivado.
 
 #### Comprobación sobre la base final (32 hilos, 2 ejecuciones cada uno)
 
@@ -985,6 +982,6 @@ los imprime).
   servidor apagado (`/perf profile` además actualiza la copia en memoria del servidor encendido), `getSelected()`.
   `ProfileOverlay::preview($dataPath, $nombre)` dice qué cambiaría un perfil sin escribir nada.
 - Ejecutar el benchmark: `php tools/fenix-bench/run.php --work=<carpeta nueva fuera del repo> --suite=small --cores=4 --interleave`
-  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, y para el guardián de memoria `oom`, `oom-matrix`, `oom-wall`, `oom-long`, `oom-before`, `oom-steady`; `--movement=wall|tick`; `--list` muestra
+  (suites: `settings`, `generation`, `profiles`, `small`, `extra`, `fastgen`, `compression`, `idle`, y para el guardián de memoria `oom`, `oom-matrix`, `oom-wall`, `oom-long`, `oom-before`; `--movement=wall|tick`; `--list` muestra
   las variantes). `php tools/fenix-bench/table.php <results.json>` imprime una tabla. Los datos en bruto de esta página
   están en `tools/fenix-bench/results/`.

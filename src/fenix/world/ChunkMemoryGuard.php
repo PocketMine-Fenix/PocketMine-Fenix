@@ -21,6 +21,7 @@ namespace pocketmine\fenix\world;
 
 use pocketmine\fenix\lang\FenixLanguage;
 use pocketmine\Server;
+use pocketmine\ServerConfigGroup;
 use pocketmine\YmlServerProperties;
 use function array_keys;
 use function array_pop;
@@ -170,7 +171,7 @@ final class ChunkMemoryGuard{
 	 * does nothing at all.
 	 */
 	public static function tick(Server $server) : void{
-		self::$enabled ??= self::isEnabled($server->getConfigGroup()->getProperty(YmlServerProperties::MEMORY_CHUNK_MEMORY_GUARD_ENABLED, true));
+		self::$enabled ??= self::readEnabled($server->getConfigGroup(), $server->getLogger());
 		if(!self::$enabled || !$server->isRunning()){
 			return;
 		}
@@ -252,12 +253,22 @@ final class ChunkMemoryGuard{
 		self::maybeLog($logger, $translate, $now, $used, $limit);
 	}
 
-	/** Reads the setting; values from the command line (--memory.chunk-memory-guard.enabled=false) are strings. */
-	public static function isEnabled(mixed $value) : bool{
+	/**
+	 * Reads the setting; values from the command line (--memory.chunk-memory-guard.enabled=false) are strings. On when the
+	 * value is not understood, with a warning.
+	 */
+	public static function readEnabled(ServerConfigGroup $config, \Logger $logger) : bool{
+		$value = $config->getProperty(YmlServerProperties::MEMORY_CHUNK_MEMORY_GUARD_ENABLED, true);
 		if(is_string($value)){
-			return !in_array(strtolower(trim($value)), ["0", "false", "off", "no"], true);
+			$value = strtolower(trim($value));
 		}
-		return $value !== false && $value !== 0;
+		if(in_array($value, [false, 0, "0", "false", "off", "no"], true)){
+			return false;
+		}
+		if(!in_array($value, [true, 1, "1", "true", "on", "yes"], true)){
+			$logger->warning("pocketmine.yml: invalid value for " . YmlServerProperties::MEMORY_CHUNK_MEMORY_GUARD_ENABLED . " (use true or false); the guard stays on");
+		}
+		return true;
 	}
 
 	/**

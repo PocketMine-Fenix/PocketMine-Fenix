@@ -30,9 +30,10 @@ use function spl_object_id;
  * where nothing can react (most subchunks are plain stone). This leaves those out.
  *
  * A subchunk is kept when its palette has a block that ticks randomly, so it may be kept without need (the palette can
- * list blocks that are gone) but it is never left out wrongly. The answer is remembered until a block of the chunk or the
- * world's list of random-tick blocks changes, and for at most MAX_AGE_NS: that covers changes the chunk does not
- * report (written straight into a SubChunk, or saved before the next tick).
+ * list blocks that are gone). The answer is remembered until a block of the chunk or the world's list of random-tick
+ * blocks changes, and for at most MAX_AGE_NS. Changes the chunk does not report here (written straight into a SubChunk,
+ * even if the plugin then sets DIRTY_FLAG_BLOCKS, or saved before the next tick) are only noticed when it expires, so a
+ * new random-tick block may wait up to 1 second for its first chance to tick.
  *
  * Can be deleted when upstream itself skips subchunks without random-tick blocks.
  */

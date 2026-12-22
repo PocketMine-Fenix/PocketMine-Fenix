@@ -20,12 +20,18 @@ declare(strict_types=1);
 namespace pocketmine\fenix\world;
 
 use PHPUnit\Framework\TestCase;
+use pocketmine\ServerConfigGroup;
 use pocketmine\utils\Config;
 use Symfony\Component\Filesystem\Path;
 use function array_filter;
 use function array_values;
+use function bin2hex;
+use function file_exists;
 use function in_array;
 use function is_string;
+use function random_bytes;
+use function sys_get_temp_dir;
+use function unlink;
 use const INF;
 use const PHP_INT_MAX;
 
@@ -362,12 +368,43 @@ class ChunkMemoryGuardTest extends TestCase{
 		self::assertSame(["enabled" => true], $yml->getNested("memory.chunk-memory-guard"));
 	}
 
-	public function testTheSettingIsOnUnlessSwitchedOff() : void{
-		foreach([true, 1, "true", "on", "", null] as $on){
-			self::assertTrue(ChunkMemoryGuard::isEnabled($on));
+	/**
+	 * @param mixed[] $yml content of pocketmine.yml
+	 * @phpstan-param array<string, mixed> $yml
+	 */
+	private static function readEnabled(array $yml, RecordingLogger $logger) : bool{
+		$dir = Path::join(sys_get_temp_dir(), "guard-" . bin2hex(random_bytes(4)));
+		$files = [$dir . ".yml", $dir . ".properties"];
+		try{
+			return ChunkMemoryGuard::readEnabled(new ServerConfigGroup(new Config($files[0], Config::YAML, $yml), new Config($files[1], Config::PROPERTIES, [])), $logger);
+		}finally{
+			foreach($files as $file){
+				if(file_exists($file)){
+					unlink($file);
+				}
+			}
+		}
+	}
+
+	public function testTheSettingIsReadFromPocketmineYml() : void{
+		$logger = new RecordingLogger();
+		foreach([true, 1, "true", "on", "Yes"] as $on){
+			self::assertTrue(self::readEnabled(["memory" => ["chunk-memory-guard" => ["enabled" => $on]]], $logger));
 		}
 		foreach([false, 0, "false", "0", " Off ", "no"] as $off){
-			self::assertFalse(ChunkMemoryGuard::isEnabled($off), "(bool) \"false\" would be true");
+			self::assertFalse(self::readEnabled(["memory" => ["chunk-memory-guard" => ["enabled" => $off]]], $logger), "(bool) \"false\" would be true");
+		}
+		self::assertTrue(self::readEnabled(["memory" => ["main-hard-limit" => 1024]], $logger), "a pocketmine.yml without the setting");
+		self::assertSame([], $logger->lines);
+	}
+
+	public function testAValueThatIsNotUnderstoodIsReported() : void{
+		foreach(["disabled", "flase", "", 2] as $value){
+			$logger = new RecordingLogger();
+			self::assertTrue(self::readEnabled(["memory" => ["chunk-memory-guard" => ["enabled" => $value]]], $logger));
+			self::assertCount(1, $logger->lines);
+			self::assertSame("warning", $logger->lines[0][0]);
+			self::assertStringContainsString("memory.chunk-memory-guard.enabled", $logger->lines[0][1]);
 		}
 	}
 }
