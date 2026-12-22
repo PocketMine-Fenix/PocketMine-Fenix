@@ -46,7 +46,7 @@ final class LegacyBlockUpdatePacket extends UpdateBlockPacket{
 	 * @phpstan-param array<string, Tag> $fakeStateProperties
 	 */
 	public static function fromState(BlockPosition $blockPosition, int $internalStateId, array $fakeStateProperties = []) : self{
-		$result = new self;
+		$result = new self();
 		$result->blockPosition = $blockPosition;
 		$result->internalStateId = $internalStateId;
 		$result->fakeStateProperties = $fakeStateProperties;

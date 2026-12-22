@@ -36,7 +36,7 @@ final class LegacyBlockTilePacket extends BlockActorDataPacket{
 	private CacheableNbt $defaultNbt;
 
 	public static function fromTile(BlockPosition $blockPosition, Spawnable $tile) : self{
-		$result = new self;
+		$result = new self();
 		$result->blockPosition = $blockPosition;
 		$result->tile = $tile;
 		$result->nbt = $result->defaultNbt = $tile->getSerializedSpawnCompound(TypeConverter::getInstance());
