@@ -58,6 +58,11 @@ use function trim;
  * worlds, every tick within a budget (UNLOADS_PER_TICK chunks and a time that grows with the pressure, much more when
  * the allocated memory nears the limit), and it stops below STOP_FRACTION.
  *
+ * Unloading alone is not enough for many fast players: new chunks can be generated faster than old ones can be saved.
+ * So from BRAKE_START_FRACTION on, World works on one chunk population at a time (populationLimit()) until the memory
+ * is below BRAKE_STOP_FRACTION again: new terrain appears later instead of the server running out of memory. Generators
+ * that work on the main thread (flat and void worlds) finish at once and are not slowed down.
+ *
  * Unloads go through World::unloadChunk(), so chunks are saved and ChunkUnloadEvent is fired as usual (an exception
  * from saving or from a plugin propagates exactly as it does from upstream's own unloads); a chunk whose unload a
  * plugin cancels is left alone for REFUSED_RETRY_TICKS. Never touched: chunks with a chunk loader (players,
@@ -77,6 +82,19 @@ final class ChunkMemoryGuard{
 	 */
 	public const START_FRACTION = 0.55;
 	public const STOP_FRACTION = 0.50;
+	/**
+	 * The same for the brake on new terrain (populationLimit()). It is above what the unloads settle at when they can
+	 * keep up, so it only acts when they cannot.
+	 */
+	public const BRAKE_START_FRACTION = 0.65;
+	public const BRAKE_STOP_FRACTION = 0.60;
+	/**
+	 * World goes on with its queue only when a population ends. With 32 places that hardly ever matters; with one, a plugin
+	 * could stop the queue for good (it discards the chunk that is being populated, or locks a chunk next to the one that
+	 * is waiting) or keep the place for itself (it orders one chunk after the other). So once the brake has been used,
+	 * every world goes on with its queue every SCAN_EVERY_TICKS as well, with this many places while the brake is on.
+	 */
+	public const BRAKE_PLACES_PER_SCAN = 8;
 	/** At most this many unloads per tick (the same number World::unloadChunks() allows)... */
 	public const UNLOADS_PER_TICK = 96;
 	/**
@@ -129,6 +147,10 @@ final class ChunkMemoryGuard{
 	private static ?bool $enabled = null;
 	private static ?ChunkMemoryGuardWorlds $worlds = null;
 	private static bool $active = false;
+	private static bool $braking = false;
+	/** the brake was used since the start: requests may be waiting in the queue of a world */
+	private static bool $brakeUsed = false;
+	private static bool $continuingQueues = false;
 	private static int $ticks = 0;
 	private static int $lastScan = -self::SCAN_EVERY_TICKS;
 	/**
@@ -206,6 +228,11 @@ final class ChunkMemoryGuard{
 	 */
 	public static function step(int $limit, int $used, int $allocated, float $now, ChunkMemoryGuardWorlds $worlds, \Logger $logger, \Closure $translate) : void{
 		++self::$ticks;
+		self::$braking = self::shouldBrake(self::$braking, $used, $limit);
+		self::$brakeUsed = self::$brakeUsed || self::$braking;
+		if(self::$brakeUsed && self::$ticks % self::SCAN_EVERY_TICKS === 0){
+			self::continueQueues($worlds);
+		}
 		$active = self::shouldBeActive(self::$active, $used, $limit);
 		if($active !== self::$active){
 			self::$active = $active;
@@ -254,6 +281,31 @@ final class ChunkMemoryGuard{
 	}
 
 	/**
+	 * How many chunk populations a world may work on at once: what chunk-generation.population-queue-size says, or one
+	 * while the brake is on (see BRAKE_PLACES_PER_SCAN for the exception).
+	 *
+	 * @param int $waiting for a new request, how many are already waiting: while the brake is on they go first
+	 */
+	public static function populationLimit(int $configured, int $waiting = 0) : int{
+		if(!self::$braking){
+			return $configured;
+		}
+		if(self::$continuingQueues){
+			return min(self::BRAKE_PLACES_PER_SCAN, $configured);
+		}
+		return $waiting > 0 ? 0 : min(1, $configured);
+	}
+
+	private static function continueQueues(ChunkMemoryGuardWorlds $worlds) : void{
+		self::$continuingQueues = true;
+		try{
+			$worlds->continuePopulation();
+		}finally{
+			self::$continuingQueues = false;
+		}
+	}
+
+	/**
 	 * Reads the setting; values from the command line (--memory.chunk-memory-guard.enabled=false) are strings. On when the
 	 * value is not understood, with a warning.
 	 */
@@ -275,8 +327,8 @@ final class ChunkMemoryGuard{
 	 * @phpstan-param \Closure(string, array<string, string>) : string $translate
 	 */
 	private static function maybeLog(\Logger $logger, \Closure $translate, float $now, int $used, int $limit) : void{
-		if(self::$unloadedSinceMessage === 0){
-			return; // nothing unloaded early since the last message (memory outside chunks is high): nothing to say
+		if(self::$unloadedSinceMessage === 0 && (self::$episodeLogged || !self::$braking)){
+			return; // nothing unloaded early since the last message (memory outside chunks is high) and no new brake: nothing to say
 		}
 		$params = [
 			"used" => (string) intdiv($used, 1048576),
@@ -459,6 +511,16 @@ final class ChunkMemoryGuard{
 	}
 
 	/**
+	 * As shouldBeActive(), for the brake on new terrain.
+	 */
+	public static function shouldBrake(bool $braking, int $usedBytes, int $limitBytes) : bool{
+		if($limitBytes <= 0){
+			return false;
+		}
+		return $usedBytes >= $limitBytes * ($braking ? self::BRAKE_STOP_FRACTION : self::BRAKE_START_FRACTION);
+	}
+
+	/**
 	 * The PHP memory limit of the main thread in bytes (PocketMine sets it from memory.main-hard-limit as "<n>M", or -1
 	 * for no limit); 0 when unlimited or not understood. tick() logs once when a limit is set but not understood.
 	 */
@@ -520,6 +582,9 @@ final class ChunkMemoryGuard{
 		self::$enabled = null;
 		self::$worlds = null;
 		self::$active = false;
+		self::$braking = false;
+		self::$brakeUsed = false;
+		self::$continuingQueues = false;
 		self::$ticks = 0;
 		self::$lastScan = -self::SCAN_EVERY_TICKS;
 		self::$queues = [];
