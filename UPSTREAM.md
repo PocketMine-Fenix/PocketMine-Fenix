@@ -93,6 +93,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/command/defaults/TimingsCommand.php` | 1 line: `TimingsHost::filterMode()`: no upload when `timings.host` is empty or the retired `timings.pmmp.io` |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
+| `src/network/mcpe/raklib/RakLibTransport.php` | the "RakNet is deprecated, use NetherNet instead" warning is logged at DEBUG |
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |
 | `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
@@ -256,7 +257,11 @@ Current clients (verified with 26.65 on Windows) join IP servers only over **Net
 pings but those clients never connect. NetherNet needs the `webrtc` PHP extension, shipped by the
 [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases) builds (verified:
 release `php-build-42`, PHP 8.4.28). Keep upstream's default `transport.name: nethernet,raknet`;
-RakNet still serves older clients. Without the extension, PocketMine-Fenix logs an ERROR block at
+RakNet still serves older clients: they cannot use NetherNet at all, so a multi-version server needs both. Upstream
+warns at every start that RakNet is deprecated and tells owners to use NetherNet instead; Fenix logs that at DEBUG.
+When a sync removes `src/network/mcpe/raklib/`, do not drop those clients: transports are pluggable
+(`Network::registerTransport()`), so move the folder to `src/fenix/network/` and register it from `FenixHooks`.
+Without the extension, PocketMine-Fenix logs an ERROR block at
 startup (`src/fenix/network/NetherNetCheck.php`) instead of failing silently.
 
 Troubleshooting a client that cannot join:

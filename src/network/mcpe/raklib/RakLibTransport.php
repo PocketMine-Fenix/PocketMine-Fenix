@@ -64,7 +64,7 @@ final class RakLibTransport implements Transport{
 		EntityEventBroadcaster $entityEventBroadcaster,
 		TypeConverter $typeConverter
 	) : array{
-		$this->server->getLogger()->warning($this->server->getLanguage()->translate(KnownTranslationFactory::pocketmine_server_raknet_deprecated()));
+		$this->server->getLogger()->debug($this->server->getLanguage()->translate(KnownTranslationFactory::pocketmine_server_raknet_deprecated())); //PocketMine-Fenix: was a warning, but older clients can only join over RakNet, so owners must keep it
 
 		$interfaces = [new RakLibInterface($this->server, $this->server->getIp(), $this->server->getPort(), false, $packetBroadcaster, $entityEventBroadcaster, $typeConverter)];
 		if($this->server->getConfigGroup()->getConfigBool(ServerProperties::ENABLE_IPV6, true)){
