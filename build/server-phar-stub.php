@@ -32,6 +32,7 @@ use function fclose;
 use function fflush;
 use function flock;
 use function fopen;
+use function function_exists;
 use function fwrite;
 use function getenv;
 use function getmypid;
@@ -106,6 +107,9 @@ function cleanupPharCache(string $tmpPath) : void{
 			unlink($lockFilePath);
 			unlink($baseTmpPath . ".tar");
 			unlink($baseTmpPath);
+			if(is_file($baseTmpPath . ".phar")){ //PocketMine-Fenix: left when unpacking was interrupted
+				unlink($baseTmpPath . ".phar");
+			}
 			echo "Deleted stale phar cache at $baseTmpPath\n";
 		}else{
 			$pid = stream_get_contents($file);
@@ -178,7 +182,8 @@ function freeSpace(string $dir) : float{
 	if(!is_dir($dir) || !is_writable($dir)){
 		return -1;
 	}
-	$free = @disk_free_space($dir);
+	//hosts may disable the function, which makes it undefined
+	$free = function_exists('disk_free_space') ? @disk_free_space($dir) : false;
 	return $free === false ? INF : $free;
 }
 
@@ -230,13 +235,15 @@ function useTmpDirectoryWithRoom(string $pharPath) : void{
 			cleanupPharCache($cache);
 		}
 	};
+	//our own leftovers must not count as used space
+	$cleanup("$pharDir/phar-cache");
 	if(freeSpace($tmpDir) < FENIX_SPACE_WANTED){
-		$cleanup($tmpDir); //our own leftovers must not count as used space
+		$cleanup($tmpDir);
 	}
 
-	$chosen = chooseTmpDirectory($tmpDir, $ini === "" ? $pharDir : null, fn(string $dir) => freeSpace($dir));
+	$canChange = $ini === "" && function_exists('putenv'); //hosts may disable putenv()
+	$chosen = chooseTmpDirectory($tmpDir, $canChange ? $pharDir : null, fn(string $dir) => freeSpace($dir));
 	if($chosen === $tmpDir){
-		$cleanup("$pharDir/phar-cache"); //left by an earlier start that needed it
 		return;
 	}
 	if(!@mkdir($chosen) && !is_dir($chosen)){

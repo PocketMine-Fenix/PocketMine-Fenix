@@ -4,7 +4,7 @@
 #
 #A run counts an upstream commit as handled only when it is merged, or when an open pull request or issue says it is
 #waiting. A sync branch alone does not count: the next run tells somebody about that branch without rebuilding it.
-#The run is red when nobody could be told.
+#When a run fails, the "report" job opens an issue about that and closes it after a run that works.
 #
 #Security: the "merge" job handles untrusted upstream content (commits, the version string in VersionInfo.php, file
 #names) with a read-only token. Values reach scripts only through environment variables and are validated. Upstream's
@@ -104,6 +104,13 @@ jobs:
             elif git rev-parse --verify --quiet "refs/remotes/origin/$branch" > /dev/null; then
               echo "A sync branch exists, but nobody was told about it."
               exists=true
+            fi
+            #squash and rebase merges leave the upstream commit out of the history, so it does not look merged
+            merged=$(gh pr list --repo "$REPOSITORY" --state merged --base "$BASE_BRANCH" --head "$branch" --json number,isCrossRepository \
+              --jq ".[] | select(.isCrossRepository | not) | .number")
+            if [ -n "$merged" ]; then
+              echo "::warning::Pull request $merged was squashed or rebased: $BASE_BRANCH has its changes but not upstream's history, so the next sync will conflict. Use \"Create a merge commit\" for sync pull requests."
+              needed=false
             fi
           fi
           {
@@ -261,22 +268,32 @@ jobs:
             fi
 
             #the token goes in a header for this one command, never into the URL, the remote or the checkout
-            auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-            echo "::add-mask::$auth"
-            if ! git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push "https://github.com/${REPOSITORY}.git" "$ref:$ref"; then
-              #without workflow changes the cause is unknown (network, GitHub): fail, and the next run tries again
-              if [ ! -s "$RUNNER_TEMP/sync/github-changes.txt" ]; then
-                exit 1
+            push() { #$1: token
+              local auth
+              auth=$(printf 'x-access-token:%s' "$1" | base64 -w0)
+              echo "::add-mask::$auth"
+              git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push "https://github.com/${REPOSITORY}.git" "$ref:$ref"
+            }
+            if ! push "$GH_TOKEN"; then
+              if [ "$GH_TOKEN" != "$OWN_TOKEN" ] && push "$OWN_TOKEN"; then
+                echo "::warning::The push with UPSTREAM_SYNC_TOKEN was refused (it may have expired); this run's own token worked"
+                GH_TOKEN="$OWN_TOKEN"
+              else
+                problem="The branch could not be pushed, so it is not on GitHub. If UPSTREAM_SYNC_TOKEN is set, it may have expired."
+                if [ -s "$RUNNER_TEMP/sync/github-changes.txt" ]; then
+                  problem="$problem Upstream commits change workflow files, which GitHub only accepts from a token with the workflows permission: set UPSTREAM_SYNC_TOKEN (see UPSTREAM.md), or merge and push by hand."
+                fi
+                echo "::warning::$problem"
               fi
-              problem="The branch could not be pushed. Upstream commits change workflow files, which GitHub only accepts from a token with the workflows permission: set UPSTREAM_SYNC_TOKEN (see UPSTREAM.md), or merge and push by hand."
-              echo "::warning::$problem"
             fi
           fi
 
-          if [ -n "$CONFLICTS" ]; then
+          conflicts_note="Unless somebody has fixed them since, they contain conflict markers, which must be fixed on this branch before merging:"
+          if [ -n "$problem" ]; then
+            conflicts_note="They have to be resolved in the merge by hand:"
+            ci="To merge by hand, follow \"Syncing upstream (manual procedure)\" in UPSTREAM.md."
+          elif [ -n "$CONFLICTS" ]; then
             ci="CI was not started because of the conflicts. Once they are fixed, run it on \`$BRANCH\` (Actions -> CI -> Run workflow)."
-          elif [ -n "$problem" ]; then
-            ci="CI was not started."
           #a branch from an earlier run may have been edited since: its workflows must still be BASE_BRANCH's
           elif git diff --quiet "$(git merge-base "origin/$BASE_BRANCH" "$ref")" "$ref" -- .github \
               && GH_TOKEN="$OWN_TOKEN" gh workflow run main.yml --repo "$REPOSITORY" --ref "$BRANCH" \
@@ -295,12 +312,12 @@ jobs:
             echo "Automated merge of [NetherGamesMC/PocketMine-MP@${UPSTREAM_SHA:0:12}](https://github.com/NetherGamesMC/PocketMine-MP/commit/$UPSTREAM_SHA) (VersionInfo $UPSTREAM_VERSION) into \`$BASE_BRANCH\`. If an older upstream-sync pull request is still open, close it in favour of this one."
             echo
             if [ -n "$CONFLICTS" ]; then
-              echo "**These files had conflicts. Unless somebody has fixed them since, they contain conflict markers, which must be fixed on this branch before merging:**"
+              echo "**These files had conflicts. $conflicts_note**"
               for f in $CONFLICTS; do echo "- \`$f\`"; done
               echo
             fi
             if [ -s "$RUNNER_TEMP/sync/github-changes.txt" ]; then
-              echo "**Upstream changed these files under \`.github/\`. They were not taken: this branch keeps \`$BASE_BRANCH\`'s \`.github/\`. Review them and port what Fenix needs by hand:**"
+              echo "**Upstream changed these files under \`.github/\`. They are never taken automatically. Review them and port what Fenix needs by hand:**"
               while IFS=$'\t' read -r status path; do
                 if [[ "$status" =~ ^[ADMT]$ && "$path" =~ ^[A-Za-z0-9._/-]+$ ]]; then
                   echo "- \`$status\` [\`$path\`](https://github.com/NetherGamesMC/PocketMine-MP/blob/$UPSTREAM_SHA/$path)"
@@ -312,21 +329,28 @@ jobs:
             fi
             echo "$ci"
             echo "Before merging, read what upstream changed and follow the checklist in UPSTREAM.md (composer install, composer update-codegen, gates, boot test)."
+            echo "**Merge the pull request with \"Create a merge commit\", not squash or rebase:** those lose upstream's history, and the next sync conflicts."
             echo "This workflow never merges, tags or releases anything."
           } > "$RUNNER_TEMP/pr-body.md"
 
+          prefix="Upstream sync waiting: "
+          number=$(GH_TOKEN="$OWN_TOKEN" gh api "repos/$REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "[.[] | select(.pull_request | not) | select(.title | startswith(\"$prefix\"))] | .[0].number // empty")
           if [ -z "$problem" ]; then
             if gh pr create --repo "$REPOSITORY" --draft --base "$BASE_BRANCH" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"; then
+              if [ -n "$number" ]; then
+                GH_TOKEN="$OWN_TOKEN" gh issue close "$number" --repo "$REPOSITORY" --comment "Replaced by the pull request for \`$BRANCH\`." \
+                  || echo "::warning::Issue $number is out of date but could not be closed"
+              fi
               exit 0
             fi
-            problem="The pull request could not be created. If GitHub Actions is not allowed to create pull requests here, enable it in Settings -> Actions. To open it by hand: https://github.com/$REPOSITORY/compare/$BASE_BRANCH...$BRANCH?expand=1"
+            problem="The pull request could not be created. If GitHub Actions is not allowed to create pull requests here, enable it in Settings -> Actions. If UPSTREAM_SYNC_TOKEN is set, it may have expired. To open it by hand: https://github.com/$REPOSITORY/compare/$BASE_BRANCH...$BRANCH?expand=1"
             echo "::warning::$problem"
           fi
 
           #tell through an issue instead: the one that is already open, or a new one. It has to be opened by
           #github-actions[bot] (OWN_TOKEN): the merge job ignores anybody else's
           export GH_TOKEN="$OWN_TOKEN"
-          prefix="Upstream sync waiting: "
           {
             echo "$problem"
             echo
@@ -334,8 +358,6 @@ jobs:
             echo
             echo "Close this issue once upstream is merged. If it is closed earlier, the next run tries again."
           } > "$RUNNER_TEMP/issue-body.md"
-          number=$(gh api "repos/$REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
-            --jq "[.[] | select(.pull_request | not) | select(.title | startswith(\"$prefix\"))] | .[0].number // empty")
           if [ -n "$number" ]; then
             gh issue edit "$number" --repo "$REPOSITORY" --title "$prefix$title" --body-file "$RUNNER_TEMP/issue-body.md"
             #editing notifies nobody; a comment does
@@ -343,4 +365,30 @@ jobs:
               || echo "::warning::The issue was updated but could not be commented on"
           else
             gh issue create --repo "$REPOSITORY" --title "$prefix$title" --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+  report:
+    name: Tell a maintainer when the sync fails
+    needs: [merge, publish]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open or close the issue about failed runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Upstream sync failed"
+          number=$(gh api "repos/$REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "[.[] | select(.pull_request | not) | select(.title == \"$title\")] | .[0].number // empty")
+          if [ "$FAILED" = true ] && [ -z "$number" ]; then
+            gh issue create --repo "$REPOSITORY" --title "$title" \
+              --body "The upstream sync stopped with an error, so new upstream commits may be waiting: $RUN_URL. It runs again every six hours, and this issue is closed after a run that works. To sync by hand, see UPSTREAM.md."
+          elif [ "$FAILED" != true ] && [ -n "$number" ]; then
+            gh issue close "$number" --repo "$REPOSITORY" --comment "This run worked: $RUN_URL"
           fi

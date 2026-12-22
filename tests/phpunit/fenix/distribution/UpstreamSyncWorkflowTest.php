@@ -72,10 +72,12 @@ printf '%s|%s\n' "$GH_TOKEN" "$*" >> "$GH_STATE/calls"
 args=("$@")
 title=""
 head=""
+state=""
 for ((i = 0; i < $#; i++)); do
 	case "${args[i]}" in
 		--title) title="${args[i + 1]}" ;;
 		--head) head="${args[i + 1]}" ;;
+		--state) state="${args[i + 1]}" ;;
 		--body-file) cp "${args[i + 1]}" "$GH_STATE/body" ;;
 	esac
 done
@@ -84,12 +86,17 @@ open() { # $1 file holding "head title", $2 number, $3 filter
 	[ -e "$1" ] || return 0
 	read -r itsHead itsTitle < "$1"
 	sha=$(printf '%s' "$3" | sed -n 's/.*contains("\([0-9a-f]*\)").*/\1/p')
-	if [[ "$3" == *startswith* || "$3" == *"\"$itsHead\""* || ( -n "$sha" && "$itsTitle" == *"$sha"* ) ]]; then
+	if [[ ( "$3" == *startswith* && "$itsTitle" == "Upstream sync waiting: "* ) || "$3" == *".title == \"$itsTitle\""* || "$3" == *"\"$itsHead\""* || ( -n "$sha" && "$itsTitle" == *"$sha"* ) ]]; then
 		echo "$2"
 	fi
 }
 case "$1 $2" in
-	"pr list") open "$GH_STATE/pr" 7 "${args[$# - 1]}" ;;
+	"pr list")
+		if [ "$state" = merged ]; then
+			if [ "$(cat "$GH_STATE/merged" 2> /dev/null)" = "$head" ]; then echo 5; fi
+			exit
+		fi
+		open "$GH_STATE/pr" 7 "${args[$# - 1]}" ;;
 	"api "*) open "$GH_STATE/issue" 12 "${args[$# - 1]}" ;;
 	"pr create")
 		if [ -e "$GH_STATE/refuse-pr" ]; then
@@ -98,6 +105,7 @@ case "$1 $2" in
 		fi
 		echo "$head $title" > "$GH_STATE/pr" ;;
 	"issue create" | "issue edit") echo "- $title" > "$GH_STATE/issue" ;;
+	"issue close") rm "$GH_STATE/issue" ;;
 	"issue comment" | "workflow run") ;;
 	*) echo "unexpected gh call: $*" >&2; exit 2 ;;
 esac
@@ -251,6 +259,75 @@ SH;
 		self::assertCount(2, $this->ghCalls("workflow run"));
 	}
 
+	public function testRefusedPushIsReportedWhateverTheCause() : void{
+		$fenix = "$this->dir/fenix";
+		$this->write($fenix, "file.txt", "fenix\n");
+		$this->commit($fenix, "fenix changes the file");
+		$this->git($fenix, "push", "-q", "origin", "next");
+		$this->write("$this->dir/origin.git", "hooks/pre-receive", "#!/bin/sh\nexit 1\n");
+		chmod("$this->dir/origin.git/hooks/pre-receive", 0755);
+		$this->write("$this->dir/upstream", "file.txt", "upstream\n");
+		$this->commit("$this->dir/upstream", "no workflow change");
+
+		$this->sync();
+
+		self::assertStringStartsWith("- Upstream sync waiting: [conflicts]", $this->state("issue"));
+		$body = $this->state("body");
+		self::assertStringContainsString("it may have expired", $body);
+		self::assertStringContainsString("- `file.txt`", $body);
+		self::assertStringContainsString("manual procedure", $body);
+		self::assertStringNotContainsString("workflows permission", $body);
+		self::assertStringNotContainsString("on this branch", $body, "there is no branch on GitHub");
+		self::assertStringNotContainsString("Run workflow", $body);
+
+		//a refused UPSTREAM_SYNC_TOKEN: the second attempt, with the run's own token, works
+		$this->write("$this->dir/origin.git", "hooks/pre-receive", "#!/bin/sh\n[ -e refused ] && exit 0\ntouch refused\nexit 1\n");
+		chmod("$this->dir/origin.git/hooks/pre-receive", 0755);
+		$branch = $this->upstreamCommits("5.0.1");
+		$this->sync();
+
+		self::assertStringStartsWith("$branch [conflicts] Merge upstream", $this->state("pr"));
+		self::assertStringStartsWith("own-token|", $this->ghCalls("pr create")[0] ?? "");
+		self::assertSame("", $this->state("issue"), "the pull request replaces the waiting issue");
+	}
+
+	public function testSquashedPullRequestIsNotOpenedAgain() : void{
+		$branch = $this->upstreamCommits("5.0.1");
+		$this->sync();
+		self::assertStringContainsString("Create a merge commit", $this->state("body"));
+
+		(new Filesystem())->rename("$this->dir/state/pr", "$this->dir/state/squashed");
+		file_put_contents("$this->dir/state/merged", $branch);
+
+		self::assertSame("false", $this->sync()["needed"]);
+		$this->upstreamCommits("5.0.2");
+		self::assertSame("true", $this->sync()["needed"], "the next upstream commit is a new sync");
+	}
+
+	public function testFailedRunsAreReportedInOneIssueUntilOneWorks() : void{
+		$report = self::arrayAt(self::arrayAt(self::arrayAt(yaml_parse_file(self::WORKFLOW))["jobs"] ?? null)["report"] ?? null);
+		self::assertSame(["merge", "publish"], $report["needs"] ?? null);
+		self::assertSame('${{ !cancelled() }}', $report["if"] ?? null, "without it the job is skipped when one before it fails");
+		$step = self::arrayAt(self::arrayAt($report["steps"] ?? null)[0] ?? null);
+		[$cwd, $temp] = $this->checkout();
+
+		foreach(["false", "true", "true"] as $failed){
+			$this->step($step, $cwd, $temp, [], ["report" => ["failed" => $failed]]);
+		}
+		self::assertCount(1, $this->ghCalls("issue create"));
+		self::assertSame("- Upstream sync failed", $this->state("issue"));
+
+		$this->step($step, $cwd, $temp, [], ["report" => ["failed" => "false"]]);
+		self::assertSame("", $this->state("issue"));
+	}
+
+	public function testCiGetsNoSecrets() : void{
+		$main = self::arrayAt(yaml_parse_file(dirname(self::WORKFLOW) . "/main.yml"));
+		foreach(self::arrayAt($main["jobs"] ?? null) as $job){
+			self::assertArrayNotHasKey("secrets", self::arrayAt($job), "CI also runs unreviewed upstream code");
+		}
+	}
+
 	private static function versionInfo(string $name, string $version, string $url, string $channel = "stable") : string{
 		return "<?php\nfinal class VersionInfo{\n\tpublic const NAME = \"$name\";\n\tpublic const BASE_VERSION = \"$version\";\n" .
 			"\tpublic const IS_DEVELOPMENT_BUILD = true;\n\tpublic const BUILD_CHANNEL = \"$channel\";\n\tpublic const GITHUB_URL = \"$url\";\n}\n";
@@ -376,6 +453,14 @@ SH;
 		self::assertIsString($value);
 		if(preg_match('/^\$\{\{ (.+) \}\}$/', $value, $m) !== 1){
 			return $value;
+		}
+		if($m[1] === "contains(needs.*.result, 'failure')"){
+			$failed = $outputs["report"]["failed"] ?? "";
+			self::assertIsString($failed);
+			return $failed;
+		}
+		if(str_starts_with($m[1], "github.server_url }}")){
+			return "https://github.com/" . self::REPOSITORY . "/actions/runs/1";
 		}
 		if($m[1] === "github.token"){
 			return "own-token";
