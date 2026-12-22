@@ -26,10 +26,13 @@ use Symfony\Component\Filesystem\Path;
 use function array_filter;
 use function array_values;
 use function bin2hex;
+use function explode;
 use function file_exists;
+use function file_get_contents;
 use function in_array;
 use function is_string;
 use function random_bytes;
+use function str_contains;
 use function sys_get_temp_dir;
 use function unlink;
 use const INF;
@@ -361,6 +364,52 @@ class ChunkMemoryGuardTest extends TestCase{
 		$result = ChunkMemoryGuard::unloadFromQueues($queues, fn() => ChunkMemoryGuard::RESULT_REFUSED, 2, fn() => true);
 		self::assertCount(2, $result["refused"]);
 		self::assertSame([1 => [3]], $queues);
+	}
+
+	public function testBrakeStartsAboveTheUnloadsAndStopsWithAGap() : void{
+		$limit = 1000 * self::MB;
+		self::assertFalse(ChunkMemoryGuard::shouldBrake(false, 649 * self::MB, $limit));
+		self::assertTrue(ChunkMemoryGuard::shouldBrake(false, 650 * self::MB, $limit), "at 65% it starts");
+		self::assertTrue(ChunkMemoryGuard::shouldBrake(true, 600 * self::MB, $limit), "between 60% and 65% it keeps going");
+		self::assertFalse(ChunkMemoryGuard::shouldBrake(true, 599 * self::MB, $limit), "below 60% it stops");
+		self::assertFalse(ChunkMemoryGuard::shouldBrake(true, PHP_INT_MAX, 0), "never without a limit");
+	}
+
+	public function testNewTerrainIsGeneratedOneByOneWhileTheMemoryIsNearlyFull() : void{
+		$worlds = new FakeGuardWorlds([1 => []]);
+		$logger = new RecordingLogger();
+		$now = 1000.0;
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32), "before the first tick");
+		self::runTicks(1, 600, 850, $worlds, $logger, $now);
+		self::assertTrue(ChunkMemoryGuard::isActive());
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32), "the unloads alone come first");
+		self::runTicks(1, 660, 850, $worlds, $logger, $now);
+		self::assertSame(1, ChunkMemoryGuard::populationLimit(32), "never 0: World continues its queue when a population ends");
+		self::assertSame(1, ChunkMemoryGuard::populationLimit(1));
+		self::runTicks(1, 610, 850, $worlds, $logger, $now);
+		self::assertSame(1, ChunkMemoryGuard::populationLimit(32));
+		self::runTicks(1, 590, 850, $worlds, $logger, $now);
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32));
+		self::runTicks(1, 700, 850, $worlds, $logger, $now);
+		self::runTicks(1, 100, 850, $worlds, $logger, $now);
+		self::assertFalse(ChunkMemoryGuard::isActive());
+		self::assertSame(32, ChunkMemoryGuard::populationLimit(32), "also when the memory drops below both thresholds at once");
+	}
+
+	/**
+	 * An upstream sync that rewrites these lines would switch the brake off without any error.
+	 */
+	public function testWorldAsksForThePopulationLimitWhereverItComparesIt() : void{
+		$source = file_get_contents(Path::join(__DIR__, "../../../../src/world/World.php"));
+		self::assertIsString($source);
+		$uses = 0;
+		foreach(explode("\n", $source) as $line){
+			if(str_contains($line, "count(\$this->activeChunkPopulationTasks)")){
+				$uses++;
+				self::assertStringContainsString("ChunkMemoryGuard::populationLimit(\$this->maxConcurrentChunkPopulationTasks)", $line);
+			}
+		}
+		self::assertSame(2, $uses, "requestChunkPopulation() and drainPopulationRequestQueue()");
 	}
 
 	public function testTheOnlySettingIsOnByDefault() : void{

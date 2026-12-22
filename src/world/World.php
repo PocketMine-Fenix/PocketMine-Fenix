@@ -3527,7 +3527,7 @@ class World implements ChunkManager{
 
 	private function drainPopulationRequestQueue() : void{
 		$failed = [];
-		while(count($this->activeChunkPopulationTasks) < $this->maxConcurrentChunkPopulationTasks && !$this->chunkPopulationRequestQueue->isEmpty()){
+		while(count($this->activeChunkPopulationTasks) < \pocketmine\fenix\world\ChunkMemoryGuard::populationLimit($this->maxConcurrentChunkPopulationTasks) && !$this->chunkPopulationRequestQueue->isEmpty()){ //PocketMine-Fenix: one at a time while the memory is nearly full
 			$nextChunkHash = $this->chunkPopulationRequestQueue->dequeue();
 			unset($this->chunkPopulationRequestQueueIndex[$nextChunkHash]);
 			World::getXZ($nextChunkHash, $nextChunkX, $nextChunkZ);
@@ -3596,7 +3596,7 @@ class World implements ChunkManager{
 			return $resolver?->getPromise() ?? $this->enqueuePopulationRequest($chunkX, $chunkZ, $associatedChunkLoader);
 		}
 
-		if(count($this->activeChunkPopulationTasks) >= $this->maxConcurrentChunkPopulationTasks){
+		if(count($this->activeChunkPopulationTasks) >= \pocketmine\fenix\world\ChunkMemoryGuard::populationLimit($this->maxConcurrentChunkPopulationTasks)){ //PocketMine-Fenix: one at a time while the memory is nearly full
 			//too many chunks are already generating; delay resolution of the request until later
 			return $resolver?->getPromise() ?? $this->enqueuePopulationRequest($chunkX, $chunkZ, $associatedChunkLoader);
 		}
