@@ -19,6 +19,7 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix;
 
+use pocketmine\data\bedrock\WorldDataVersions;
 use pocketmine\utils\VersionString;
 use pocketmine\VersionInfo;
 
@@ -56,12 +57,14 @@ final class FenixVersion{
 	/**
 	 * Metadata embedded in PocketMine-Fenix.phar by build/server-phar.php; the updater checks it before installing.
 	 *
-	 * @return array<string, string|bool>
+	 * @return array<string, string|bool|int>
 	 */
 	public static function pharMetadata() : array{
 		return [
 			"fenix_release" => self::RELEASE,
 			"fenix_development_build" => self::IS_DEVELOPMENT_BUILD,
+			//a world saved by a release with a higher number cannot be opened by an older one; /updatepm warns about it
+			"fenix_world_version" => WorldDataVersions::NETWORK,
 		];
 	}
 }

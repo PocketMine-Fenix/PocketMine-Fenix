@@ -1521,7 +1521,7 @@ class World implements ChunkManager{
 		}
 
 		$blockFactory = $this->blockStateRegistry;
-		foreach($chunk->getSubChunks() as $Y => $subChunk){
+		foreach(\pocketmine\fenix\world\RandomTickSections::get($chunk, $this->randomTickBlocks) as $Y => $subChunk){ //PocketMine-Fenix: skip subchunks where nothing ticks randomly
 			if(!$subChunk->isEmptyFast()){
 				$k = 0;
 				for($i = 0; $i < $this->tickedBlocksPerSubchunkPerTick; ++$i){

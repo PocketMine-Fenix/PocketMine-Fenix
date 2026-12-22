@@ -24,6 +24,7 @@ declare(strict_types=1);
 namespace pocketmine\network\mcpe;
 
 use pmmp\encoding\ByteBufferWriter;
+use pocketmine\fenix\network\ChunkBlockNetworkIds;
 use pocketmine\network\mcpe\compression\CompressBatchPromise;
 use pocketmine\network\mcpe\compression\Compressor;
 use pocketmine\network\mcpe\convert\TypeConverter;
@@ -51,6 +52,7 @@ class ChunkRequestTask extends AsyncTask{
 	protected NonThreadSafeValue $compressor;
 	protected int $mappingProtocol;
 	private string $tiles;
+	private string $blockNetworkIds; //PocketMine-Fenix: see ChunkBlockNetworkIds
 
 	/**
 	 * @phpstan-param DimensionIds::* $dimensionId
@@ -64,6 +66,7 @@ class ChunkRequestTask extends AsyncTask{
 		$this->chunkZ = $chunkZ;
 		$this->dimensionId = $dimensionId;
 		$this->tiles = ChunkSerializer::serializeTiles($chunk, $typeConverter);
+		$this->blockNetworkIds = ChunkBlockNetworkIds::collect($chunk, $typeConverter->getBlockTranslator()); //PocketMine-Fenix
 
 		$this->storeLocal(self::TLS_KEY_PROMISE, $promise);
 	}
@@ -73,8 +76,8 @@ class ChunkRequestTask extends AsyncTask{
 		$dimensionId = $this->dimensionId;
 
 		$subCount = ChunkSerializer::getSubChunkCount($chunk, $dimensionId);
-		$converter = TypeConverter::getInstance($this->mappingProtocol);
-		$payload = ChunkSerializer::serializeFullChunk($chunk, $dimensionId, $converter, $this->tiles);
+		//PocketMine-Fenix: upstream loads the block table of the client's version (5-9 MB each) in every worker here
+		$payload = ChunkBlockNetworkIds::serializeFullChunk($chunk, $dimensionId, $this->blockNetworkIds, $this->mappingProtocol, $this->tiles);
 
 		$stream = new ByteBufferWriter();
 		PacketBatch::encodePackets($stream, $this->mappingProtocol, [LevelChunkPacket::create(

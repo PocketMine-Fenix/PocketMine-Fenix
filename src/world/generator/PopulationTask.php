@@ -106,10 +106,12 @@ class PopulationTask extends AsyncTask{
 			$chunks
 		);
 
+		$chunk->collectGarbage(); //PocketMine-Fenix: compact here, not on the main thread when the chunk is saved
 		$this->chunk = FastChunkSerializer::serializeTerrain($chunk);
 
 		$serialChunks = [];
 		foreach($chunks as $relativeChunkHash => $c){
+			if($c->isTerrainDirty()) $c->collectGarbage(); //PocketMine-Fenix: same for the neighbours that are sent back
 			$serialChunks[$relativeChunkHash] = $c->isTerrainDirty() ? FastChunkSerializer::serializeTerrain($c) : null;
 		}
 		$this->adjacentChunks = igbinary_serialize($serialChunks) ?? throw new AssumptionFailedError("igbinary_serialize() returned null");

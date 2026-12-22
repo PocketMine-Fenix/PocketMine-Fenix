@@ -18,8 +18,8 @@
 declare(strict_types=1);
 
 /**
- * Boot smoke test: start the server from source with a clean data directory and the default transports
- * (transport.name: nethernet,raknet), wait until it is ready, and then
+ * Boot smoke test: start the server, from source or from a built phar, with a clean data directory and the default
+ * transports (transport.name: nethernet,raknet), wait until it is ready, and then
  *  - RakNet: check that tools/ping-server.php gets an unconnected pong advertising the expected protocol and version;
  *  - NetherNet: if this PHP binary has ext-webrtc, check that HTTP signaling started and answers the capability probe
  *    (GET /v1/join over TCP on the server port). The WebRTC data channel itself needs a real client and is not exercised.
@@ -28,6 +28,10 @@ declare(strict_types=1);
  *
  * Usage (from the repository root):
  *   php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php [--port=N] [--timeout=S] [--keep-data] [--require-nethernet]
+ *       [--phar=PATH] [--release-build]
+ *
+ * --phar starts that phar instead of the source tree (CI and the release workflow, so that the file people download is
+ * the one that was started). --release-build leaves out settings.enable-dev-builds, which a release must not need.
  *
  * Exit code 0 on success, 1 on failure. Works on Linux, macOS and Windows. The last line always states which
  * transports were exercised.
@@ -53,6 +57,7 @@ use function fwrite;
 use function getopt;
 use function implode;
 use function is_dir;
+use function is_string;
 use function microtime;
 use function mkdir;
 use function mt_rand;
@@ -64,6 +69,7 @@ use function proc_close;
 use function proc_get_status;
 use function proc_open;
 use function proc_terminate;
+use function realpath;
 use function str_contains;
 use function stream_set_timeout;
 use function stream_socket_client;
@@ -78,11 +84,14 @@ use const PHP_VERSION;
 $root = dirname(__DIR__, 5);
 require_once $root . "/vendor/autoload.php";
 
-$options = getopt("", ["port:", "timeout:", "keep-data", "require-nethernet"]);
+$options = getopt("", ["port:", "timeout:", "keep-data", "require-nethernet", "phar:", "release-build"]);
 $port = isset($options["port"]) ? (int) $options["port"] : mt_rand(20000, 40000);
 $timeout = isset($options["timeout"]) ? (int) $options["timeout"] : 180;
 $keepData = isset($options["keep-data"]);
 $requireNetherNet = isset($options["require-nethernet"]);
+$releaseBuild = isset($options["release-build"]);
+//the server runs in $root, so a relative path to the phar has to be resolved here
+$phar = isset($options["phar"]) && is_string($options["phar"]) ? realpath($options["phar"]) : null;
 
 $started = microtime(true);
 $dataDir = Path::join(sys_get_temp_dir(), "fenix-boot-smoke-" . mt_rand());
@@ -145,10 +154,13 @@ info("PHP " . PHP_VERSION . " (" . PHP_BINARY . "), ext-webrtc: " . ($hasWebRtc 
 if(!$hasWebRtc && $requireNetherNet){
 	fail("--require-nethernet given, but this PHP binary has no ext-webrtc");
 }
+if($phar === false){
+	fail("--phar does not name an existing file");
+}
 
 $serverCommand = [
 	PHP_BINARY,
-	Path::join($root, "src", "PocketMine.php"),
+	$phar ?? Path::join($root, "src", "PocketMine.php"),
 	"--no-wizard",
 	"--disable-ansi",
 	"--disable-readline",
@@ -159,10 +171,12 @@ $serverCommand = [
 	"--anonymous-statistics.enabled=0",
 	"--auto-report.enabled=0",
 	"--auto-updater.enabled=0",
-	"--settings.enable-dev-builds=1",
 	"--debug.level=1",
 ];
-info("starting server from source on port $port (data: $dataDir)");
+if(!$releaseBuild){
+	$serverCommand[] = "--settings.enable-dev-builds=1";
+}
+info("starting server from " . ($phar ?? "source") . " on port $port (data: $dataDir)");
 $server = proc_open($serverCommand, [
 	0 => ["pipe", "r"],
 	1 => ["file", $serverStdout, "w"],

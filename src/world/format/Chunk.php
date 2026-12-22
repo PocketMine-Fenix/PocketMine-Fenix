@@ -107,7 +107,7 @@ class Chunk{
 	 */
 	public function setBlockStateId(int $x, int $y, int $z, int $block) : void{
 		$this->getSubChunk($y >> SubChunk::COORD_BIT_SIZE)->setBlockStateId($x, $y & SubChunk::COORD_MASK, $z, $block);
-		$this->terrainDirtyFlags |= self::DIRTY_FLAG_BLOCKS;
+		$this->terrainDirtyFlags |= self::DIRTY_FLAG_BLOCKS | \pocketmine\fenix\world\RandomTickSections::BLOCKS_CHANGED; //PocketMine-Fenix
 	}
 
 	/**
@@ -299,7 +299,7 @@ class Chunk{
 		}
 
 		$this->subChunks[$y - self::MIN_SUBCHUNK_INDEX] = $subChunk ?? new SubChunk(Block::EMPTY_STATE_ID, [], new PalettedBlockArray(BiomeIds::OCEAN));
-		$this->terrainDirtyFlags |= self::DIRTY_FLAG_BLOCKS;
+		$this->terrainDirtyFlags |= self::DIRTY_FLAG_BLOCKS | \pocketmine\fenix\world\RandomTickSections::BLOCKS_CHANGED; //PocketMine-Fenix
 	}
 
 	/**

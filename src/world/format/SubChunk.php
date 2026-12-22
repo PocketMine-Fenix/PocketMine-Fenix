@@ -111,7 +111,7 @@ class SubChunk{
 	}
 
 	public function setBlockSkyLightArray(LightArray $data) : void{
-		$this->skyLight = $data;
+		$this->skyLight = $data->isUniform(0) ? null : $data; //PocketMine-Fenix: null already means dark, a dark array costs 2.5 KB
 	}
 
 	public function getBlockLightArray() : LightArray{
@@ -119,7 +119,7 @@ class SubChunk{
 	}
 
 	public function setBlockLightArray(LightArray $data) : void{
-		$this->blockLight = $data;
+		$this->blockLight = $data->isUniform(0) ? null : $data; //PocketMine-Fenix: null already means dark, a dark array costs 2.5 KB
 	}
 
 	/**
