@@ -92,7 +92,10 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/utils/Timezone.php` | 1 line before upstream's `ip-api.com` lookup: `TimezoneFallback::useUtc()` sets UTC and returns, so the lookup never runs |
 | `src/command/defaults/TimingsCommand.php` | 1 line: `TimingsHost::filterMode()`: no upload when `timings.host` is empty or the retired `timings.pmmp.io` |
 | `src/network/mcpe/handler/SessionStartPacketHandler.php` | `AcceptedProtocols::isAccepted()` |
-| `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD |
+| `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD; `LoginErrorBarrier::closeSession()` |
+| `src/network/mcpe/nethernet/NetherNetInterface.php` | `LoginErrorBarrier::closeSession()`: an unexpected error while handling a packet before login finished closes that connection instead of stopping the server. Errors in the asynchronous steps of the login (`NetworkSession::setAuthenticationStatus()` and what it calls, for example a plugin error in `PlayerIdentityVerifyEvent`) still stop the server |
+| `src/entity/Skin.php`, `src/network/mcpe/JwtUtils.php`, `NetworkSession.php`, `convert/LegacySkinAdapter.php` | input checks copied unchanged from the open pull request axolotl-pm/PocketMine-MP 97. Left out: its `InventoryManager` and `InGamePacketHandler` parts, and its `PacketRateLimiter` cap, which could disconnect players in game after a long lag spike. When upstream merges it, take upstream's version and delete this row |
+| `src/network/mcpe/NetworkSession.php` | `isLoggedIn()` and `forceClose()`, a marked block used only by `LoginErrorBarrier`; keep it when taking upstream's version of the row above |
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |
 | `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
