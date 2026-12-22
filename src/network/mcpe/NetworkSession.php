@@ -916,6 +916,27 @@ class NetworkSession{
 		);
 	}
 
+	//PocketMine-Fenix: these two methods are only for LoginErrorBarrier
+	/**
+	 * @internal
+	 */
+	public function isLoggedIn() : bool{ return $this->loggedIn; }
+
+	/**
+	 * Finishes closing a session whose disconnect() was interrupted by an exception. No event is called and nothing is
+	 * sent, because that is what failed. Does nothing if the session is already closed.
+	 *
+	 * @internal
+	 */
+	public function forceClose() : void{
+		if($this->connected){
+			$this->setHandler(null);
+			$this->connected = false;
+			$this->sender->close("");
+		}
+	}
+	//PocketMine-Fenix: end
+
 	public function disconnectIncompatibleProtocol(int $protocolVersion) : void{
 		$this->tryDisconnect(
 			function() use ($protocolVersion) : void{

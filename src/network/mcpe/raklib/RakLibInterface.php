@@ -239,7 +239,7 @@ class RakLibInterface implements ServerEventListener, AdvancedNetworkInterface{
 
 				$this->interface->blockAddress($address, 5);
 			}catch(\Throwable $e){
-				if(LoginErrorBarrier::closeSession($session, $e)){ return; } //PocketMine-Fenix: an error before login finished only closes that connection
+				if(LoginErrorBarrier::closeSession($session, $e)){ $this->interface->blockAddress($address, 5); return; } //PocketMine-Fenix: an error before login finished only closes that connection
 				//record the name of the player who caused the crash, to make it easier to find the reproducing steps
 				$this->server->getLogger()->emergency("Crash occurred while handling a packet from session: $name");
 				throw $e;

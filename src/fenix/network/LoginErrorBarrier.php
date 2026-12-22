@@ -24,6 +24,7 @@ use pocketmine\network\mcpe\handler\HandshakePacketHandler;
 use pocketmine\network\mcpe\handler\LoginPacketHandler;
 use pocketmine\network\mcpe\handler\SessionStartPacketHandler;
 use pocketmine\network\mcpe\NetworkSession;
+use pocketmine\utils\Filesystem;
 use pocketmine\utils\Utils;
 use function count;
 use function implode;
@@ -51,23 +52,38 @@ final class LoginErrorBarrier{
 		if(
 			!$handler instanceof SessionStartPacketHandler &&
 			!$handler instanceof LoginPacketHandler &&
-			!$handler instanceof HandshakePacketHandler
+			!$handler instanceof HandshakePacketHandler &&
+			//there is no handler while the login is being verified, but also while the player is being created later on
+			($handler !== null || $session->isLoggedIn())
 		){
 			return false;
 		}
 
-		$place = $e::class . "@" . $e->getFile() . ":" . $e->getLine();
-		$details = ": " . $e::class;
-		if(!isset(self::$reported[$place]) && count(self::$reported) < self::MAX_FULL_REPORTS){
-			self::$reported[$place] = true;
-			$details = "\n" . implode("\n", Utils::printableExceptionInfo($e));
+		$closeError = null;
+		try{
+			$session->disconnectWithError(
+				reason: "Unexpected error during login",
+				disconnectScreenMessage: KnownTranslationFactory::pocketmine_disconnect_error_internal()
+			);
+		}catch(\Throwable $closeError){
+			//most likely the same plugin listener failing again; logged below
 		}
-		$session->getLogger()->error("Closed a connection because of an unexpected error during login" . $details);
+		//disconnecting does nothing if the error came from an earlier attempt to disconnect
+		$session->forceClose();
 
-		$session->disconnectWithError(
-			reason: "Unexpected error during login",
-			disconnectScreenMessage: KnownTranslationFactory::pocketmine_disconnect_error_internal()
-		);
+		$session->getLogger()->error("Closed a connection because of an unexpected error during login" . self::describe($e));
+		if($closeError !== null){
+			$session->getLogger()->error("Another error happened while closing that connection" . self::describe($closeError));
+		}
 		return true;
+	}
+
+	private static function describe(\Throwable $e) : string{
+		$place = $e::class . " in " . Filesystem::cleanPath($e->getFile()) . "(" . $e->getLine() . ")";
+		if(isset(self::$reported[$place]) || count(self::$reported) >= self::MAX_FULL_REPORTS){
+			return ": " . $place;
+		}
+		self::$reported[$place] = true;
+		return "\n" . implode("\n", Utils::printableExceptionInfo($e));
 	}
 }
