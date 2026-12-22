@@ -19,8 +19,11 @@ declare(strict_types=1);
 
 namespace fenixtest\joinsim;
 
+use pmmp\encoding\Byte;
 use pmmp\encoding\ByteBufferReader;
 use pmmp\encoding\ByteBufferWriter;
+use pmmp\encoding\VarInt;
+use pocketmine\block\VanillaBlocks;
 use pocketmine\network\mcpe\compression\ZlibCompressor;
 use pocketmine\network\mcpe\convert\TypeConverter;
 use pocketmine\network\mcpe\JwtUtils;
@@ -42,18 +45,24 @@ use pocketmine\network\mcpe\protocol\RequestNetworkSettingsPacket;
 use pocketmine\network\mcpe\protocol\ResourcePackClientResponsePacket;
 use pocketmine\network\mcpe\protocol\ResourcePacksInfoPacket;
 use pocketmine\network\mcpe\protocol\ResourcePackStackPacket;
+use pocketmine\network\mcpe\protocol\serializer\NetworkNbtSerializer;
 use pocketmine\network\mcpe\protocol\serializer\PacketBatch;
 use pocketmine\network\mcpe\protocol\ServerboundPacket;
 use pocketmine\network\mcpe\protocol\SetLocalPlayerAsInitializedPacket;
 use pocketmine\network\mcpe\protocol\StartGamePacket;
 use pocketmine\network\mcpe\protocol\TextPacket;
 use pocketmine\network\mcpe\protocol\types\CompressionAlgorithm;
+use pocketmine\network\mcpe\protocol\types\DimensionIds;
 use pocketmine\network\mcpe\protocol\types\login\clientdata\ClientData;
 use pocketmine\network\mcpe\protocol\types\ResourcePackClientResponseStatus;
+use pocketmine\network\mcpe\protocol\types\ServerTelemetryData;
 use pocketmine\network\mcpe\protocol\UpdateBlockPacket;
+use pocketmine\network\mcpe\serializer\ChunkSerializer;
 use pocketmine\player\Player;
 use pocketmine\Server;
+use pocketmine\world\format\PalettedBlockArray;
 use Ramsey\Uuid\Uuid;
+use function array_fill_keys;
 use function base64_encode;
 use function chr;
 use function get_class;
@@ -62,6 +71,7 @@ use function json_encode;
 use function ord;
 use function str_contains;
 use function str_repeat;
+use function strlen;
 use function substr;
 use function time;
 use const JSON_THROW_ON_ERROR;
@@ -218,6 +228,12 @@ final class SimulatedClient implements PacketSender{
 			return;
 		}
 
+		if($packet instanceof StartGamePacket){
+			//the library passes this property by reference before it has a value, and so could decode nothing after it
+			//(see KnownPacketBugs.php)
+			$packet->serverTelemetryData = new ServerTelemetryData("", "", "", "");
+		}
+
 		$decoded = false;
 		try{
 			$in = new ByteBufferReader($buffer);
@@ -263,6 +279,11 @@ final class SimulatedClient implements PacketSender{
 			}
 		}elseif($packet instanceof LevelChunkPacket){
 			$this->chunksReceived++;
+			try{
+				$this->readChunk($packet);
+			}catch(\Throwable $e){
+				$this->fail("chunk contents", self::describe($e));
+			}
 		}elseif($packet instanceof UpdateBlockPacket){
 			$position = $packet->blockPosition;
 			$this->blockUpdates[$position->getX() . ":" . $position->getY() . ":" . $position->getZ()] = $packet->blockRuntimeId;
@@ -276,6 +297,65 @@ final class SimulatedClient implements PacketSender{
 		}elseif($packet instanceof DisconnectPacket){
 			$this->fail("disconnected", (string) $packet->message);
 		}
+	}
+
+	/**
+	 * Reads the payload of a chunk the way a game has to, and throws if it cannot: the packet carries it as an opaque
+	 * string, so nothing else notices. The format is the one of ChunkSerializer.
+	 */
+	private function readChunk(LevelChunkPacket $packet) : void{
+		$payload = $packet->getExtraPayload();
+		$in = new ByteBufferReader($payload);
+
+		$blocks = [];
+		for($i = 0; $i < $packet->getSubChunkCount(); ++$i){
+			$version = Byte::readUnsigned($in);
+			if($version !== 8){
+				throw new \UnexpectedValueException("unknown subchunk version $version");
+			}
+			for($layers = Byte::readUnsigned($in); $layers > 0; --$layers){
+				$blocks += array_fill_keys(self::readPalette($in), true);
+			}
+		}
+		//one biome palette for every subchunk of the dimension, filled or not
+		[$minY, $maxY] = ChunkSerializer::getDimensionChunkBounds(DimensionIds::OVERWORLD);
+		for($y = $minY; $y <= $maxY; ++$y){
+			self::readPalette($in);
+		}
+		$in->readByteArray(Byte::readUnsigned($in)); //border blocks
+
+		//block entities, up to the end of the payload
+		$offset = $in->getOffset();
+		$nbt = new NetworkNbtSerializer();
+		while($offset < strlen($payload)){
+			$nbt->read($payload, $offset)->mustGetCompoundTag();
+		}
+
+		//the flat ground, in this protocol's block IDs
+		$translator = TypeConverter::getInstance($this->protocol)->getBlockTranslator();
+		foreach([VanillaBlocks::BEDROCK(), VanillaBlocks::GRASS()] as $block){
+			$runtimeId = $translator->internalIdToNetworkId($block->getStateId());
+			if(!isset($blocks[$runtimeId])){
+				throw new \UnexpectedValueException("no " . $block->getName() . " (block $runtimeId) in the chunk");
+			}
+		}
+	}
+
+	/**
+	 * @return int[]
+	 */
+	private static function readPalette(ByteBufferReader $in) : array{
+		$bitsPerBlock = Byte::readUnsigned($in) >> 1;
+		$in->readByteArray(PalettedBlockArray::getExpectedWordArraySize($bitsPerBlock));
+		$count = $bitsPerBlock === 0 ? 1 : VarInt::readSignedInt($in);
+		if($count < 1 || $count > 4096){
+			throw new \UnexpectedValueException("palette of $count entries");
+		}
+		$palette = [];
+		for($i = 0; $i < $count; ++$i){
+			$palette[] = VarInt::readSignedInt($in);
+		}
+		return $palette;
 	}
 
 	public function sendPacket(ServerboundPacket $packet) : void{

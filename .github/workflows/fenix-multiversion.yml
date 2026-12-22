@@ -18,6 +18,8 @@ jobs:
   boot-smoke:
     name: Boot smoke test (PHP ${{ matrix.php }})
     runs-on: ubuntu-22.04
+    #the scripts have their own time limits; this one is for a runner that hangs all the same
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

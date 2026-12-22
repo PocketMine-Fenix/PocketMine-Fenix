@@ -338,11 +338,6 @@ final class PacketFixtures{
 					ValueFactory::setProperty($pk, "slots", [$factory->forClass(ItemStackWrapper::class, $mode, "VirtualContainerOpenPacket::\$slots")]);
 				}
 			},
-
-			StartGamePacket::class => function(DataPacket $pk, int $protocolId, int $mode) : void{
-				//the 1.21.50- item table is the only part of the payload that depends on array contents
-				ValueFactory::setProperty($pk, "itemTable", []);
-			},
 		];
 	}
 

@@ -51,6 +51,8 @@ require_once __DIR__ . "/client/PlayerScript.php";
 final class JoinSimulation extends PluginBase{
 	private const TICKS_BETWEEN_JOINS = 2;
 	private const TIME_LIMIT_SECONDS = 180;
+	/** how long every client is still watched after the last one finished, for late disconnects */
+	private const TICKS_AFTER_LAST_FINISHED = 100;
 
 	/**
 	 * Protocols no client announces: the server switches to them at login, from the client's game version.
@@ -64,6 +66,7 @@ final class JoinSimulation extends PluginBase{
 	private array $players = [];
 	private int $ticks = 0;
 	private int $joined = 0;
+	private int $ticksAllFinished = 0;
 	private float $deadline = 0;
 
 	protected function onEnable() : void{
@@ -119,7 +122,10 @@ final class JoinSimulation extends PluginBase{
 			}
 		}
 
-		if($finished === count($this->players) || microtime(true) > $this->deadline){
+		if($finished === count($this->players)){
+			$this->ticksAllFinished++;
+		}
+		if($this->ticksAllFinished > self::TICKS_AFTER_LAST_FINISHED || microtime(true) > $this->deadline){
 			$this->finish();
 		}
 	}

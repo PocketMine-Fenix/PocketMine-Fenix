@@ -21,7 +21,7 @@ declare(strict_types=1);
  * Join simulation: start the server from source and let the plugin in join-simulation/ join one simulated client for
  * every protocol the server accepts. A protocol passes when its client logs in, receives chunks and the spawn status,
  * stays connected while moving, breaks and places a block, chats, runs a command, answers a form, sees another player,
- * and can decode every packet it was sent. The clients are attached to the server's sessions directly: no network,
+ * and can decode every packet it was sent, the contents of the chunks included. The clients are attached to the server's sessions directly: no network,
  * Xbox login or encryption is involved, and this is not a substitute for a real client.
  *
  * Usage (from the repository root):
@@ -32,8 +32,8 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix\multiversion\smoke\joinsim;
 
+use pocketmine\fenix\multiversion\fixture\KnownProtocols;
 use pocketmine\fenix\multiversion\smoke\SmokeServer;
-use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\utils\Utils;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
@@ -44,7 +44,6 @@ use function dirname;
 use function file_get_contents;
 use function getopt;
 use function implode;
-use function in_array;
 use function is_array;
 use function is_file;
 use function json_decode;
@@ -57,25 +56,7 @@ use const PHP_EOL;
 $root = dirname(__DIR__, 5);
 require_once $root . "/vendor/autoload.php";
 require_once __DIR__ . "/SmokeServer.php";
-
-/**
- * Failures that are known and not ours to fix now. Each one needs a reason. An entry fails the run as soon as one of
- * its protocols no longer shows that failure, so that it cannot hide a later one.
- *
- * "protocols" lists the protocols it happens on; an empty list means all of them.
- *
- * @return array<int, array{failure: string, protocols: list<int>, reason: string}>
- */
-function knownFailures() : array{
-	return [
-		[
-			"failure" => "decode StartGamePacket",
-			"protocols" => [],
-			"reason" => "the protocol library cannot decode StartGamePacket on any protocol " .
-				"(see KnownPacketBugs.php; NetherGamesMC/BedrockProtocol pull request #128)",
-		],
-	];
-}
+require_once __DIR__ . "/../fixture/KnownProtocols.php";
 
 function info(string $message) : void{
 	echo "[join-simulation] $message" . PHP_EOL;
@@ -121,61 +102,42 @@ if(count($errorLines) > 0){
 $resultFile = Path::join($dataDir, "plugin_data", "FenixJoinSimulation", "result.json");
 $results = is_file($resultFile) ? json_decode((string) file_get_contents($resultFile), true) : null;
 if(!is_array($results) || count($results) === 0){
-	$failures[] = "nothing ran: the simulation left no result. Last lines of the server output:" . PHP_EOL . $server->outputTail();
+	$failures[] = "nothing ran: the simulation left no result";
 	$results = [];
 }
 
 $simulated = [];
-$usedReasons = [];
 $failedProtocols = 0;
 foreach($results as $result){
 	/** @var array{protocol: int, version: string, failures: array<string, string>} $result */
 	$protocol = $result["protocol"];
 	$simulated[] = $protocol;
 	$problems = [];
-	$known = [];
-	$stale = [];
-	$remaining = $result["failures"];
-	foreach(knownFailures() as $entry){
-		if(count($entry["protocols"]) > 0 && !in_array($protocol, $entry["protocols"], true)){
-			continue;
-		}
-		if(isset($remaining[$entry["failure"]])){
-			unset($remaining[$entry["failure"]]);
-			$known[] = $entry["failure"];
-			$usedReasons[$entry["failure"]] = $entry["reason"];
-		}else{
-			$stale[] = "\"{$entry["failure"]}\" is listed in knownFailures() but no longer happens: remove the entry";
-		}
-	}
-	foreach(Utils::stringifyKeys($remaining) as $failure => $details){
+	foreach(Utils::stringifyKeys($result["failures"]) as $failure => $details){
 		$problems[] = $details === "" ? $failure : "$failure ($details)";
-	}
-	//a client that failed may not have got far enough for a known failure to happen
-	if(count($problems) === 0){
-		$problems = $stale;
 	}
 
 	if(count($problems) > 0){
 		$failedProtocols++;
 	}
 	info((count($problems) > 0 ? "FAIL " : "ok   ") . "$protocol (Minecraft {$result["version"]})" .
-		(count($problems) > 0 ? ": " . implode("; ", $problems) : "") .
-		(count($known) > 0 ? " [known: " . implode(", ", $known) . "]" : ""));
-}
-foreach(Utils::stringifyKeys($usedReasons) as $failure => $reason){
-	info("known failure \"$failure\": $reason");
+		(count($problems) > 0 ? ": " . implode("; ", $problems) : ""));
 }
 
-$missing = array_diff(ProtocolInfo::ACCEPTED_PROTOCOL, $simulated);
+//not ACCEPTED_PROTOCOL: the plugin takes its clients from it, so a version dropped by a merge would not be noticed. A
+//protocol of ProtocolInfo that is missing here was dropped, or the server switches to it at login (SWITCHED_AT_LOGIN in
+//JoinSimulation.php). If it was dropped on purpose, leave it out here.
+$missing = array_diff(KnownProtocols::all(), $simulated);
 if(count($results) > 0 && count($missing) > 0){
-	$failures[] = "accepted protocols that were not simulated: " . implode(", ", $missing);
+	$failures[] = "protocols of ProtocolInfo that were not simulated: " . implode(", ", $missing);
 }
 if($failedProtocols > 0){
 	$failures[] = "$failedProtocols of " . count($results) . " protocols failed";
 }
 
 if(count($failures) > 0){
+	//a CI runner loses the data directory, so say what the server printed
+	info("last lines of the server output:" . PHP_EOL . $server->outputTail());
 	info("FAIL: " . implode(PHP_EOL, $failures));
 	info("data directory kept for inspection: $dataDir");
 	exit(1);

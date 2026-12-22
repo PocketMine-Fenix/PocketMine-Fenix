@@ -25,7 +25,11 @@ use pocketmine\fenix\multiversion\fixture\PacketBytes;
 use pocketmine\fenix\multiversion\fixture\RoundTripRunner;
 use pocketmine\network\mcpe\protocol\DataPacket;
 use pocketmine\utils\Utils;
+use function array_diff;
+use function array_diff_key;
 use function array_keys;
+use function array_map;
+use function array_values;
 use function count;
 use function implode;
 use function sort;
@@ -33,7 +37,7 @@ use function sort;
 /**
  * For every packet in the pool: every protocol still gets the bytes recorded in packet-bytes.hashes. Packets, cases and
  * protocols that are not recorded yet are reported as incomplete, not as failures, so that a new Minecraft version does
- * not turn the build red by itself. See {@see PacketBytes}.
+ * not turn the build red by itself. What is recorded and no longer built is a failure. See {@see PacketBytes}.
  */
 final class PacketBytesTest extends TestCase{
 
@@ -71,7 +75,8 @@ final class PacketBytesTest extends TestCase{
 		$changedProtocols = [];
 		$changedCases = [];
 		$notRecorded = [];
-		foreach(Utils::stringifyKeys(PacketBytes::encode($class, KnownProtocols::all())) as $case => $byProtocol){
+		$built = PacketBytes::encode($class, KnownProtocols::all());
+		foreach(Utils::stringifyKeys($built) as $case => $byProtocol){
 			foreach($byProtocol as $protocolId => $value){
 				$before = $recorded[$case][$protocolId] ?? null;
 				if($before === null){
@@ -82,6 +87,19 @@ final class PacketBytesTest extends TestCase{
 				}
 			}
 		}
+
+		//a renamed or removed payload type or protocol would otherwise only leave its hashes unused
+		$lost = [];
+		foreach(Utils::stringifyKeys($recorded) as $case => $byProtocol){
+			$protocols = array_keys(array_diff_key($byProtocol, $built[$case] ?? []));
+			if(count($protocols) > 0){
+				$lost[] = "$case for protocol(s) " . implode(", ", $protocols);
+			}
+		}
+		self::assertSame([], $lost,
+			"$packet: recorded but no longer built (renamed or removed?):\n" . implode("\n", $lost) . "\n" .
+			"Check that no client is affected, then record again: " . PacketBytes::RECORD_COMMAND
+		);
 
 		$changed = array_keys($changedProtocols);
 		sort($changed);
@@ -96,6 +114,18 @@ final class PacketBytesTest extends TestCase{
 			sort($new);
 			self::markTestIncomplete("$packet: not recorded yet for protocol(s) " . implode(", ", $new) . ". To cover it: " . PacketBytes::RECORD_COMMAND);
 		}
+	}
+
+	/**
+	 * testBytesUnchanged() only runs for the packets in the pool.
+	 */
+	public function testNoRecordedPacketIsGone() : void{
+		$pool = array_map(RoundTripRunner::shortName(...), RoundTripRunner::poolPackets());
+		$gone = array_values(array_diff(array_keys(self::recorded()), $pool));
+		self::assertSame([], $gone,
+			"Recorded but no longer in the packet pool: " . implode(", ", $gone) . ".\n" .
+			"Check that no client is affected, then record again: " . PacketBytes::RECORD_COMMAND
+		);
 	}
 
 	/**
