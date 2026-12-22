@@ -31,6 +31,7 @@ use function fopen;
 use function hash_equals;
 use function hash_file;
 use function is_file;
+use function is_int;
 use function preg_match;
 use function preg_quote;
 use function random_bytes;
@@ -50,6 +51,7 @@ use const DIRECTORY_SEPARATOR;
  * - PocketMine-Fenix.phar.old: the last version that actually ran before an update, kept for a manual rollback. It
  *   is never deleted automatically. It is only replaced when the installed file is the running release (or when
  *   there is no backup yet), so installing several updates without a restart keeps the version that last ran;
+ * - PocketMine-Fenix.trial: temporary folder of TrialStart, only there while /updatepm tries a release;
  * - PocketMine-Fenix.phar.replaced-<8 hex>: Windows only, the running phar moved aside by swap(); deleted at the next
  *   start. If the server stops between the two renames of the Windows path, the start scripts put
  *   PocketMine-Fenix.phar.new (or the newest .replaced-*) back in place.
@@ -88,6 +90,11 @@ final class PendingUpdate{
 		return $this->installedPhar . ".old";
 	}
 
+	public function trialFolderPath() : string{
+		//no ".phar" in the name: the phar extension would read a path inside such a folder as a path inside a phar
+		return dirname($this->installedPhar) . DIRECTORY_SEPARATOR . basename($this->installedPhar, ".phar") . ".trial";
+	}
+
 	public function hasPendingFile() : bool{
 		return is_file($this->pendingPath());
 	}
@@ -104,6 +111,14 @@ final class PendingUpdate{
 	 */
 	public function previousRelease() : ?string{
 		return ReleaseDownloader::readRelease($this->previousPath());
+	}
+
+	/**
+	 * The world storage version of the installed file (see FenixVersion::pharMetadata()), or null if it does not say.
+	 */
+	public function installedWorldVersion() : ?int{
+		$version = ReleaseDownloader::readMetadata($this->installedPhar)["fenix_world_version"] ?? null;
+		return is_int($version) ? $version : null;
 	}
 
 	/**
@@ -162,13 +177,14 @@ final class PendingUpdate{
 	/**
 	 * /updatepm: installs $release, holding the update lock. If the installed file already is that release (an
 	 * earlier /updatepm without a restart), nothing is touched. A release that is not newer than the installed file
-	 * is refused.
+	 * is refused. The downloaded release is started once ($trial) before anything is replaced; if it does not start, it
+	 * is deleted and nothing changes.
 	 *
 	 * @return string self::INSTALLED or self::ALREADY_INSTALLED
 	 * @throws UpdateException
 	 */
-	public function install(ReleaseDownloader $downloader, GitHubRelease $release) : string{
-		return UpdateLock::run($this->installedPhar, function() use ($downloader, $release) : string{
+	public function install(ReleaseDownloader $downloader, GitHubRelease $release, TrialStart $trial = new TrialStart()) : string{
+		return UpdateLock::run($this->installedPhar, function() use ($downloader, $release, $trial) : string{
 			$installed = $this->installedRelease();
 			if($installed === $release->tag){
 				return self::ALREADY_INSTALLED;
@@ -177,6 +193,12 @@ final class PendingUpdate{
 				throw new UpdateException("The installed file already has release $installed, which is not older than " . $release->tag . "; nothing was changed");
 			}
 			$this->prepare($downloader, $release);
+			try{
+				$trial->run($this->pendingPath(), $this->trialFolderPath());
+			}catch(UpdateException $e){
+				@unlink($this->pendingPath());
+				throw $e;
+			}
 			$this->swap();
 			return self::INSTALLED;
 		});
@@ -264,6 +286,8 @@ final class PendingUpdate{
 		if($entries === false){
 			return 0;
 		}
+		//left behind if the server stopped while /updatepm was trying a release
+		TrialStart::removeFolder($this->trialFolderPath());
 		$name = basename($this->installedPhar);
 		$replacedPrefix = $name . self::REPLACED_SUFFIX;
 		$tempPattern = '/^\.' . preg_quote($name, '/') . '\.(?:new|old)\.[0-9a-f]{12}\.download\.phar$/D';
