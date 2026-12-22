@@ -403,7 +403,7 @@ class ChunkMemoryGuardTest extends TestCase{
 		$source = file_get_contents(Path::join(__DIR__, "../../../../src/world/World.php"));
 		self::assertIsString($source);
 		$uses = 0;
-		foreach(explode("\n", $source) as $line){
+		foreach(explode("\n", $source, PHP_INT_MAX) as $line){
 			if(str_contains($line, "count(\$this->activeChunkPopulationTasks)")){
 				$uses++;
 				self::assertStringContainsString("ChunkMemoryGuard::populationLimit(\$this->maxConcurrentChunkPopulationTasks)", $line);
