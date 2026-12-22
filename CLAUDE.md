@@ -69,15 +69,12 @@ php tools/ping-server.php 127.0.0.1 19132
 - Real-client testing is described in `TESTING.md`. Driving the game's menus by remote control is unreliable for
   repeated trials; use the assisted runner in section 7 and let a person press Play.
 
-## State when work paused (2026-12-21)
+## State when work paused (2026-12-22)
 
-Published: **5.49.0** (32 client protocols, Minecraft 1.20.0 to 26.66), verified at the time with a real 26.65
-Windows client and with the public one-line installer on Windows.
-
-**5.50.0 is prepared on `next` and NOT published.** `FenixVersion::RELEASE` is 5.50.0 and
-`changelogs/fenix/5.50.md` is complete. Publishing needs the owner's explicit yes: push tag `5.50.0` on `next`,
-check the draft's phar SHA-256 against the build summary, write the release notes (same layout as 5.49.0, English
-and Spanish; a draft is in the body of the release pull request), publish.
+Published: **5.50.0** on 2026-12-22, after the owner's yes (33 client protocols, Minecraft 1.20.0 to 26.71). The tag is on
+e50d3c0a7. A published release cannot be changed: a fix goes out as 5.50.1, and publishing it needs a new yes.
+The release before it, 5.49.0, was verified with a real 26.65 Windows client and with the public one-line installer on
+Windows.
 
 **Decision of 2026-12-21: no rewrite.** Writing a new server from scratch was evaluated with evidence and rejected.
 33 client versions work in simulation. The plugin API is the main asset, and a new engine would start with zero
@@ -103,16 +100,17 @@ every client version (#39); the documentation of all this and checked Docker ins
 
 How it was verified: the full suite, PHPStan and code generation on Windows with all branches together, a boot from
 source with a status ping and the NetherNet handshake probe, a simulated join with every supported protocol, and CI,
-which runs on Linux only (PHP 8.1 to 8.5). **Not verified:** a real Minecraft client on 26.70 or 26.71 (the last
+which runs on Linux only (PHP 8.1 to 8.5). The update was tried on Windows without the download: the updater inside the
+published 5.49.0 phar installed a local build of 5.50.0, the new version started on the same data folder, and so did 5.49.0
+after going back. **Not verified:** a real Minecraft client on 26.70 or 26.71 (the last
 real-client test was 26.65 on 5.49.0), any third-party plugin actually run on this version (the compatibility figure is
 a static check), a hosting panel, macOS at all, Windows beyond one machine, a real Linux arm64 machine, GitHub's real
-rate limit, the real update from 5.49.0 with `/updatepm`, breaking and placing blocks in game.
+rate limit, the download of 5.50.0 by `/updatepm` or by the one-line installer, breaking and placing blocks in game.
 
 Open work:
 
-1. **Publish 5.50.0** when the owner says yes. A real-client join on 26.70 or 26.71 before publishing would close
-   the largest gap (`TESTING.md`, section 7). Until it is published, README and the website (generated from `next`)
-   already list 26.70 and 26.71, while the one-line installer still installs 5.49.0, which stops at 26.66.
+1. **Join 5.50.0 with a real client on 26.70 or 26.71** (`TESTING.md`, section 7), ideally with a few plugins. It is the
+   largest gap. Also read Issues and Discussions: the release notes ask owners to report there.
 2. **Many players exploring fast: no crash any more in the simulation, but a slow server.** Dark light arrays are not
    stored, the chunk memory guard unloads sooner, and the brake (`ChunkMemoryGuard::populationLimit()`) slows new terrain
    down from 65% of the limit. 10 simulated players at 40 blocks/s now survive (3 of 3 runs) at 4 to 6 TPS; results in
