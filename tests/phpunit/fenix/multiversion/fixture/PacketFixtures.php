@@ -40,7 +40,6 @@ use pocketmine\network\mcpe\protocol\PrimitiveShapesPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\serializer\BitSet;
 use pocketmine\network\mcpe\protocol\SetScorePacket;
-use pocketmine\network\mcpe\protocol\StartGamePacket;
 use pocketmine\network\mcpe\protocol\types\BlockPosition;
 use pocketmine\network\mcpe\protocol\types\CacheableNbt;
 use pocketmine\network\mcpe\protocol\types\command\CommandOriginData;
@@ -136,6 +135,9 @@ final class PacketFixtures{
 		//photo names are validated as "<uuid>.jpeg" on decode
 		$f->registerValueOverride("PhotoTransferPacket::photoName", fn() => "0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0.jpeg");
 		$f->registerValueOverride("PhotoTransferPacket::newPhotoName", fn() => "0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0.jpeg");
+
+		//a random UUID when not given; the bytes must be the same on every run (PacketBytesTest)
+		$f->registerValueOverride("SkinData::fullSkinId", fn() => "fenix");
 
 		//fields that our copies of these classes change for old plugins (build/codegen/fenix-protocol-copies.php): fill them as
 		//in the library
@@ -334,11 +336,6 @@ final class PacketFixtures{
 				if(ValueFactory::getProperty($pk, "slots") === []){
 					ValueFactory::setProperty($pk, "slots", [$factory->forClass(ItemStackWrapper::class, $mode, "VirtualContainerOpenPacket::\$slots")]);
 				}
-			},
-
-			StartGamePacket::class => function(DataPacket $pk, int $protocolId, int $mode) : void{
-				//the 1.21.50- item table is the only part of the payload that depends on array contents
-				ValueFactory::setProperty($pk, "itemTable", []);
 			},
 		];
 	}
