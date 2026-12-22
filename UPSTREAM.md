@@ -104,7 +104,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
 | `src/fenix/performance/**`, `resources/fenix/performance-profiles/*.yml` | performance profiles, `/perf check`, `/timings paste` host fallback (see `PERFORMANCE.md`) |
 | `tools/fenix-bench/*` | benchmark harness used to choose the profile values |
-| `src/fenix/world/ChunkMemoryGuard*.php` | under memory pressure, unloads chunks nothing holds after 10 s down to 1 s (shrinking with the pressure) instead of 30 s (players moving fast over new terrain otherwise exhaust `memory.main-hard-limit`); driven from `FenixHooks::onTick()`, public `World` API only; setting `memory.chunk-memory-guard.enabled` in `resources/pocketmine.yml` (see `PERFORMANCE.md`). Drop it if upstream fixes `World::unloadChunks()` / `MemoryManager` (draft issue for Axolotl-PM in the PR) |
+| `src/fenix/world/ChunkMemoryGuard*.php` | under memory pressure, unloads chunks nothing holds after 10 s down to 1 s (shrinking with the pressure) instead of 30 s (players moving fast over new terrain otherwise exhaust `memory.main-hard-limit`); driven from `FenixHooks::onTick()`, public `World` API only; from 65% of the limit on it also lets a world generate one chunk at a time (`populationLimit()`, two lines in `World.php`); setting `memory.chunk-memory-guard.enabled` in `resources/pocketmine.yml` (see `PERFORMANCE.md`). Drop it if upstream fixes `World::unloadChunks()` / `MemoryManager` (draft issue for Axolotl-PM in the PR) |
 | `src/fenix/world/RandomTickSections.php` | tells `World::tickChunk()` which subchunks have a block that ticks randomly, so that the others are skipped. Uses bit 30 of the chunk's dirty flags (`BLOCKS_CHANGED`): after a sync, check that upstream did not take that bit. Delete it when upstream skips such subchunks itself |
 | `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds, and wraps the `anvil`, `mcregion` and `pmanvil` entries in a check that refuses worlds whose conversion would follow links (upstream's `FormatConverter`/`Filesystem::recursiveUnlink()` follow them); Java regions are read with its own read-only reader (upstream's `RegionLoader` opens them for writing) |
 | `resources/fenix-java/*`, `build/fenix-java-mappings.php` | the Java-to-Bedrock block state and biome table and its generator; derived from GeyserMC/mappings and PrismarineJS/minecraft-data (both MIT; exact commits, file hashes and licence texts in `resources/fenix-java/`) |
@@ -114,7 +114,7 @@ wherever possible, so upstream files only need one-line hooks.
 | `.github/workflows/upstream-sync.yml` | automated upstream sync: a draft pull request, or an issue when that is refused (see "Automated sync") |
 | `.github/workflows/docker.yml` | builds the Docker image and starts it, with the commands of `docker/README.md`, when the Docker files change; publishes nothing |
 | `.github/dependabot.yaml`, `tools/fenix-check-action-pins.sh` | weekly, grouped Dependabot pull request against `next` that updates the commit-SHA pins of the GitHub Actions (github-actions only), and the check to run before merging it (see "Pinned GitHub Actions") |
-| `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet), multiversion coverage summary and the offline test of `tools/fenix-check-action-pins.sh`; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
+| `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet), join simulation with one simulated client per protocol, multiversion coverage summary and the offline test of `tools/fenix-check-action-pins.sh`; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
 | `.github/workflows/fenix-release.yml`, `build/fenix-release.php`, `src/fenix/FenixVersion.php` | Fenix release numbers and release builds |
 
 ### Upstream files Fenix modifies
@@ -138,7 +138,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |
 | `src/network/mcpe/ChunkRequestTask.php` | the constructor calls `ChunkBlockNetworkIds::collect()` and `onRun()` calls `ChunkBlockNetworkIds::serializeFullChunk()` in place of two upstream lines; the constructor's parameters are unchanged |
 | `src/network/mcpe/StandardPacketBroadcaster.php`, `src/network/mcpe/convert/BlockStateDictionaryEntry.php`, `src/block/tile/Spawnable.php`, `src/world/particle/BlockParticle.php`, `src/world/particle/ProtocolParticle.php`, `src/world/sound/BlockSound.php`, `src/world/sound/ProtocolSound.php` | one or two lines each: what NetherGames added to these classes (protocol number, type converter, block translator, old block state) is optional again, because plugins for PocketMine-MP do not pass it. The default is the newest protocol (and no old block state). Each can go when upstream makes it optional itself |
-| `src/world/World.php` | `createBlockUpdatePackets()` also takes PocketMine-MP's `(array $blocks)` and hands it to `LegacyBlockUpdates::create()`; `tickChunk()` loops over `RandomTickSections::get()` instead of all subchunks |
+| `src/world/World.php` | `createBlockUpdatePackets()` also takes PocketMine-MP's `(array $blocks)` and hands it to `LegacyBlockUpdates::create()`; `tickChunk()` loops over `RandomTickSections::get()` instead of all subchunks; `requestChunkPopulation()` and `drainPopulationRequestQueue()` compare with `ChunkMemoryGuard::populationLimit()` instead of the configured limit (`ChunkMemoryGuardTest` checks both lines) |
 | `src/world/format/SubChunk.php` | `setBlockSkyLightArray()` and `setBlockLightArray()` store null instead of a completely dark array (null already means dark; an array costs 2.5 KB). Can go when upstream does the same |
 | `src/world/format/Chunk.php` | `setBlockStateId()` and `setSubChunk()` also set the flag `RandomTickSections::BLOCKS_CHANGED` |
 | `src/world/generator/PopulationTask.php` | two `collectGarbage()` lines in `onRun()`: the generated chunk and its changed neighbours are compacted in the worker. Can go when upstream does the same |
@@ -210,9 +210,13 @@ composer update-codegen               # commit what it changes (the packet class
 vendor/bin/phpstan analyze --no-progress --memory-limit=2G
 vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit
 MULTIVERSION_STRICT_KNOWN_BUGS=1 vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit/fenix/multiversion   # lists known upstream bugs that the sync fixed
+php tests/phpunit/fenix/multiversion/smoke/join-simulation-test.php   # one simulated client per protocol joins and plays
 php-cs-fixer fix --dry-run --diff     # version from .github/workflows/main.yml
 php src/PocketMine.php --version      # shows the accepted protocol range
 ```
+
+If the simulation or `PacketBytesTest` fails, see "When a check fails" in [TESTING.md](TESTING.md). Never record the
+packet bytes again only to make a sync green.
 
 Boot a test server (`php src/PocketMine.php --no-wizard --settings.enable-dev-builds=1` for a
 development build) **with a PHP binary that includes `ext-webrtc`** (see "NetherNet" below), check
@@ -251,6 +255,10 @@ The sync workflow resolves two of these by itself: `composer.lock`, when `compos
 Normally there is nothing Fenix-specific to do: NetherGamesMC adds the protocol and the next sync
 brings it in. After the sync, check `vendor/nethergamesmc/bedrock-protocol/src/ProtocolInfo.php`
 (`ACCEPTED_PROTOCOL`).
+
+When the checks pass, run `php tests/phpunit/fenix/multiversion/record-packet-bytes.php` and commit `packet-bytes.hashes`.
+Until then the new protocol only shows as incomplete in `PacketBytesTest`. Read the diff first: apart from the list of
+protocols and the new protocol numbers, the hashes of older protocols must not change.
 
 **Release it alone.** A sync that adds a Minecraft version or a security fix ships as its own patch release within
 days. It does not wait for features that are in progress. (26.70 took 12 days to reach `next` and then waited for a
@@ -313,7 +321,7 @@ Current clients (verified with 26.65 on Windows) join IP servers only over **Net
 pings but those clients never connect. NetherNet needs the `webrtc` PHP extension, shipped by the
 [axolotl-pm/PHP-Binaries](https://github.com/axolotl-pm/PHP-Binaries/releases) builds (verified:
 release `php-build-42`, PHP 8.4.28). Keep upstream's default `transport.name: nethernet,raknet`;
-RakNet still serves older clients: they cannot use NetherNet at all, so a multi-version server needs both. Upstream
+RakNet still serves older clients: they cannot join a server by address over NetherNet, so a multi-version server needs both. Upstream
 warns at every start that RakNet is deprecated and tells owners to use NetherNet instead; Fenix logs that at DEBUG.
 When a sync removes `src/network/mcpe/raklib/`, do not drop those clients: transports are pluggable
 (`Network::registerTransport()`), so move the folder to `src/fenix/network/` and register it from `FenixHooks`.

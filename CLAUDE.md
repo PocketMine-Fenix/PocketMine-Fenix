@@ -98,7 +98,8 @@ packet during login closes that connection, not the server (#32); older engine a
 with adjusted copies of 12 protocol library classes (#34); less memory per chunk and in the workers (#35); the trial
 start of updates and the notice that names the plugin behind a crash (#36); starting with a small temporary folder,
 the sync workflow that opens an issue when it cannot open its pull request, and the release phar started before the
-draft (#37); the documentation of all this and checked Docker instructions (#33).
+draft (#37); a brake on new terrain while the memory is nearly full (#38); a join simulation and frozen packet bytes for
+every client version (#39); the documentation of all this and checked Docker instructions (#33).
 
 How it was verified: the full suite, PHPStan and code generation on Windows with all branches together, a boot from
 source with a status ping and the NetherNet handshake probe, a simulated join with every supported protocol, and CI,
@@ -112,12 +113,13 @@ Open work:
 1. **Publish 5.50.0** when the owner says yes. A real-client join on 26.70 or 26.71 before publishing would close
    the largest gap (`TESTING.md`, section 7). Until it is published, README and the website (generated from `next`)
    already list 26.70 and 26.71, while the one-line installer still installs 5.49.0, which stops at 26.66.
-2. **Server crash when players explore fast: mitigated, not solved.** The largest part of the memory was light data,
-   much of it completely dark arrays, which are no longer stored. Upstream's 30-second wait before an unused chunk is
-   unloaded (`World::unloadChunks()`) multiplies whatever a chunk costs; the chunk memory guard shortens it. 10
-   simulated players at 40 blocks/s still exhaust the memory (results in `PERFORMANCE.md`). A drafted upstream issue
-   exists and was not posted. Known gap in the guard: it does not rescan for new unused chunks while its backlog queue
-   drains.
+2. **Many players exploring fast: no crash any more in the simulation, but a slow server.** Dark light arrays are not
+   stored, the chunk memory guard unloads sooner, and the brake (`ChunkMemoryGuard::populationLimit()`) slows new terrain
+   down from 65% of the limit. 10 simulated players at 40 blocks/s now survive (3 of 3 runs) at 5 to 7 TPS; results in
+   `PERFORMANCE.md`. Most of that time is the main thread taking in, saving and sending so much terrain, not the guard:
+   shorter guard ticks did not help. Idea for the next step, not tried: use the same `populationLimit()` hook to generate
+   less at a time whenever ticks get long, not only when memory is short. Not measured: many players flying over existing
+   terrain, which is loaded from disk without a brake. A drafted upstream issue exists and was not posted.
 3. **First join can fail on machines with VPN adapters** (client error "Door"; server log: negotiation failed after
    5 s). A retry works. Evidence points at the 5 s NetherNet data-channel limit being short for the first join after
    a server start, but it is not proven. Next step: the owner runs
@@ -129,8 +131,8 @@ Open work:
    the PRs. Resolved upstream, markers removed: axolotl-pm/BedrockProtocol issue #14 and
    NetherGamesMC/PocketMine-MP issue #635. PR #129 is still open but redundant since Axolotl-PM 83edb33bd; closing
    it is the owner's call.
-5. **Safer upstream syncs.** A join simulation and a frozen-bytes test for syncs are on branch `fenix/sync-safety`,
-   still in review. The new *Upstream sync* workflow (#37) has not handled a real upstream commit yet: on 2026-12-21
+5. **Safer upstream syncs.** A join simulation and a frozen-bytes test check every client version in CI (#39; what to do
+   when they fail is in `TESTING.md`). The new *Upstream sync* workflow (#37) has not handled a real upstream commit yet: on 2026-12-21
    NetherGames `stable` was still at 5ad72fa21. Look at its first real run. It opens an issue while the repository
    setting "Allow GitHub Actions to create and approve pull requests" is off; turning it on is optional and the owner's
    call. Its tests are skipped on Windows unless `FENIX_TEST_WORKFLOWS=1` is set.
