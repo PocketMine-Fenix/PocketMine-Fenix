@@ -24,6 +24,9 @@ while getopts "p:f:l" OPTION 2> /dev/null; do
 			;;
 	esac
 done
+#PocketMine-Fenix: pass the server only what is left; PHP stops reading its options at the path after -p or -f, so
+#"-p php --data=folder" silently lost --data
+shift $((OPTIND - 1))
 
 INSTALL_HELP="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/INSTALL.md"
 INSTALL_CMD="curl -fsSL https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/HEAD/install.sh | bash"
@@ -150,13 +153,15 @@ handle_exit_code() {
 		echo "Updating your PHP binary is recommended."
 		echo "If this keeps happening, please open a bug report."
 		echo ""
-	elif [ "$exitcode" -eq 143 ]; then #SIGKILL, maybe user intervention
+	elif [ "$exitcode" -eq 137 ]; then #SIGKILL #PocketMine-Fenix: 137 and 143 were swapped
 		echo ""
-		echo "WARNING: Server was forcibly killed!"
-		echo "If you didn't kill the server manually, this probably means the server used too much memory and was killed by the system's OOM Killer."
+		echo "WARNING: Server was forcibly killed! (code 137)"
+		#PocketMine-Fenix: the server kills itself this way too, so the OOM Killer is not the only explanation
+		echo "The server also ends like this after a crash, or when stopping takes too long: if you see a crash report or an error above, that is the cause (crash reports are kept in the crashdumps folder)."
+		echo "If not, and you didn't kill the server manually, this probably means the server used too much memory and was killed by the system's OOM Killer."
 		echo "Please ensure your system has enough available RAM."
 		echo ""
-	elif [ "$exitcode" -ne 0 ] && [ "$exitcode" -ne 137 ]; then #normal exit / SIGTERM
+	elif [ "$exitcode" -ne 0 ] && [ "$exitcode" -ne 143 ]; then #normal exit / SIGTERM #PocketMine-Fenix: see above
 		echo ""
 		echo "WARNING: Server did not shut down correctly! (code $exitcode)"
 		echo ""
