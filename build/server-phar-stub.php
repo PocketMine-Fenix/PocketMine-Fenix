@@ -258,6 +258,7 @@ cleanupPharCache($tmpDir);
 echo "Preparing PocketMine-Fenix.phar decompressed cache...\n";
 $start = hrtime(true);
 $cacheName = preparePharCache($tmpDir, __FILE__);
+//PocketMine-Fenix: TrialStart looks for "Cache ready at " in this line
 echo "Cache ready at $cacheName in " . number_format((hrtime(true) - $start) / 1e9, 2) . "s\n";
 
 define('pocketmine\ORIGINAL_PHAR_PATH', __FILE__);
