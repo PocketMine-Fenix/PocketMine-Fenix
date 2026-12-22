@@ -2,7 +2,8 @@ name: Fenix multiversion checks
 
 #Fenix-owned. The multiversion PHPUnit suite (tests/phpunit/fenix/multiversion) already runs in the upstream
 #"PHPUnit tests" job, because that job runs all of tests/phpunit. This workflow adds what that job does not do:
-#a coverage summary and a boot smoke test of the real server with its default transports (NetherNet + RakNet).
+#a coverage summary, a boot smoke test of the real server with its default transports (NetherNet + RakNet) and,
+#on one PHP version, a join simulation with one simulated client for every protocol.
 #The coverage job also runs the offline regression test of the action pin checker (tools/fenix-check-action-pins.sh).
 
 on:
@@ -50,6 +51,11 @@ jobs:
       #composer install above already requires ext-webrtc, so NetherNet must be testable here
       - name: Boot server from source, probe NetherNet signaling and RakNet, stop it
         run: php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php --timeout=240 --require-nethernet
+
+      #one PHP version is enough: what it checks is what each client version receives, not the PHP version
+      - name: Join simulation (one simulated client per protocol)
+        if: matrix.php == '8.4'
+        run: php tests/phpunit/fenix/multiversion/smoke/join-simulation-test.php
 
   coverage-summary:
     name: Multiversion coverage summary
