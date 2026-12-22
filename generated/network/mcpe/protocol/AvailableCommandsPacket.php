@@ -120,7 +120,7 @@ final class AvailableCommandsPacket extends DataPacket implements ClientboundPac
 	 */
 	public array $chainedSubCommandData = [];
 	/**
-	 * @var CommandRawData[] keyed by command name if made by AvailableCommandsPacketAssembler
+	 * @var CommandRawData[] keyed by command label or name, except in a decoded packet
 	 * @phpstan-var array<CommandRawData>
 	 */
 	public array $commandData = [];
@@ -129,6 +129,12 @@ final class AvailableCommandsPacket extends DataPacket implements ClientboundPac
 	 * @phpstan-var array<CommandSoftEnum|CommandEnum>
 	 */
 	public array $softEnums = [];
+	/**
+	 * @internal the soft enums that the numbers in raw overloads refer to, for LegacyCommandList
+	 * @var CommandSoftEnum[]|CommandEnum[]
+	 * @phpstan-var array<CommandSoftEnum|CommandEnum>
+	 */
+	public array $originalSoftEnums = [];
 	/**
 	 * @var CommandEnumConstraintRawData[]
 	 * @phpstan-var list<CommandEnumConstraintRawData>
@@ -171,7 +177,7 @@ final class AvailableCommandsPacket extends DataPacket implements ClientboundPac
 		$result->enums = $enums;
 		$result->chainedSubCommandData = $chainedSubCommandData;
 		$result->commandData = $commandData;
-		$result->softEnums = $softEnums;
+		$result->softEnums = $result->originalSoftEnums = $softEnums;
 		$result->enumConstraints = $enumConstraints;
 		return $result;
 	}
@@ -241,6 +247,7 @@ final class AvailableCommandsPacket extends DataPacket implements ClientboundPac
 		for($i = 0, $size = VarInt::readUnsignedInt($in); $i < $size; $i++){
 			$this->softEnums[] = CommandSoftEnum::read($in);
 		}
+		$this->originalSoftEnums = $this->softEnums;
 
 		$this->enumConstraints = [];
 		for($i = 0, $size = VarInt::readUnsignedInt($in); $i < $size; $i++){

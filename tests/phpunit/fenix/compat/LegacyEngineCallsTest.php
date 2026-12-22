@@ -29,10 +29,14 @@ use pocketmine\block\tile\FlowerPot;
 use pocketmine\block\VanillaBlocks;
 use pocketmine\color\Color;
 use pocketmine\math\Vector3;
+use pocketmine\nbt\tag\CompoundTag;
 use pocketmine\network\mcpe\convert\BlockStateDictionaryEntry;
 use pocketmine\network\mcpe\convert\TypeConverter;
+use pocketmine\network\mcpe\protocol\BlockActorDataPacket;
 use pocketmine\network\mcpe\protocol\ClientboundPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
+use pocketmine\network\mcpe\protocol\types\CacheableNbt;
+use pocketmine\network\mcpe\protocol\UpdateBlockPacket;
 use pocketmine\network\mcpe\StandardPacketBroadcaster;
 use pocketmine\Server;
 use pocketmine\world\format\Chunk;
@@ -103,6 +107,34 @@ final class LegacyEngineCallsTest extends TestCase{
 				return $out->getData();
 			}, $world->createBlockUpdatePackets(TypeConverter::getInstance($protocolId), $positions));
 			self::assertSame($expected, SendOnlySession::takeSent($session), "protocol $protocolId");
+		}
+	}
+
+	/**
+	 * What a plugin writes to the packets, before sending or in DataPacketSendEvent, must reach every version.
+	 */
+	public function testBlockUpdatesChangedByAPlugin() : void{
+		[$block, , $tile] = self::newWorld()->createBlockUpdatePackets([new Vector3(1, 64, 0), new Vector3(2, 64, 0)]);
+		self::assertInstanceOf(UpdateBlockPacket::class, $block);
+		self::assertInstanceOf(BlockActorDataPacket::class, $tile);
+		$before = [$block->blockRuntimeId, $tile->nbt];
+		foreach(ProtocolInfo::ACCEPTED_PROTOCOL as $protocolId){
+			$block->encode(new ByteBufferWriter(), $protocolId);
+			$tile->encode(new ByteBufferWriter(), $protocolId);
+			self::assertSame($before, [$block->blockRuntimeId, $tile->nbt], "nothing is left over from protocol $protocolId");
+		}
+
+		$block->blockRuntimeId = 123;
+		$tile->nbt = new CacheableNbt(CompoundTag::create()->setString("CustomName", "changed"));
+		foreach(ProtocolInfo::ACCEPTED_PROTOCOL as $protocolId){
+			$session = SendOnlySession::create($protocolId);
+			$session->sendDataPacket($block);
+			$session->sendDataPacket(UpdateBlockPacket::create($block->blockPosition, 123, $block->flags, $block->dataLayerId));
+			$session->sendDataPacket($tile);
+			$session->sendDataPacket(BlockActorDataPacket::create($tile->blockPosition, $tile->nbt));
+			[$sentBlock, $expectedBlock, $sentTile, $expectedTile] = SendOnlySession::takeSent($session);
+			self::assertSame($expectedBlock, $sentBlock, "protocol $protocolId");
+			self::assertSame($expectedTile, $sentTile, "protocol $protocolId");
 		}
 	}
 

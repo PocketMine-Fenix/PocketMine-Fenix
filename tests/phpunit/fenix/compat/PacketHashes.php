@@ -86,7 +86,8 @@ final class PacketHashes{
 		$enum = new CommandHardEnum("options", ["on", "off"]);
 		$softEnum = new CommandSoftEnum("players", ["Steve", "Alex"]);
 		$commands = [];
-		foreach(["stop" => null, "list" => new CommandHardEnum("ListAliases", ["list", "players"]), "third" => null] as $name => $aliases){
+		$listAliases = new CommandHardEnum("ListAliases", ["list", "players"]);
+		foreach([["stop", null], ["list", $listAliases], ["third", null], ["list", null]] as [$name, $aliases]){ //two labels may differ only in case
 			$commands[] = new CommandData($name, "description of $name", 0, CommandPermissions::NORMAL, $aliases, [
 				new CommandOverload(false, [CommandParameter::standard("args", AvailableCommandsPacket::convertArg($protocolId, AvailableCommandsPacket::ARG_TYPE_RAWTEXT), 0, true)]),
 				new CommandOverload(false, [CommandParameter::enum("option", $enum, 0), CommandParameter::softEnum("player", $softEnum, 0), CommandParameter::postfixed("level", "l")]),

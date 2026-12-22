@@ -21,26 +21,38 @@ namespace pocketmine\fenix\compat;
 
 use pmmp\encoding\ByteBufferWriter;
 use pocketmine\block\tile\Spawnable;
+use pocketmine\nbt\tag\CompoundTag;
 use pocketmine\network\mcpe\convert\TypeConverter;
 use pocketmine\network\mcpe\protocol\BlockActorDataPacket;
 use pocketmine\network\mcpe\protocol\types\BlockPosition;
+use pocketmine\network\mcpe\protocol\types\CacheableNbt;
 
 /**
  * A BlockActorDataPacket whose NBT is made for the version it is encoded for, see {@see LegacyBlockUpdates}.
  */
 final class LegacyBlockTilePacket extends BlockActorDataPacket{
 	private Spawnable $tile;
+	/** @phpstan-var CacheableNbt<CompoundTag> */
+	private CacheableNbt $defaultNbt;
 
 	public static function fromTile(BlockPosition $blockPosition, Spawnable $tile) : self{
 		$result = new self;
 		$result->blockPosition = $blockPosition;
 		$result->tile = $tile;
-		$result->nbt = $tile->getSerializedSpawnCompound(TypeConverter::getInstance());
+		$result->nbt = $result->defaultNbt = $tile->getSerializedSpawnCompound(TypeConverter::getInstance());
 		return $result;
 	}
 
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{
+		if($this->nbt !== $this->defaultNbt){ //changed by a plugin
+			parent::encodePayload($out, $protocolId);
+			return;
+		}
 		$this->nbt = $this->tile->getSerializedSpawnCompound(TypeConverter::getInstance($protocolId));
-		parent::encodePayload($out, $protocolId);
+		try{
+			parent::encodePayload($out, $protocolId);
+		}finally{
+			$this->nbt = $this->defaultNbt;
+		}
 	}
 }

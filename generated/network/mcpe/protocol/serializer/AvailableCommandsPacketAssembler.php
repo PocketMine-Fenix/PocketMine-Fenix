@@ -262,7 +262,7 @@ final class AvailableCommandsPacketAssembler{
 			$rawOverloadData[] = new CommandOverloadRawData($overload->isChaining(), $rawParameterData);
 		}
 
-		$this->commandData[$commandData->getName()] = new CommandRawData(
+		$rawData = new CommandRawData(
 			name: $commandData->getName(),
 			description: $commandData->getDescription(),
 			flags: $commandData->getFlags(),
@@ -271,5 +271,10 @@ final class AvailableCommandsPacketAssembler{
 			chainedSubCommandDataIndexes: $chainedSubCommandDataIndexes,
 			overloads: $rawOverloadData
 		);
+		if(isset($this->commandData[$commandData->getName()])){
+			$this->commandData[] = $rawData; //the client gets both, as from the library
+		}else{
+			$this->commandData[$commandData->getName()] = $rawData;
+		}
 	}
 }

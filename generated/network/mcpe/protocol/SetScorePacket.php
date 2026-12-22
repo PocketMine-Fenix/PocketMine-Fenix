@@ -48,7 +48,7 @@ class SetScorePacket extends DataPacket implements ClientboundPacket{
 	public array $entries = [];
 	/**
 	 * @deprecated use ScorePacketEntryAction on each entry
-	 * TYPE_CHANGE or TYPE_REMOVE; if set, it decides the action of every entry.
+	 * TYPE_CHANGE or TYPE_REMOVE; if set, it decides the action of every entry (TYPE_CHANGE: of those with a $type).
 	 */
 	public ?int $type = null;
 
@@ -83,9 +83,11 @@ class SetScorePacket extends DataPacket implements ClientboundPacket{
 			return;
 		}
 		foreach($this->entries as $entry){
-			$entry->action = $this->type === self::TYPE_REMOVE ?
-				ScorePacketEntryAction::REMOVE :
-				self::actionFromLegacyEntryType($entry->type ?? 0) ?? throw new \InvalidArgumentException("Unknown entry type $entry->type");
+			if($this->type === self::TYPE_REMOVE){
+				$entry->action = ScorePacketEntryAction::REMOVE;
+			}elseif($entry->type !== null){ //otherwise the plugin already uses $action
+				$entry->action = self::actionFromLegacyEntryType($entry->type) ?? throw new \InvalidArgumentException("Unknown entry type $entry->type");
+			}
 		}
 	}
 

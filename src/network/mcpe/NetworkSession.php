@@ -127,6 +127,8 @@ use pocketmine\world\format\io\GlobalItemDataHandlers;
 use pocketmine\world\Position;
 use pocketmine\world\World;
 use pocketmine\YmlServerProperties;
+use function array_combine; //PocketMine-Fenix
+use function array_keys; //PocketMine-Fenix
 use function array_map;
 use function array_slice;
 use function array_values;
@@ -1290,7 +1292,9 @@ class NetworkSession{
 			$commandData[$command->getLabel()] = $data;
 		}
 
-		$this->sendDataPacket(AvailableCommandsPacketAssembler::assemble(array_values($commandData), [], []));
+		$packet = AvailableCommandsPacketAssembler::assemble(array_values($commandData), [], []); //PocketMine-Fenix: was passed directly to sendDataPacket()
+		$packet->commandData = array_combine(array_keys($commandData), $packet->commandData); //PocketMine-Fenix: keys as in PocketMine-MP, plugins give them to CommandMap::getCommand()
+		$this->sendDataPacket($packet); //PocketMine-Fenix
 	}
 
 	/**

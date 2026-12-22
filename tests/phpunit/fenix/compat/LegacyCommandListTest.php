@@ -22,8 +22,12 @@ namespace pocketmine\fenix\compat;
 use PHPUnit\Framework\TestCase;
 use pmmp\encoding\ByteBufferReader;
 use pmmp\encoding\ByteBufferWriter;
+use pocketmine\command\Command;
+use pocketmine\command\CommandSender;
+use pocketmine\command\SimpleCommandMap;
 use pocketmine\event\HandlerListManager;
 use pocketmine\event\server\DataPacketSendEvent;
+use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\AvailableCommandsPacket;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\serializer\AvailableCommandsPacketAssembler;
@@ -35,7 +39,9 @@ use pocketmine\network\mcpe\protocol\types\command\CommandOverload;
 use pocketmine\network\mcpe\protocol\types\command\CommandParameter;
 use pocketmine\network\mcpe\protocol\types\command\CommandPermissions;
 use pocketmine\network\mcpe\protocol\types\command\CommandSoftEnum;
+use pocketmine\player\Player;
 use pocketmine\plugin\Plugin;
+use pocketmine\Server;
 use pocketmine\utils\Utils;
 use function array_diff_key;
 use function array_map;
@@ -288,5 +294,82 @@ final class LegacyCommandListTest extends TestCase{
 
 		$parameter = AvailableCommandsPacketDisassembler::disassemble(self::send($packet, ProtocolInfo::CURRENT_PROTOCOL))->commandData[1]->getOverloads()[0]->getParameters()[0];
 		self::assertEquals(new CommandSoftEnum("players", ["1", "2"]), $parameter->enum);
+	}
+
+	/**
+	 * Old copies of Commando replace the whole list of soft enums, but other plugins' parameters still refer to it.
+	 *
+	 * @phpstan-return \Generator<string, array{list<CommandEnum>}, void, void>
+	 */
+	public static function replacedSoftEnumsProvider() : \Generator{
+		yield "empty" => [[]];
+		yield "one other" => [[new CommandEnum("other", ["x"])]];
+		yield "same names in another order" => [[new CommandEnum("arenas", ["a", "b"]), new CommandEnum("other", ["x"]), new CommandEnum("players", ["Steve"])]];
+	}
+
+	/**
+	 * @dataProvider replacedSoftEnumsProvider
+	 * @param CommandEnum[] $softEnums
+	 * @phpstan-param list<CommandEnum> $softEnums
+	 */
+	public function testSoftEnumsOfOtherPluginsAreKept(array $softEnums) : void{
+		$players = new CommandSoftEnum("players", ["Steve"]);
+		$arenas = new CommandSoftEnum("arenas", ["a", "b"]);
+		foreach(ProtocolInfo::ACCEPTED_PROTOCOL as $protocolId){
+			$packet = self::commandList($protocolId, ["eco" => [new CommandOverload(false, [CommandParameter::softEnum("player", $players, 0), CommandParameter::softEnum("arena", $arenas, 0)])]]);
+			$packet->softEnums = $softEnums;
+			$parameters = AvailableCommandsPacketDisassembler::disassemble(self::send($packet, $protocolId))->commandData[2]->getOverloads()[0]->getParameters();
+			self::assertEquals([$players, $arenas], [$parameters[0]->enum, $parameters[1]->enum], "protocol $protocolId");
+		}
+	}
+
+	/**
+	 * Commando gives the keys to CommandMap::getCommand(), which is case-sensitive.
+	 */
+	public function testCommandsAreKeyedByLabel() : void{
+		$commandMap = (new \ReflectionClass(SimpleCommandMap::class))->newInstanceWithoutConstructor();
+		foreach(["SkyBlock" => ["sb"], "Warp" => ["w"], "warp" => ["warps"]] as $label => $aliases){
+			$commandMap->register("test", new class($label, "description of $label", null, $aliases) extends Command{
+				public function getPermissions() : array{
+					return ["test"]; //the command map requires one
+				}
+
+				public function testPermissionSilent(CommandSender $target, ?string $permission = null) : bool{
+					return true;
+				}
+
+				public function execute(CommandSender $sender, string $commandLabel, array $args) : void{
+					//NOOP
+				}
+			});
+		}
+		$server = (new \ReflectionClass(Server::class))->newInstanceWithoutConstructor();
+		(new \ReflectionProperty(Server::class, "commandMap"))->setValue($server, $commandMap);
+		$player = self::createStub(Player::class);
+		(new \ReflectionProperty(Player::class, "closed"))->setValue($player, true); //used by its destructor
+		(new \ReflectionProperty(Player::class, "logger"))->setValue($player, self::createStub(\Logger::class));
+		$session = SendOnlySession::create(ProtocolInfo::CURRENT_PROTOCOL);
+		(new \ReflectionProperty(NetworkSession::class, "server"))->setValue($session, $server);
+		(new \ReflectionProperty(NetworkSession::class, "player"))->setValue($session, $player);
+
+		$found = [];
+		SendOnlySession::listen($this->plugin, function(DataPacketSendEvent $event) use (&$found, $commandMap) : void{
+			foreach($event->getPackets() as $packet){
+				if($packet instanceof AvailableCommandsPacket){
+					foreach(Utils::stringifyKeys($packet->commandData) as $key => $command){
+						$found[$key] = [$command->name, $commandMap->getCommand($key)?->getLabel()];
+					}
+				}
+			}
+		});
+		$session->syncAvailableCommands();
+		self::assertSame(["SkyBlock" => ["skyblock", "SkyBlock"], "Warp" => ["warp", "Warp"], "warp" => ["warp", "warp"]], $found);
+
+		$received = new AvailableCommandsPacket();
+		$received->decode(new ByteBufferReader(SendOnlySession::takeSent($session)[0]), ProtocolInfo::CURRENT_PROTOCOL);
+		self::assertSame(
+			["description of SkyBlock", "description of Warp", "description of warp"],
+			array_map(fn(CommandData $command) => $command->getDescription(), AvailableCommandsPacketDisassembler::disassemble($received)->commandData)
+		);
 	}
 }

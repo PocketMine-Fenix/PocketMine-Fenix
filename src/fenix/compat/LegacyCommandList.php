@@ -85,6 +85,9 @@ final class LegacyCommandList{
 	}
 
 	private static function hasLegacyParts(AvailableCommandsPacket $packet) : bool{
+		if($packet->softEnums !== $packet->originalSoftEnums){
+			return true;
+		}
 		foreach($packet->softEnums as $softEnum){
 			if($softEnum instanceof CommandEnum){
 				return true;
@@ -114,11 +117,31 @@ final class LegacyCommandList{
 			$command->overloads = array_map(
 				fn(CommandOverload|CommandOverloadRawData $overload) => $overload instanceof CommandOverload ?
 					new CommandOverloadRawData($overload->isChaining(), array_values(array_map($this->translateParameter(...), $overload->getParameters()))) :
-					$overload,
+					$this->keepSoftEnums($overload),
 				$command->overloads
 			);
 			$this->packet->commandData[$key] = $command;
 		}
+		$this->packet->originalSoftEnums = $this->packet->softEnums;
+	}
+
+	/**
+	 * Raw overloads refer to soft enums by number, but old copies of Commando replace the whole list. On PocketMine-MP
+	 * the enum was part of the parameter, so enums still in use were not lost.
+	 */
+	private function keepSoftEnums(CommandOverloadRawData $overload) : CommandOverloadRawData{
+		return new CommandOverloadRawData($overload->isChaining(), array_map(function(CommandParameterRawData $parameter) : CommandParameterRawData{
+			$type = $parameter->getTypeInfo();
+			if(($type & AvailableCommandsPacket::ARG_FLAG_SOFT_ENUM) === 0){
+				return $parameter;
+			}
+			$index = $type & (AvailableCommandsPacket::ARG_FLAG_VALID - 1);
+			$enum = $this->packet->originalSoftEnums[$index] ?? null;
+			if($enum === null || $enum === ($this->packet->softEnums[$index] ?? null)){
+				return $parameter;
+			}
+			return new CommandParameterRawData($parameter->getName(), ($type & ~(AvailableCommandsPacket::ARG_FLAG_VALID - 1)) | $this->addSoftEnum($enum), $parameter->isOptional(), $parameter->getFlags());
+		}, $overload->getParameters()));
 	}
 
 	private static function toSoftEnum(CommandEnum|CommandSoftEnum $enum) : CommandSoftEnum{

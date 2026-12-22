@@ -142,6 +142,7 @@ final class PacketFixtures{
 		$f->registerValueOverride("SetScorePacket::type", fn() => null);
 		$rich = fn(string $class) => fn(int $mode, ValueFactory $factory) => $mode === ValueFactory::MODE_RICH ? [$factory->forClass($class, $mode, $class)] : [];
 		$f->registerValueOverride("AvailableCommandsPacket::softEnums", $rich(CommandSoftEnum::class));
+		$f->registerValueOverride("AvailableCommandsPacket::originalSoftEnums", $rich(CommandSoftEnum::class));
 		$f->registerValueOverride("CommandRawData::overloads", $rich(CommandOverloadRawData::class));
 
 		self::registerImplementations($f);

@@ -119,7 +119,7 @@ CODE,
 	public array $entries = [];
 	/**
 	 * @deprecated use ScorePacketEntryAction on each entry
-	 * TYPE_CHANGE or TYPE_REMOVE; if set, it decides the action of every entry.
+	 * TYPE_CHANGE or TYPE_REMOVE; if set, it decides the action of every entry (TYPE_CHANGE: of those with a $type).
 	 */
 	public ?int $type = null;
 
@@ -155,9 +155,11 @@ public function getEntries() : array{
 			return;
 		}
 		foreach($this->entries as $entry){
-			$entry->action = $this->type === self::TYPE_REMOVE ?
-				ScorePacketEntryAction::REMOVE :
-				self::actionFromLegacyEntryType($entry->type ?? 0) ?? throw new \InvalidArgumentException("Unknown entry type $entry->type");
+			if($this->type === self::TYPE_REMOVE){
+				$entry->action = ScorePacketEntryAction::REMOVE;
+			}elseif($entry->type !== null){ //otherwise the plugin already uses $action
+				$entry->action = self::actionFromLegacyEntryType($entry->type) ?? throw new \InvalidArgumentException("Unknown entry type $entry->type");
+			}
 		}
 	}
 CODE,
@@ -181,11 +183,23 @@ CODE,
 	//$commandData, assign CommandOverload objects to $overloads and put CommandEnum objects in $softEnums
 	"AvailableCommandsPacket.php" => [
 		"\t/**\n\t * @var CommandRawData[]\n\t * @phpstan-var list<CommandRawData>\n\t */" =>
-			"\t/**\n\t * @var CommandRawData[] keyed by command name if made by AvailableCommandsPacketAssembler\n\t * @phpstan-var array<CommandRawData>\n\t */",
+			"\t/**\n\t * @var CommandRawData[] keyed by command label or name, except in a decoded packet\n\t * @phpstan-var array<CommandRawData>\n\t */",
 		"\t * @phpstan-param list<CommandRawData>               \$commandData\n" =>
 			"\t * @phpstan-param array<CommandRawData>              \$commandData\n",
 		"\t/**\n\t * @var CommandSoftEnum[]\n\t * @phpstan-var list<CommandSoftEnum>\n\t */" =>
 			"\t/**\n\t * @var CommandSoftEnum[]|CommandEnum[]\n\t * @phpstan-var array<CommandSoftEnum|CommandEnum>\n\t */",
+		"\tpublic array \$softEnums = [];\n" => <<<'CODE'
+	public array $softEnums = [];
+	/**
+	 * @internal the soft enums that the numbers in raw overloads refer to, for LegacyCommandList
+	 * @var CommandSoftEnum[]|CommandEnum[]
+	 * @phpstan-var array<CommandSoftEnum|CommandEnum>
+	 */
+	public array $originalSoftEnums = [];
+
+CODE,
+		"\t\t\$result->softEnums = \$softEnums;\n" => "\t\t\$result->softEnums = \$result->originalSoftEnums = \$softEnums;\n",
+		"\t\t\t\$this->softEnums[] = CommandSoftEnum::read(\$in);\n\t\t}\n" => "\t\t\t\$this->softEnums[] = CommandSoftEnum::read(\$in);\n\t\t}\n\t\t\$this->originalSoftEnums = \$this->softEnums;\n",
 		"use pocketmine\\network\\mcpe\\protocol\\types\\command\\CommandParameterTypes as ArgTypes;\n" =>
 			"use pocketmine\\network\\mcpe\\protocol\\types\\command\\CommandEnum;\nuse pocketmine\\network\\mcpe\\protocol\\types\\command\\CommandParameterTypes as ArgTypes;\n",
 		"use pocketmine\\network\\mcpe\\protocol\\serializer\\AvailableCommandsPacketAssembler;\n" =>
@@ -204,7 +218,17 @@ CODE,
 	"serializer/AvailableCommandsPacketAssembler.php" => [
 		"\t/**\n\t * @var CommandRawData[]\n\t * @phpstan-var list<CommandRawData>\n\t */" =>
 			"\t/**\n\t * @var CommandRawData[]\n\t * @phpstan-var array<CommandRawData>\n\t */",
-		'$this->commandData[] = new CommandRawData(' => '$this->commandData[$commandData->getName()] = new CommandRawData(',
+		'$this->commandData[] = new CommandRawData(' => '$rawData = new CommandRawData(',
+		"\t\t\toverloads: \$rawOverloadData\n\t\t);\n" => <<<'CODE'
+			overloads: $rawOverloadData
+		);
+		if(isset($this->commandData[$commandData->getName()])){
+			$this->commandData[] = $rawData; //the client gets both, as from the library
+		}else{
+			$this->commandData[$commandData->getName()] = $rawData;
+		}
+
+CODE,
 	],
 
 	"serializer/AvailableCommandsPacketDisassembler.php" => [

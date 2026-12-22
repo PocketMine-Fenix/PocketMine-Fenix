@@ -154,6 +154,14 @@ final class LegacyPacketCallsTest extends TestCase{
 		);
 	}
 
+	/** A plugin for both APIs, or a listener that changes the action of an old packet */
+	public function testScoreEntriesWithTheCurrentActionInAnOldPacket() : void{
+		$this->assertSameForEveryVersion(
+			fn() => SetScorePacket::create(SetScorePacket::TYPE_CHANGE, self::scoreEntries(null, ScorePacketEntryAction::CHANGE_FAKE_PLAYER)),
+			fn() => SetScorePacket::create(self::scoreEntries(null, ScorePacketEntryAction::CHANGE_FAKE_PLAYER))
+		);
+	}
+
 	public function testListenersSeeTheActionOfOldScoreEntries() : void{
 		$packet = SetScorePacket::create(SetScorePacket::TYPE_REMOVE, self::scoreEntries(null));
 		self::assertSame(ScorePacketEntryAction::REMOVE, $packet->getEntries()[0]->action);

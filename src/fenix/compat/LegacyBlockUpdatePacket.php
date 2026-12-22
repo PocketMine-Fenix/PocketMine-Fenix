@@ -34,6 +34,7 @@ use function count;
  */
 final class LegacyBlockUpdatePacket extends UpdateBlockPacket{
 	private int $internalStateId;
+	private int $defaultRuntimeId;
 	/**
 	 * @var Tag[]
 	 * @phpstan-var array<string, Tag>
@@ -49,7 +50,7 @@ final class LegacyBlockUpdatePacket extends UpdateBlockPacket{
 		$result->blockPosition = $blockPosition;
 		$result->internalStateId = $internalStateId;
 		$result->fakeStateProperties = $fakeStateProperties;
-		$result->blockRuntimeId = $result->lookupNetworkId(TypeConverter::getInstance());
+		$result->blockRuntimeId = $result->defaultRuntimeId = $result->lookupNetworkId(TypeConverter::getInstance());
 		return $result;
 	}
 
@@ -64,7 +65,15 @@ final class LegacyBlockUpdatePacket extends UpdateBlockPacket{
 	}
 
 	protected function encodePayload(ByteBufferWriter $out, int $protocolId) : void{
+		if($this->blockRuntimeId !== $this->defaultRuntimeId){ //changed by a plugin
+			parent::encodePayload($out, $protocolId);
+			return;
+		}
 		$this->blockRuntimeId = $this->lookupNetworkId(TypeConverter::getInstance($protocolId));
-		parent::encodePayload($out, $protocolId);
+		try{
+			parent::encodePayload($out, $protocolId);
+		}finally{
+			$this->blockRuntimeId = $this->defaultRuntimeId;
+		}
 	}
 }
