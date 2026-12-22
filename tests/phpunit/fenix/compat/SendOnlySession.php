@@ -72,7 +72,6 @@ final class SendOnlySession{
 
 	private static function property(string $name) : \ReflectionProperty{
 		$property = new \ReflectionProperty(NetworkSession::class, $name);
-		$property->setAccessible(true);
 		return $property;
 	}
 }

@@ -54,7 +54,6 @@ final class LegacyEngineCallsTest extends TestCase{
 		$world = (new \ReflectionClass(World::class))->newInstanceWithoutConstructor();
 		$set = static function(string $name, mixed $value) use ($world) : void{
 			$property = new \ReflectionProperty(World::class, $name);
-			$property->setAccessible(true);
 			$property->setValue($world, $value);
 		};
 		$set("minY", World::Y_MIN);

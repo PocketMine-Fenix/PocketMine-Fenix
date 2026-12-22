@@ -15,6 +15,7 @@ $finder = PhpCsFixer\Finder::create()
 	//PocketMine-Fenix: files written for Fenix carry their own header, see .php-cs-fixer.fenix.php
 	->notPath('#(^|/)fenix/#')
 	->notName('fenix-*.php')
+	->notPath('network/mcpe/protocol') //PocketMine-Fenix: copies of library classes and CommandEnum
 
 	->notName('PocketMine.php');
 
