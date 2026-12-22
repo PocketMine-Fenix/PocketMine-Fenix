@@ -54,8 +54,9 @@ automatically (`auto-updater.enabled` in `pocketmine.yml`, on by default).
 
 **Do not delete** your `worlds/`, `players/`, `plugins/` or `pocketmine.yml` folders when updating.
 
-**Copy the `worlds/` folder before you update.** A newer version may save worlds in a newer format, and an older
-version cannot open them afterwards. The copy is what lets you go back.
+**With the server stopped, copy the `worlds/` folder before you start the new version.** A copy made while the server is
+running may be unusable. A newer version may save worlds in a newer format, and an older version cannot open them
+afterwards. The copy is what lets you go back.
 
 ### What `updatepm` does, and how to roll back
 
@@ -195,10 +196,18 @@ Rules of engagement:
 **¿Dueño de un servidor?** Cuando salga una versión nueva de Minecraft: espera a que aparezca una
 release aquí, descarga el `PocketMine-Fenix.phar` nuevo, reemplaza el archivo viejo y reinicia
 (en 5.48.0 o anterior hay que hacerlo a mano una vez; `updatepm` funciona a partir de la versión 5.49.0 de Fenix).
-Antes de actualizar, copia la carpeta `worlds/`: una versión nueva puede guardar los mundos en un formato que la
-anterior ya no abre. Para volver atrás, para el servidor y ejecuta el instalador con el número de versión, por ejemplo
-`install.ps1 -Version 5.49.0` o `install.sh -v 5.49.0`. Con `php PocketMine-Fenix.phar --version` ves qué versiones
-acepta tu servidor.
+Con el servidor detenido, copia la carpeta `worlds/` antes de iniciar la versión nueva: puede guardar los mundos en un
+formato que la anterior ya no abre, y una copia hecha con el servidor en marcha puede no servir.
+
+Para volver atrás, detén el servidor y ejecuta el instalador con el número de versión:
+
+- Windows: `powershell -ExecutionPolicy Bypass -File install.ps1 -Version 5.49.0`
+- Linux y macOS: `bash install.sh -v 5.49.0`
+
+Para ver qué versiones de Minecraft acepta tu servidor:
+
+- Windows: `bin\php\php.exe PocketMine-Fenix.phar --version`
+- Linux y macOS: `./bin/php7/bin/php PocketMine-Fenix.phar --version`
 
 Desde la 5.50.0, `updatepm` prueba la versión nueva antes de instalarla (si no arranca con tu PHP, no cambia nada) y te
 avisa si guarda los mundos en un formato más nuevo: en ese caso detén el servidor (si se reinicia solo, pulsa CTRL+C

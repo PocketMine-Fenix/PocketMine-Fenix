@@ -299,8 +299,7 @@ NetherGames and Axolotl-PM `stable`.
 5.6, sprint-jumping 7.1, minecart 8, horse up to 14.6, creative flight 11 (sprinting about 22), elytra gliding about
 30, elytra with firework rockets about 33.5, boat on packed ice about 40, boat on blue ice about 73. The server only
 rejects movements over 15 blocks in one movement packet, so none of these is stopped. Before these changes, in 3-minute
-tests with default settings, one or two players never crashed the server at up to 40 blocks/s. It took 5 players at
-40 blocks/s or 10 players at 20 blocks/s, flying apart over terrain that was never generated.
+tests with default settings, one or two players never crashed the server at up to 40 blocks/s.
 
 **The chunk memory guard** (`src/fenix/world/ChunkMemoryGuard.php`, on by default). When the memory the main
 thread really uses reaches 55% of `memory.main-hard-limit`, chunks that no player, plugin or other
@@ -777,8 +776,7 @@ segundo): andar 4,3, correr 5,6, correr saltando 7,1, vagoneta 8, caballo hasta 
 unos 22), planear con élitros unos 30, élitros con cohetes unos 33,5, barca sobre hielo compacto unos 40, barca sobre
 hielo azul unos 73. El servidor solo rechaza movimientos de más de 15 bloques en un paquete, así que ninguno de estos se
 frena. Antes de estos cambios, en pruebas de 3 minutos con los ajustes por defecto, uno o dos jugadores no tiraron el
-servidor ni a 40 bloques/s. Hicieron falta 5 jugadores a 40 bloques/s o 10 jugadores a 20 bloques/s, volando en
-direcciones distintas sobre terreno que nunca se había generado.
+servidor ni a 40 bloques/s.
 
 **El guardián de memoria de chunks** (`src/fenix/world/ChunkMemoryGuard.php`, activado por defecto).
 Cuando la memoria que el hilo principal usa de verdad llega al 55% de `memory.main-hard-limit`, los
