@@ -25,7 +25,7 @@ while getopts "p:f:l" OPTION 2> /dev/null; do
 	esac
 done
 #PocketMine-Fenix: pass the server only what is left; PHP stops reading its options at the path after -p or -f, so
-#"-p php --data=folder" silently lost --data
+#"-p php --data=folder" silently lost --data. Can go when upstream's start.sh does this.
 shift $((OPTIND - 1))
 
 INSTALL_HELP="https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/HEAD/INSTALL.md"
@@ -153,7 +153,7 @@ handle_exit_code() {
 		echo "Updating your PHP binary is recommended."
 		echo "If this keeps happening, please open a bug report."
 		echo ""
-	elif [ "$exitcode" -eq 137 ]; then #SIGKILL #PocketMine-Fenix: 137 and 143 were swapped
+	elif [ "$exitcode" -eq 137 ]; then #SIGKILL #PocketMine-Fenix: 137 and 143 were swapped; can go when upstream fixes it
 		echo ""
 		echo "WARNING: Server was forcibly killed! (code 137)"
 		#PocketMine-Fenix: the server kills itself this way too, so the OOM Killer is not the only explanation

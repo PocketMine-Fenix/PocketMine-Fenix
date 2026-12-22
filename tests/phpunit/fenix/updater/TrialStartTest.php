@@ -106,6 +106,18 @@ final class TrialStartTest extends TestCase{
 		self::assertDirectoryDoesNotExist($this->folder);
 	}
 
+	public function testAFolderWithPharInItsNameIsOnlyAWarning() : void{
+		//a real release phar fails there through no fault of its own, so it is not even started
+		mkdir($this->dir . DIRECTORY_SEPARATOR . "my server.phar");
+		$folder = $this->dir . DIRECTORY_SEPARATOR . "my server.phar" . DIRECTORY_SEPARATOR . "PocketMine-Fenix.trial";
+
+		$trial = new TrialStart();
+		$trial->run($this->script("exit(1);"), $folder);
+
+		self::assertStringContainsString("\".phar\" in its name", (string) $trial->getWarning());
+		self::assertDirectoryDoesNotExist($folder);
+	}
+
 	public function testAPhpThatCannotBeStartedIsOnlyAWarning() : void{
 		$trial = new TrialStart(phpBinary: $this->dir . DIRECTORY_SEPARATOR . "no-php-here");
 		$trial->run($this->script("exit(1);"), $this->folder);

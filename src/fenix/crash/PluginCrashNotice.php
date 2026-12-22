@@ -79,7 +79,7 @@ final class PluginCrashNotice{
 
 	/**
 	 * A plugin that crashes while it is being loaded is not in the plugin list yet, so the crash dump has no name for
-	 * it: take the name of its file or folder in the plugins folder.
+	 * it: take the name of its file or folder in the plugins folder. Can go if CrashDump starts naming such plugins.
 	 *
 	 * @param string[] $entries the failing file, then the printed stack frames
 	 */

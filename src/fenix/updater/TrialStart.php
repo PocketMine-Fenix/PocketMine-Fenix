@@ -39,6 +39,7 @@ use function proc_close;
 use function proc_get_status;
 use function proc_open;
 use function proc_terminate;
+use function str_contains;
 use function usleep;
 use const DIRECTORY_SEPARATOR;
 use const PHP_BINARY;
@@ -84,6 +85,12 @@ final class TrialStart{
 		$this->warning = null;
 		if(!function_exists("proc_open") || !function_exists("proc_get_status") || !function_exists("proc_terminate") || !function_exists("proc_close")){
 			$this->warning = "PHP does not allow starting programs (disable_functions in php.ini)";
+			return;
+		}
+		//PHP's phar extension takes a folder like this for an archive, so a release phar whose temporary files are
+		//under it fails although it runs fine. Can go when PHP no longer does that.
+		if(str_contains($folder, ".phar")){
+			$this->warning = "the server is in a folder with \".phar\" in its name";
 			return;
 		}
 		self::removeFolder($folder);
