@@ -1754,6 +1754,7 @@ class Server{
 			$crashDumpPath = $this->writeCrashDumpFile($dump);
 
 			$this->logger->emergency($this->language->translate(KnownTranslationFactory::pocketmine_crash_submit($crashDumpPath)));
+			FenixHooks::onCrashDumpWritten($this, $dump->getData()); //PocketMine-Fenix: says in plain words which plugin to update or remove
 
 			if($this->configGroup->getPropertyBool(Yml::AUTO_REPORT_ENABLED, false)){
 				$report = true;

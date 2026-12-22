@@ -30,7 +30,8 @@ BODY,
 $finder = PhpCsFixer\Finder::create()
 	->in(__DIR__ . '/src/fenix')
 	->in(__DIR__ . '/tests/phpunit/fenix')
-	->append([__DIR__ . '/build/fenix-release.php', __DIR__ . '/build/fenix-java-mappings.php']);
+	->append([__DIR__ . '/build/fenix-release.php', __DIR__ . '/build/fenix-java-mappings.php', __DIR__ . '/build/codegen/fenix-protocol-copies.php'])
+	->append([__DIR__ . '/src/network/mcpe/protocol/types/command/CommandEnum.php']);
 
 return (new PhpCsFixer\Config)
 	->setRiskyAllowed(true)

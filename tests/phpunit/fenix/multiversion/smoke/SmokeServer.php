@@ -45,7 +45,7 @@ use const PHP_EOL;
 use const PHP_INT_MAX;
 
 /**
- * A server started from source for one of the smoke scripts (boot-smoke-test.php, join-simulation-test.php), with its
+ * A server started from source or from a phar for one of the smoke scripts (boot-smoke-test.php, join-simulation-test.php), with its
  * own data directory. Only the process started here is ever stopped. Not autoloaded: the scripts require this file,
  * because they also run after "composer install --no-dev".
  */
@@ -63,17 +63,19 @@ final class SmokeServer{
 	){}
 
 	/**
-	 * @param string[] $options extra command line options
+	 * @param string[] $options         extra command line options
+	 * @param string   $phar            start this phar instead of the source tree
+	 * @param bool     $enableDevBuilds a release build must not need it
 	 * @phpstan-param list<string> $options
 	 *
 	 * @return self|null null if the process could not be started
 	 */
-	public static function start(string $root, string $dataDir, string $pluginsDir, int $port, array $options) : ?self{
+	public static function start(string $root, string $dataDir, string $pluginsDir, int $port, array $options, ?string $phar = null, bool $enableDevBuilds = true) : ?self{
 		@mkdir($dataDir, 0777, true);
 		$stdout = Path::join($dataDir, "stdout.log");
-		$process = proc_open(array_merge([
+		$command = array_merge([
 			PHP_BINARY,
-			Path::join($root, "src", "PocketMine.php"),
+			$phar ?? Path::join($root, "src", "PocketMine.php"),
 			"--no-wizard",
 			"--disable-ansi",
 			"--disable-readline",
@@ -84,8 +86,11 @@ final class SmokeServer{
 			"--anonymous-statistics.enabled=0",
 			"--auto-report.enabled=0",
 			"--auto-updater.enabled=0",
-			"--settings.enable-dev-builds=1",
-		], $options), [
+		], $options);
+		if($enableDevBuilds){
+			$command[] = "--settings.enable-dev-builds=1";
+		}
+		$process = proc_open($command, [
 			0 => ["pipe", "r"],
 			1 => ["file", $stdout, "w"],
 			2 => ["file", $stdout, "a"],
@@ -154,7 +159,8 @@ final class SmokeServer{
 	}
 
 	public function kill() : void{
-		proc_terminate($this->process);
+		//SIGKILL: the server handles SIGTERM itself, so a hung one survives it (ignored on Windows)
+		proc_terminate($this->process, 9);
 	}
 
 	/**

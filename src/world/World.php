@@ -1212,12 +1212,14 @@ class World implements ChunkManager{
 	}
 
 	/**
-	 * @param Vector3[] $blocks
+	 * @param TypeConverter|Vector3[] $typeConverter
+	 * @param Vector3[]               $blocks
 	 *
 	 * @return ClientboundPacket[]
 	 * @phpstan-return list<ClientboundPacket>
 	 */
-	public function createBlockUpdatePackets(TypeConverter $typeConverter, array $blocks) : array{
+	public function createBlockUpdatePackets(TypeConverter|array $typeConverter, array $blocks = []) : array{ //PocketMine-Fenix: also PocketMine-MP's (array $blocks)
+		if(!$typeConverter instanceof TypeConverter) return \pocketmine\fenix\compat\LegacyBlockUpdates::create($this, $typeConverter); //PocketMine-Fenix: PocketMine-MP signature, used by InvMenu
 		$packets = [];
 
 		$blockTranslator = $typeConverter->getBlockTranslator();
@@ -1519,7 +1521,7 @@ class World implements ChunkManager{
 		}
 
 		$blockFactory = $this->blockStateRegistry;
-		foreach($chunk->getSubChunks() as $Y => $subChunk){
+		foreach(\pocketmine\fenix\world\RandomTickSections::get($chunk, $this->randomTickBlocks) as $Y => $subChunk){ //PocketMine-Fenix: skip subchunks where nothing ticks randomly
 			if(!$subChunk->isEmptyFast()){
 				$k = 0;
 				for($i = 0; $i < $this->tickedBlocksPerSubchunkPerTick; ++$i){

@@ -44,6 +44,8 @@ use pocketmine\network\mcpe\protocol\StartGamePacket;
 use pocketmine\network\mcpe\protocol\types\BlockPosition;
 use pocketmine\network\mcpe\protocol\types\CacheableNbt;
 use pocketmine\network\mcpe\protocol\types\command\CommandOriginData;
+use pocketmine\network\mcpe\protocol\types\command\CommandSoftEnum;
+use pocketmine\network\mcpe\protocol\types\command\raw\CommandOverloadRawData;
 use pocketmine\network\mcpe\protocol\types\DimensionNameIds;
 use pocketmine\network\mcpe\protocol\types\inventory\FullContainerName;
 use pocketmine\network\mcpe\protocol\types\inventory\ItemStackWrapper;
@@ -138,6 +140,14 @@ final class PacketFixtures{
 		//a random UUID when not given; the bytes must be the same on every run (PacketBytesTest)
 		$f->registerValueOverride("SkinData::fullSkinId", fn() => "fenix");
 
+		//fields that our copies of these classes change for old plugins (build/codegen/fenix-protocol-copies.php): fill them as
+		//in the library
+		$f->registerValueOverride("SetScorePacket::type", fn() => null);
+		$rich = fn(string $class) => fn(int $mode, ValueFactory $factory) => $mode === ValueFactory::MODE_RICH ? [$factory->forClass($class, $mode, $class)] : [];
+		$f->registerValueOverride("AvailableCommandsPacket::softEnums", $rich(CommandSoftEnum::class));
+		$f->registerValueOverride("AvailableCommandsPacket::originalSoftEnums", $rich(CommandSoftEnum::class));
+		$f->registerValueOverride("CommandRawData::overloads", $rich(CommandOverloadRawData::class));
+
 		self::registerImplementations($f);
 
 		return self::$factory = $f;
@@ -148,7 +158,7 @@ final class PacketFixtures{
 	 * protocol library, so polymorphic fields can be filled with each of them in turn.
 	 */
 	private static function registerImplementations(ValueFactory $f) : void{
-		$base = new \ReflectionClass(DataPacket::class);
+		$base = new \ReflectionClass(ProtocolInfo::class); //not DataPacket: it is in generated/, see build/codegen/fenix-protocol-copies.php
 		$srcDir = dirname((string) $base->getFileName());
 		$namespace = $base->getNamespaceName();
 

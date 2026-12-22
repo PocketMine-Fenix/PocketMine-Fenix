@@ -21,12 +21,14 @@ namespace pocketmine\fenix\world;
 
 use pocketmine\fenix\lang\FenixLanguage;
 use pocketmine\Server;
+use pocketmine\ServerConfigGroup;
+use pocketmine\YmlServerProperties;
 use function array_keys;
 use function array_pop;
 use function array_reverse;
 use function count;
 use function hrtime;
-use function implode;
+use function in_array;
 use function ini_get;
 use function intdiv;
 use function is_string;
@@ -36,6 +38,7 @@ use function microtime;
 use function min;
 use function preg_match;
 use function round;
+use function strtolower;
 use function strtoupper;
 use function trim;
 
@@ -48,12 +51,12 @@ use function trim;
  * up and `memory.main-hard-limit` is reached; upstream's own low-memory handling (MemoryManager) only queues more
  * unloads, which wait the same 30 seconds.
  *
- * When the memory PHP is really using reaches start-percent of the hard limit (`memory.chunk-memory-guard` in
- * pocketmine.yml, 55% by default), this unloads chunks that have had no chunk loader for a grace time instead of 30
- * seconds. The grace time shrinks with the pressure (graceSeconds()): 10 seconds at start-percent, down to 1 second as
+ * When the memory PHP is really using reaches START_FRACTION of the hard limit (and `memory.chunk-memory-guard.enabled`
+ * in pocketmine.yml is on, the default), this unloads chunks that have had no chunk loader for a grace time instead of 30
+ * seconds. The grace time shrinks with the pressure (graceSeconds()): 10 seconds at START_FRACTION, down to 1 second as
  * the memory PHP has allocated nears EMERGENCY_ALLOCATED_FRACTION of the limit. Oldest first and taking turns between
  * worlds, every tick within a budget (UNLOADS_PER_TICK chunks and a time that grows with the pressure, much more when
- * the allocated memory nears the limit), and it stops below stop-percent (50%).
+ * the allocated memory nears the limit), and it stops below STOP_FRACTION.
  *
  * Unloads go through World::unloadChunk(), so chunks are saved and ChunkUnloadEvent is fired as usual (an exception
  * from saving or from a plugin propagates exactly as it does from upstream's own unloads); a chunk whose unload a
@@ -68,11 +71,17 @@ use function trim;
  * null once the chunk was unloaded. Upstream's 30 seconds hid a missing loader; under memory pressure this does not.
  */
 final class ChunkMemoryGuard{
+	/**
+	 * The guard starts when the memory in use reaches this part of memory.main-hard-limit, and stops below the lower one
+	 * (the gap avoids switching on and off every second).
+	 */
+	public const START_FRACTION = 0.55;
+	public const STOP_FRACTION = 0.50;
 	/** At most this many unloads per tick (the same number World::unloadChunks() allows)... */
 	public const UNLOADS_PER_TICK = 96;
 	/**
 	 * ...and at most this much time per tick. Every unload also saves the chunk (about 1 ms for a freshly generated one),
-	 * so the time allowed grows with the pressure: MIN_MS_PER_TICK at start-percent, MAX_MS_PER_TICK from
+	 * so the time allowed grows with the pressure: MIN_MS_PER_TICK at START_FRACTION, MAX_MS_PER_TICK from
 	 * FULL_PRESSURE_SPAN above it. Under light pressure ticks stay smooth; when players generate terrain faster than it
 	 * can be saved, the server gets slower (lower TPS) instead of running out of memory.
 	 */
@@ -89,7 +98,7 @@ final class ChunkMemoryGuard{
 	public const EMERGENCY_MS_PER_TICK = 150.0;
 	/**
 	 * How long a chunk must have had no chunk loader before the guard unloads it: MAX_GRACE_SECONDS while the memory is
-	 * at start-percent, shrinking linearly to MIN_GRACE_SECONDS as the allocated memory reaches
+	 * at START_FRACTION, shrinking linearly to MIN_GRACE_SECONDS as the allocated memory reaches
 	 * EMERGENCY_ALLOCATED_FRACTION of the limit (see graceSeconds()). Counted in server ticks (20 per second), so a plugin
 	 * that works on a chunk over a number of ticks gets the same margin when the server is lagging.
 	 */
@@ -116,7 +125,8 @@ final class ChunkMemoryGuard{
 	public const RESULT_REFUSED = 2;
 	public const RESULT_SKIPPED = 3;
 
-	private static ?ChunkMemoryGuardSettings $settings = null;
+	/** memory.chunk-memory-guard.enabled, read on the first tick */
+	private static ?bool $enabled = null;
 	private static ?ChunkMemoryGuardWorlds $worlds = null;
 	private static bool $active = false;
 	private static int $ticks = 0;
@@ -161,8 +171,8 @@ final class ChunkMemoryGuard{
 	 * does nothing at all.
 	 */
 	public static function tick(Server $server) : void{
-		$settings = self::$settings ??= self::loadSettings($server);
-		if(!$settings->enabled || !$server->isRunning()){
+		self::$enabled ??= self::readEnabled($server->getConfigGroup(), $server->getLogger());
+		if(!self::$enabled || !$server->isRunning()){
 			return;
 		}
 		$limit = self::memoryLimitBytes();
@@ -174,7 +184,6 @@ final class ChunkMemoryGuard{
 			}
 		}
 		self::step(
-			$settings,
 			$limit,
 			memory_get_usage(false),
 			memory_get_usage(true),
@@ -195,9 +204,9 @@ final class ChunkMemoryGuard{
 	 * @internal tick() is the entry point; this is public so tests can drive the guard without a Server
 	 * @phpstan-param \Closure(string, array<string, string>) : string $translate
 	 */
-	public static function step(ChunkMemoryGuardSettings $settings, int $limit, int $used, int $allocated, float $now, ChunkMemoryGuardWorlds $worlds, \Logger $logger, \Closure $translate) : void{
+	public static function step(int $limit, int $used, int $allocated, float $now, ChunkMemoryGuardWorlds $worlds, \Logger $logger, \Closure $translate) : void{
 		++self::$ticks;
-		$active = self::shouldBeActive($settings, self::$active, $used, $limit);
+		$active = self::shouldBeActive(self::$active, $used, $limit);
 		if($active !== self::$active){
 			self::$active = $active;
 			self::$queues = [];
@@ -221,12 +230,12 @@ final class ChunkMemoryGuard{
 			}
 			self::$lastScan = self::$ticks;
 			$scanStart = hrtime(true);
-			self::$queues = self::scan($worlds, self::graceTicks($settings, $used, $limit, $allocated));
+			self::$queues = self::scan($worlds, self::graceTicks($used, $limit, $allocated));
 			self::$scanNs += hrtime(true) - $scanStart;
 		}
 
 		$start = hrtime(true);
-		$deadline = $start + (int) (self::budgetMilliseconds($settings, $used, $limit, $allocated) * 1e6);
+		$deadline = $start + (int) (self::budgetMilliseconds($used, $limit, $allocated) * 1e6);
 		$result = self::unloadFromQueues(
 			self::$queues,
 			static fn(int $worldId, int $hash) : int => $worlds->unload($worldId, $hash),
@@ -244,12 +253,22 @@ final class ChunkMemoryGuard{
 		self::maybeLog($logger, $translate, $now, $used, $limit);
 	}
 
-	private static function loadSettings(Server $server) : ChunkMemoryGuardSettings{
-		$settings = ChunkMemoryGuardSettings::fromConfig($server->getConfigGroup());
-		if(count($settings->problems) > 0){
-			$server->getLogger()->warning("pocketmine.yml: invalid value for " . implode(", ", $settings->problems) . "; using the default");
+	/**
+	 * Reads the setting; values from the command line (--memory.chunk-memory-guard.enabled=false) are strings. On when the
+	 * value is not understood, with a warning.
+	 */
+	public static function readEnabled(ServerConfigGroup $config, \Logger $logger) : bool{
+		$value = $config->getProperty(YmlServerProperties::MEMORY_CHUNK_MEMORY_GUARD_ENABLED, true);
+		if(is_string($value)){
+			$value = strtolower(trim($value));
 		}
-		return $settings;
+		if(in_array($value, [false, 0, "0", "false", "off", "no"], true)){
+			return false;
+		}
+		if(!in_array($value, [true, 1, "1", "true", "on", "yes"], true)){
+			$logger->warning("pocketmine.yml: invalid value for " . YmlServerProperties::MEMORY_CHUNK_MEMORY_GUARD_ENABLED . " (use true or false); the guard stays on");
+		}
+		return true;
 	}
 
 	/**
@@ -393,54 +412,50 @@ final class ChunkMemoryGuard{
 	}
 
 	/**
-	 * Time allowed for unloading in one tick: grows with the memory in use from start-percent on, and jumps to
+	 * Time allowed for unloading in one tick: grows with the memory in use from START_FRACTION on, and jumps to
 	 * EMERGENCY_MS_PER_TICK when the memory PHP has allocated nears the limit.
 	 */
-	public static function budgetMilliseconds(ChunkMemoryGuardSettings $settings, int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : float{
+	public static function budgetMilliseconds(int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : float{
 		if($limitBytes <= 0){
 			return 0.0;
 		}
 		if($allocatedBytes >= $limitBytes * self::EMERGENCY_ALLOCATED_FRACTION){
 			return self::EMERGENCY_MS_PER_TICK;
 		}
-		$pressure = ($usedBytes / $limitBytes - $settings->startFraction) / self::FULL_PRESSURE_SPAN;
+		$pressure = ($usedBytes / $limitBytes - self::START_FRACTION) / self::FULL_PRESSURE_SPAN;
 		$pressure = max(0.0, min(1.0, $pressure));
 		return self::MIN_MS_PER_TICK + (self::MAX_MS_PER_TICK - self::MIN_MS_PER_TICK) * $pressure;
 	}
 
 	/**
 	 * How long a chunk must have been unused before the guard unloads it: MAX_GRACE_SECONDS when the memory (the larger of
-	 * used and allocated; allocated is never smaller in practice) is at or below start-percent of the limit, falling in a
-	 * straight line to MIN_GRACE_SECONDS at EMERGENCY_ALLOCATED_FRACTION, and MIN_GRACE_SECONDS above it. With a
-	 * start-percent at or above the emergency level it is MAX_GRACE_SECONDS below that level and MIN_GRACE_SECONDS from it.
+	 * used and allocated; allocated is never smaller in practice) is at or below START_FRACTION of the limit, falling in a
+	 * straight line to MIN_GRACE_SECONDS at EMERGENCY_ALLOCATED_FRACTION, and MIN_GRACE_SECONDS above it.
 	 */
-	public static function graceSeconds(ChunkMemoryGuardSettings $settings, int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : float{
+	public static function graceSeconds(int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : float{
 		if($limitBytes <= 0){
 			return self::MAX_GRACE_SECONDS;
 		}
 		$fraction = max($usedBytes, $allocatedBytes) / $limitBytes;
-		$span = self::EMERGENCY_ALLOCATED_FRACTION - $settings->startFraction;
-		if($span <= 0.0){
-			return $fraction >= self::EMERGENCY_ALLOCATED_FRACTION ? self::MIN_GRACE_SECONDS : self::MAX_GRACE_SECONDS;
-		}
-		$pressure = max(0.0, min(1.0, ($fraction - $settings->startFraction) / $span));
+		$span = self::EMERGENCY_ALLOCATED_FRACTION - self::START_FRACTION;
+		$pressure = max(0.0, min(1.0, ($fraction - self::START_FRACTION) / $span));
 		return self::MAX_GRACE_SECONDS - (self::MAX_GRACE_SECONDS - self::MIN_GRACE_SECONDS) * $pressure;
 	}
 
 	/** graceSeconds() in server ticks, at least one scan interval. */
-	public static function graceTicks(ChunkMemoryGuardSettings $settings, int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : int{
-		return max(self::SCAN_EVERY_TICKS, (int) round(self::graceSeconds($settings, $usedBytes, $limitBytes, $allocatedBytes) * self::TICKS_PER_SECOND));
+	public static function graceTicks(int $usedBytes, int $limitBytes, int $allocatedBytes = 0) : int{
+		return max(self::SCAN_EVERY_TICKS, (int) round(self::graceSeconds($usedBytes, $limitBytes, $allocatedBytes) * self::TICKS_PER_SECOND));
 	}
 
 	/**
 	 * Starts at the start fraction of the limit, stops below the stop fraction (the gap avoids switching on and off
-	 * every second). Never active without a limit or with the setting off.
+	 * every second). Never active without a limit.
 	 */
-	public static function shouldBeActive(ChunkMemoryGuardSettings $settings, bool $active, int $usedBytes, int $limitBytes) : bool{
-		if(!$settings->enabled || $limitBytes <= 0){
+	public static function shouldBeActive(bool $active, int $usedBytes, int $limitBytes) : bool{
+		if($limitBytes <= 0){
 			return false;
 		}
-		return $usedBytes >= $limitBytes * ($active ? $settings->stopFraction : $settings->startFraction);
+		return $usedBytes >= $limitBytes * ($active ? self::STOP_FRACTION : self::START_FRACTION);
 	}
 
 	/**
@@ -474,11 +489,6 @@ final class ChunkMemoryGuard{
 		return $iniValue !== false && trim($iniValue) === "-1";
 	}
 
-	/** The settings in use (read from pocketmine.yml on the first tick), or null before the first tick. */
-	public static function getSettings() : ?ChunkMemoryGuardSettings{
-		return self::$settings;
-	}
-
 	/** Chunks unloaded early since the server started. */
 	public static function getUnloadedCount() : int{
 		return self::$unloaded;
@@ -506,8 +516,8 @@ final class ChunkMemoryGuard{
 	/**
 	 * @internal for tests
 	 */
-	public static function reset(?ChunkMemoryGuardSettings $settings = null) : void{
-		self::$settings = $settings;
+	public static function reset() : void{
+		self::$enabled = null;
 		self::$worlds = null;
 		self::$active = false;
 		self::$ticks = 0;

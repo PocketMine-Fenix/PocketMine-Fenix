@@ -1,4 +1,5 @@
-#PocketMine-Fenix: builds PocketMine-Fenix.phar for a pushed release tag and creates a DRAFT GitHub release.
+#PocketMine-Fenix: builds PocketMine-Fenix.phar for a pushed release tag, starts that exact file as a server and, only
+#when it gets ready, creates a DRAFT GitHub release.
 #A maintainer reviews and publishes the draft by hand. Replaces upstream's draft-release workflows, which are keyed on
 #upstream's VersionInfo and use pull_request_target.
 #
@@ -142,9 +143,46 @@ jobs:
             build_info.json
             core-permissions.rst
 
+  #the same check that CI runs on every pull request (main-php-matrix.yml, "Start the built phar as a server")
+  smoke:
+    name: Start the built phar
+    needs: [build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
+
+      #a PHP with the extensions the server needs, unlike the one that built the phar
+      - name: Setup PHP
+        uses: axolotl-pm/setup-php-action@b8c3f9add4f2ad4a5e2624a1112aba899ee8db0e #1.0.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          install-path: "./bin"
+          pm-version-major: 5
+
+      #for the test script only: the server runs from the phar, with what was built into it
+      - name: Install Composer dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 #v8.0.2
+        with:
+          name: release_artifacts
+          path: ${{ runner.temp }}/release
+
+      - name: Start the phar that will be released and wait until it is ready
+        env:
+          PHAR_SHA256: ${{ needs.build.outputs.phar_sha256 }}
+        run: |
+          echo "$PHAR_SHA256  $RUNNER_TEMP/release/PocketMine-Fenix.phar" | sha256sum --check --strict
+          php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php --phar="$RUNNER_TEMP/release/PocketMine-Fenix.phar" \
+            --release-build --timeout=240 --require-nethernet
+
   draft:
     name: Create draft release
-    needs: [build]
+    needs: [build, smoke]
     runs-on: ubuntu-24.04
     permissions:
       contents: write #create the draft release

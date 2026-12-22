@@ -37,6 +37,6 @@ abstract class BlockSound implements Sound{
 	}
 
 	public function toRuntimeId() : int{
-		return $this->blockTranslator->internalIdToNetworkId($this->block->getStateId());
+		return ($this->blockTranslator ??= \pocketmine\network\mcpe\convert\TypeConverter::getInstance()->getBlockTranslator())->internalIdToNetworkId($this->block->getStateId()); //PocketMine-Fenix: plugins call encode() without setBlockTranslator()
 	}
 }
