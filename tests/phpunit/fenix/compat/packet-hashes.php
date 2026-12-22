@@ -44,8 +44,8 @@ use const STDERR;
 $root = dirname(__DIR__, 4);
 require $root . "/vendor/autoload.php";
 
-$everyPacket = in_array("--every-packet", $argv, true);
-if(in_array("--copies", $argv, true)){
+$everyPacket = in_array("--every-packet", $argv ?? [], true);
+if(in_array("--copies", $argv ?? [], true)){
 	echo json_encode(PacketHashes::make($everyPacket), JSON_THROW_ON_ERROR);
 	exit(0);
 }

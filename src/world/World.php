@@ -1213,7 +1213,7 @@ class World implements ChunkManager{
 
 	/**
 	 * @param TypeConverter|Vector3[] $typeConverter
-	 * @param Vector3[] $blocks
+	 * @param Vector3[]               $blocks
 	 *
 	 * @return ClientboundPacket[]
 	 * @phpstan-return list<ClientboundPacket>
