@@ -1,0 +1,885 @@
+# Bytes each protocol gets for each packet fixture. Read by PacketBytesTest.
+# Do not edit by hand: php tests/phpunit/fenix/multiversion/record-packet-bytes.php
+protocols 589 594 618 622 630 649 662 671 685 686 712 729 748 766 776 786 800 818 819 827 844 859 860 898 924 944 975 1001 2167 2168 2169 2193 2225 2259
+ActorEventPacket rich 860e26eacfb6=589-944 3392438aafc1=975-2259
+ActorEventPacket sample 860e26eacfb6=589-944 3392438aafc1=975-2259
+ActorEventPacket zero bb549140670e=589-944 62e6525f4945=975-2259
+ActorPickRequestPacket rich 3c0794fcc2ed=589-2259
+ActorPickRequestPacket sample 3c0794fcc2ed=589-2259
+ActorPickRequestPacket zero 1fb4a4c52d9b=589-2259
+AddActorPacket rich+types\entity\BlockPosMetadataProperty 69d0068ad2b6=589-686 59e476c14886=712-1001 3d744a55aa9e=2167-2193 f37c9ed23058=2225 01c83858953b=2259
+AddActorPacket rich+types\entity\ByteMetadataProperty 57740543392e=589-686 a57d29bc4434=712-1001 26548832c73d=2167-2193 920c45354742=2225 ed4897899c21=2259
+AddActorPacket rich+types\entity\CompoundTagMetadataProperty 8a228604d857=589-686 5456448e7670=712-1001 4fd8ffcfdd2c=2167-2193 cc7638e3f18e=2225 ecede81814af=2259
+AddActorPacket rich+types\entity\FloatMetadataProperty d5289207b48b=589-686 48450a3a5982=712-1001 826319c88c83=2167-2193 65a76573b70b=2225 abeb542b3d58=2259
+AddActorPacket rich+types\entity\IntMetadataProperty da09f2ce71aa=589-686 ccadc162de44=712-1001 b931aadc8ef9=2167-2193 ccf83cde6e62=2225 312fae65ec89=2259
+AddActorPacket rich+types\entity\LongMetadataProperty d77a9b32b18f=589-686 314a862532de=712-1001 17573c55628b=2167-2193 39acecfabed7=2225 e28f380dbe54=2259
+AddActorPacket rich+types\entity\ShortMetadataProperty 8576cda2e201=589-686 4b794d537f3a=712-1001 b4e126ec873e=2167-2193 0e6026fa0d10=2225 04955f2e17e8=2259
+AddActorPacket rich+types\entity\StringMetadataProperty ef9cda12b4d0=589-686 ebc7da59f07e=712-1001 697076f959e0=2167-2193 8433984b2595=2225 52d6171e4c9f=2259
+AddActorPacket rich+types\entity\Vec3MetadataProperty 3a48148baf37=589-686 cb8f3c3b1425=712-1001 4a686e562c0a=2167-2193 1f4746a4fe24=2225 dba005ffebde=2259
+AddActorPacket sample 1fe9f4c377dd=589-2193 da8706c18fcf=2225 db0f535bd689=2259
+AddActorPacket zero 3ae17ae6639a=589-2193 a00e39c160ac=2225-2259
+AddBehaviorTreePacket rich 4787e6185825=589-2259
+AddBehaviorTreePacket sample 4787e6185825=589-2259
+AddBehaviorTreePacket zero fb5642a8912a=589-2259
+AddItemActorPacket rich+types\entity\BlockPosMetadataProperty 772438787551=589-1001 10db79662a8e=2167-2259
+AddItemActorPacket rich+types\entity\ByteMetadataProperty 6cdaaaae1801=589-1001 fc59bcc57299=2167-2259
+AddItemActorPacket rich+types\entity\CompoundTagMetadataProperty 78b81e3a152a=589-1001 70dbd32f4fa7=2167-2259
+AddItemActorPacket rich+types\entity\FloatMetadataProperty 4765575a5a61=589-1001 44118bc556af=2167-2259
+AddItemActorPacket rich+types\entity\IntMetadataProperty edb07c1419dd=589-1001 bf099281a806=2167-2259
+AddItemActorPacket rich+types\entity\LongMetadataProperty 5ebfd40d0d9a=589-1001 899e605d0ac1=2167-2259
+AddItemActorPacket rich+types\entity\ShortMetadataProperty db5163254cf4=589-1001 6edc557f4452=2167-2259
+AddItemActorPacket rich+types\entity\StringMetadataProperty 2dc111fd521e=589-1001 9782b04c1035=2167-2259
+AddItemActorPacket rich+types\entity\Vec3MetadataProperty b6a7be88f11d=589-1001 2cac2eef2cde=2167-2259
+AddItemActorPacket sample f636c0fe1e40=589-1001 e11947054056=2167-2259
+AddItemActorPacket zero d843ff2866d2=589-1001 64fcf13a2a77=2167-2259
+AddPaintingPacket rich 367f4ee72456=589-2259
+AddPaintingPacket sample 367f4ee72456=589-2259
+AddPaintingPacket zero d4a999100450=589-2259
+AddPlayerPacket rich+types\entity\BlockPosMetadataProperty be850138c526=589-686 703c69a0cc04=712-766 b62485793b35=776-1001 e93d92e65f7c=2167-2193 34b0076e0dda=2225 90627a889459=2259
+AddPlayerPacket rich+types\entity\ByteMetadataProperty 428226743a61=589-686 9f6dd101aa81=712-766 c159857d864e=776-1001 de62f355e063=2167-2193 3faef9d5b7be=2225 16928219d8bf=2259
+AddPlayerPacket rich+types\entity\CompoundTagMetadataProperty 6cedac1edbd6=589-686 e732aab229e2=712-766 2acd574082d5=776-1001 6794f24648a4=2167-2193 15c62904f45c=2225 3d542eaecdc1=2259
+AddPlayerPacket rich+types\entity\FloatMetadataProperty cfbec37dce35=589-686 3e3b9c7096bc=712-766 c8a8428c747f=776-1001 03a922471cf6=2167-2193 637577b579d0=2225 42144fde56ae=2259
+AddPlayerPacket rich+types\entity\IntMetadataProperty 682a436c6d1a=589-686 65fd5a98922d=712-766 66346d62a8ea=776-1001 2e536ea835ab=2167-2193 8751f682ce9a=2225 ff13f03068eb=2259
+AddPlayerPacket rich+types\entity\LongMetadataProperty 7e7f4d3e6e2a=589-686 1af8c8a21ef4=712-766 650226b3b464=776-1001 a2922ac955cd=2167-2193 d5e9bb0b67a0=2225 c428cd7c56c0=2259
+AddPlayerPacket rich+types\entity\ShortMetadataProperty 08ead4103741=589-686 9586bbfa7e15=712-766 efb63db293ff=776-1001 0c929254d2db=2167-2193 86f3d6907f44=2225 14f39be6620b=2259
+AddPlayerPacket rich+types\entity\StringMetadataProperty 01800ac44fee=589-686 342f5e87a05f=712-766 5ce8a2c24cde=776-1001 d5b81e8b0bec=2167-2193 b7612318df1d=2225 7e59592011e4=2259
+AddPlayerPacket rich+types\entity\Vec3MetadataProperty ad2d33e95203=589-686 68051f404dca=712-766 d84f4ff0954c=776-1001 121b5db5f505=2167-2193 84f5c6ca8043=2225 3b729f6493a1=2259
+AddPlayerPacket sample e516c0f28d2f=589-1001 34f0a87d90fa=2167-2193 64517937c350=2225 b9d964b6f9ae=2259
+AddPlayerPacket zero 4aee524d8a10=589-1001 481eccba0f02=2167-2193 a779d831c69d=2225-2259
+AddVolumeEntityPacket rich da93b45c0d39=589-924 7a6eddc0bd14=944-2259
+AddVolumeEntityPacket sample da93b45c0d39=589-924 7a6eddc0bd14=944-2259
+AddVolumeEntityPacket zero 2f7cc6fb6726=589-2259
+AgentActionEventPacket rich 6a4857a629ec=589-2259
+AgentActionEventPacket sample 6a4857a629ec=589-2259
+AgentActionEventPacket zero 09c7bbe5cd33=589-2259
+AgentAnimationPacket rich 518fd79fc277=589-2259
+AgentAnimationPacket sample 518fd79fc277=589-2259
+AgentAnimationPacket zero c9766b43fb0e=589-2259
+AnimateEntityPacket rich 785e27d921c4=589-2259
+AnimateEntityPacket sample c65fb7cabd5f=589-2259
+AnimateEntityPacket zero adf40bbc2c54=589-2259
+AnimatePacket rich cd30d80b9eef=589-844 83fe74f1eed5=859-860 72230e61c08a=898-2193 feb84e554cf9=2225-2259
+AnimatePacket sample cd30d80b9eef=589-844 83fe74f1eed5=859-860 72230e61c08a=898-2193 feb84e554cf9=2225-2259
+AnimatePacket zero 21c6ae2e43b3=589-844 1156f1553edb=859-860 c5b2e76e0be8=898-2193 2276cc05d723=2225-2259
+AnvilDamagePacket rich 523a21c7dbe8=589-924 4d5f5b6c0899=944-1001 802d3a74cd0f=2167-2259
+AnvilDamagePacket sample 523a21c7dbe8=589-924 4d5f5b6c0899=944-1001 802d3a74cd0f=2167-2259
+AnvilDamagePacket zero f51a59394d67=589-1001 ea34bd2a7f3c=2167-2259
+AutomationClientConnectPacket rich 660946175a84=589-2259
+AutomationClientConnectPacket sample 660946175a84=589-2259
+AutomationClientConnectPacket zero 090c554bb6a3=589-2259
+AvailableActorIdentifiersPacket rich c0d9c9538d84=589-2259
+AvailableActorIdentifiersPacket sample c0d9c9538d84=589-2259
+AvailableActorIdentifiersPacket zero 9aaaeda5ca39=589-2259
+AvailableCommandsPacket rich e89ff32ee238=589 804211f9b41d=594-860 afd4169c7307=898-2259
+AvailableCommandsPacket sample 58277081d063=589 3acdabed71e6=594-2259
+AvailableCommandsPacket zero 58277081d063=589 3acdabed71e6=594-2259
+AwardAchievementPacket rich 41c5ed994b5c=589-2259
+AwardAchievementPacket sample 41c5ed994b5c=589-2259
+AwardAchievementPacket zero 47fc81c3389a=589-2259
+BiomeDefinitionListPacket rich 07846680370e=589-786 c355d9293010=800-819 f84d41fb80c8=827 2922783cc7a9=844 fb29e8abf0c5=859-898 c41ec00baa83=924-944 970358c99c26=975-2259
+BiomeDefinitionListPacket sample 07846680370e=589-786 b2657bf52176=800-2259
+BiomeDefinitionListPacket zero 07846680370e=589-786 b2657bf52176=800-2259
+BlockActorDataPacket rich 0a1951a1a933=589-924 543edbb27000=944-2259
+BlockActorDataPacket sample 0a1951a1a933=589-924 543edbb27000=944-2259
+BlockActorDataPacket zero 6c4c62dee0d7=589-2259
+BlockEventPacket rich f6a6690722a1=589-924 8620178cadfe=944-2259
+BlockEventPacket sample f6a6690722a1=589-924 8620178cadfe=944-2259
+BlockEventPacket zero 5111e0c9057c=589-2259
+BlockPickRequestPacket rich d85057dc90f3=589-2259
+BlockPickRequestPacket sample d85057dc90f3=589-2259
+BlockPickRequestPacket zero 46c38545a40e=589-2259
+BookEditPacket rich efbe159d1c0a=589-898 45007403abf1=924-2259
+BookEditPacket sample efbe159d1c0a=589-898 45007403abf1=924-2259
+BookEditPacket zero 50244b13e193=589-2259
+BossEventPacket rich b4bbc748145b=589-975 f39c6c98caf7=1001-2169 fdcdabbd99b5=2193-2259
+BossEventPacket sample b4bbc748145b=589-975 f39c6c98caf7=1001-2169 fdcdabbd99b5=2193-2259
+BossEventPacket zero 1f582b42d5c9=589-766,1001-2169 c1b3d49b074a=776-975 24992a02fcb0=2193-2259
+CameraAimAssistActorPriorityPacket rich 7f4c229c904c=589-2259
+CameraAimAssistActorPriorityPacket sample bcd59738aeb8=589-2259
+CameraAimAssistActorPriorityPacket zero bcd59738aeb8=589-2259
+CameraAimAssistPacket rich d61f45a090a9=589-748 ea851ceb4b18=766-819 2cdd9e2eeaaa=827-2259
+CameraAimAssistPacket sample d61f45a090a9=589-748 ea851ceb4b18=766-819 2cdd9e2eeaaa=827-2259
+CameraAimAssistPacket zero 32e2d834310c=589-748 72320c25e78e=766-819 304a43625aa7=827-2259
+CameraAimAssistPresetsPacket rich 1b2e5514ab11=589-766 4d1ccb6b870c=776-786 276f4976625f=800-860 01c2b7a78ea8=898 0bb2908cc62f=924-2259
+CameraAimAssistPresetsPacket sample e614cbf6cb84=589-766 0cfcc855fa3c=776-2259
+CameraAimAssistPresetsPacket zero e614cbf6cb84=589-766 18c09f194953=776-2259
+CameraInstructionPacket rich d9d5278d7532=589-594 38cd319cfaae=618-686 7d7e99583065=712-729 46c7fd2230a8=748-800 075c1db7936a=818-819 0ebf1a4aa4bd=827-844 41edcfab1e11=859-2259
+CameraInstructionPacket sample d9d5278d7532=589-594 38cd319cfaae=618-686 7d7e99583065=712-729 46c7fd2230a8=748-800 075c1db7936a=818-819 0ebf1a4aa4bd=827-844 41edcfab1e11=859-2259
+CameraInstructionPacket zero 5ff4b178d8b1=589-594 4967dfd7f85d=618-686 b0014168a03c=712-819 cfc02a686db6=827-844 da4a3a7a665e=859-2259
+CameraPacket rich 3c8abe392ce5=589-2259
+CameraPacket sample 3c8abe392ce5=589-2259
+CameraPacket zero 3468745ab6a3=589-2259
+CameraPresetsPacket rich 97fb2bddd6b6=589 7b68bfc1033b=594 2964467b2a83=618-686 e6723b4b0bfe=712 788f1b8121e7=729 bedb39c61bf2=748 65a4e39d5e06=766 9f9561620666=776-786 b2f5f0705170=800 39c420cbc30a=818-2169 3849b6444657=2193-2259
+CameraPresetsPacket sample 8eb6d7dc5bed=589-594 ce9a38a93f74=618-2259
+CameraPresetsPacket zero 8eb6d7dc5bed=589-594 ce9a38a93f74=618-2259
+CameraShakePacket rich c20f4260c6d4=589-2259
+CameraShakePacket sample c20f4260c6d4=589-2259
+CameraShakePacket zero 95e036c21c87=589-2259
+CameraSplinePacket rich 7b522dd86187=589-2259
+CameraSplinePacket sample 7b522dd86187=589-2259
+CameraSplinePacket zero 7b522dd86187=589-2259
+ChangeDimensionPacket rich 3e212ec4fb6f=589-686 acc300f99db5=712-2259
+ChangeDimensionPacket sample 3e212ec4fb6f=589-686 acc300f99db5=712-2259
+ChangeDimensionPacket zero d4730de4bf42=589-686 cec2728d9d24=712-2259
+ChangeMobPropertyPacket rich 4cfe7c4a057e=589-2259
+ChangeMobPropertyPacket sample 4cfe7c4a057e=589-2259
+ChangeMobPropertyPacket zero 566cc75e3a03=589-2259
+ChatPacket rich a9445d3c7393=589-2259
+ChatPacket sample a9445d3c7393=589-2259
+ChatPacket zero 61e34db8ee58=589-2259
+ChunkRadiusUpdatedPacket rich a12be868dc47=589-2259
+ChunkRadiusUpdatedPacket sample a12be868dc47=589-2259
+ChunkRadiusUpdatedPacket zero b88d3bf23663=589-2259
+ClientCacheBlobStatusPacket rich 960448ad5793=589-975 a38cef129a03=1001-2259
+ClientCacheBlobStatusPacket sample 5c5e6a678416=589-2259
+ClientCacheBlobStatusPacket zero 5c5e6a678416=589-2259
+ClientCacheMissResponsePacket rich f6dea09617a6=589-2259
+ClientCacheMissResponsePacket sample 092dc0738b75=589-2259
+ClientCacheMissResponsePacket zero 092dc0738b75=589-2259
+ClientCacheStatusPacket rich 2097c83d834b=589-2259
+ClientCacheStatusPacket sample 2097c83d834b=589-2259
+ClientCacheStatusPacket zero a03e7d26edcf=589-2259
+ClientCameraAimAssistPacket rich 8702af4f8934=589-2259
+ClientCameraAimAssistPacket sample 8702af4f8934=589-2259
+ClientCameraAimAssistPacket zero 5c2532025300=589-2259
+ClientMovementPredictionSyncPacket rich 388e23ed3060=589-776 352ec0d38a35=786-860 7c449bcbdea0=898-944 5d1bdc3f5fc4=975-2259
+ClientMovementPredictionSyncPacket sample 388e23ed3060=589-776 352ec0d38a35=786-860 7c449bcbdea0=898-944 5d1bdc3f5fc4=975-2259
+ClientMovementPredictionSyncPacket zero 949a9a710a6b=589-776 ad0e7a544c70=786-860 17db1f39cc45=898-944 9258b3a437c0=975-2259
+ClientToServerHandshakePacket rich e52d9c508c50=589-2259
+ClientToServerHandshakePacket sample e52d9c508c50=589-2259
+ClientToServerHandshakePacket zero e52d9c508c50=589-2259
+ClientboundAttributeLayerSyncPacket rich+types\attribute\AttributeEnvironmentConstant+types\attribute\AttributeValueString+types\attribute\AttributesUpdateEnvironment f29b02836dd5=589-2259
+ClientboundAttributeLayerSyncPacket rich+types\attribute\AttributeLayerSettingsWeightFloat+types\attribute\AttributeUpdateLayerSettings f46c4cc7202c=589-944 0e4c893127fe=975-2259
+ClientboundAttributeLayerSyncPacket rich+types\attribute\AttributeLayerSettingsWeightString+types\attribute\AttributeUpdateLayers 72159a5f017c=589-2259
+ClientboundAttributeLayerSyncPacket rich+types\attribute\AttributesRemoveEnvironment 7d4b7e4335e9=589-2259
+ClientboundAttributeLayerSyncPacket sample+types\attribute\AttributeLayerSettingsWeightFloat+types\attribute\AttributeUpdateLayerSettings f46c4cc7202c=589-944 0e4c893127fe=975-2259
+ClientboundAttributeLayerSyncPacket sample+types\attribute\AttributeUpdateLayers 72159a5f017c=589-2259
+ClientboundAttributeLayerSyncPacket sample+types\attribute\AttributesRemoveEnvironment 21d0c02db460=589-2259
+ClientboundAttributeLayerSyncPacket sample+types\attribute\AttributesUpdateEnvironment f29b02836dd5=589-2259
+ClientboundAttributeLayerSyncPacket zero+types\attribute\AttributeLayerSettingsWeightFloat+types\attribute\AttributeUpdateLayerSettings 5a8dbdc45599=589-944 8096b3eed378=975-2259
+ClientboundCloseFormPacket rich 5ca6475b170d=589-2259
+ClientboundCloseFormPacket sample 5ca6475b170d=589-2259
+ClientboundCloseFormPacket zero 5ca6475b170d=589-2259
+ClientboundControlSchemeSetPacket rich 22fb1670f17e=589-2259
+ClientboundControlSchemeSetPacket sample 22fb1670f17e=589-2259
+ClientboundControlSchemeSetPacket zero 3ee0a4815ae2=589-2259
+ClientboundDataDrivenUICloseScreenPacket rich 3ab3b25d455b=589-924 47aff4c07127=944-2259
+ClientboundDataDrivenUICloseScreenPacket sample 3ab3b25d455b=589-924 47aff4c07127=944-2259
+ClientboundDataDrivenUICloseScreenPacket zero 3ab3b25d455b=589-924 c555575af7a6=944-2259
+ClientboundDataDrivenUIReloadPacket rich 8a13e84072dd=589-2259
+ClientboundDataDrivenUIReloadPacket sample 8a13e84072dd=589-2259
+ClientboundDataDrivenUIReloadPacket zero 8a13e84072dd=589-2259
+ClientboundDataDrivenUIShowScreenPacket rich 2b29749fd317=589-924 4a861af9af20=944-2259
+ClientboundDataDrivenUIShowScreenPacket sample 2b29749fd317=589-924 4a861af9af20=944-2259
+ClientboundDataDrivenUIShowScreenPacket zero d3dd21172bae=589-924 80e985c0674f=944-2259
+ClientboundDataStorePacket rich+types\cereal\DynamicValueBool+types\ddui\DataStoreChange+types\ddui\update\BoolDataStoreUpdateValue c20ee4b7aafb=589-2225 1935dc720573=2259
+ClientboundDataStorePacket rich+types\cereal\DynamicValueLong+types\ddui\DataStoreChange+types\ddui\update\BoolDataStoreUpdateValue 62d0c82d96d6=589-2225 1935dc720573=2259
+ClientboundDataStorePacket rich+types\ddui\DataStoreRemoval 82e9af079852=589-2259
+ClientboundDataStorePacket rich+types\ddui\DataStoreUpdate+types\ddui\update\StringDataStoreUpdateValue 2ae750fcbf58=589-898 9f03a2490ed7=924-2225 cbb35c374753=2259
+ClientboundDataStorePacket sample aca87021d83b=589-2259
+ClientboundDataStorePacket zero aca87021d83b=589-2259
+ClientboundDebugRendererPacket rich 85e9fb08656f=589-860 2fcc1227a3a9=898-2259
+ClientboundDebugRendererPacket sample 85e9fb08656f=589-860 2fcc1227a3a9=898-2259
+ClientboundDebugRendererPacket zero cf667156383e=589-860 684815d3beab=898-2259
+ClientboundMapItemDataPacket rich dc39062fe7a1=589-924 23c30f862927=944-1001 562dfe157002=2167-2259
+ClientboundMapItemDataPacket sample 206ab2e3d09e=589-1001 b396d3725387=2167-2259
+ClientboundMapItemDataPacket zero d17053f62f32=589-1001 4471c200c566=2167-2259
+ClientboundMatchmakingStatePacket rich 60b09c291441=589-2259
+ClientboundMatchmakingStatePacket sample 60b09c291441=589-2259
+ClientboundMatchmakingStatePacket zero 2fa4869227b7=589-2259
+ClientboundMusicPlaybackFailurePacket rich 931561af073e=589-2259
+ClientboundMusicPlaybackFailurePacket sample 9247d2496ab3=589-2259
+ClientboundMusicPlaybackFailurePacket zero 9247d2496ab3=589-2259
+ClientboundOnlineMusicPlaybackResponsePacket rich 81488789b0ef=589-2259
+ClientboundOnlineMusicPlaybackResponsePacket sample 81488789b0ef=589-2259
+ClientboundOnlineMusicPlaybackResponsePacket zero 511f766099b3=589-2259
+ClientboundPlayAudioContentPacket rich a6144be31544=589-924 6585b093720d=944 91bd46e9eb60=975-1001 dd170584339f=2167-2169 824315874873=2193-2225 b088f010ae3f=2259
+ClientboundPlayAudioContentPacket sample a6144be31544=589-924 6585b093720d=944 91bd46e9eb60=975-1001 dd170584339f=2167-2169 824315874873=2193-2225 b088f010ae3f=2259
+ClientboundPlayAudioContentPacket zero d488475a1e4e=589-944 8fe5ad269a86=975-1001 d019f461fbee=2167-2169 6bfa514ca6d8=2193-2225 000bb92ca1da=2259
+ClientboundStonecutterSetRecipePacket rich f9036e490590=589-2259
+ClientboundStonecutterSetRecipePacket sample f9036e490590=589-2259
+ClientboundStonecutterSetRecipePacket zero b338e88bf93b=589-2259
+ClientboundTextureShiftPacket rich 7f00eefbe8e3=589-2259
+ClientboundTextureShiftPacket sample 259432687cf7=589-2259
+ClientboundTextureShiftPacket zero 0cd15eb6e526=589-2259
+ClientboundUpdateSoundDataPacket rich d5cef7001e02=589-1001 0f400a1f812f=2167-2193 af2a6ead5477=2225-2259
+ClientboundUpdateSoundDataPacket sample d5cef7001e02=589-1001 0f400a1f812f=2167-2193 af2a6ead5477=2225-2259
+ClientboundUpdateSoundDataPacket zero 71a691af79a1=589-1001 c85a84f3974d=2167-2193 724ff6c7ea4e=2225-2259
+CodeBuilderPacket rich c5cb21d38fc0=589-2259
+CodeBuilderPacket sample c5cb21d38fc0=589-2259
+CodeBuilderPacket zero 3a093009ec1b=589-2259
+CodeBuilderSourcePacket rich 114d8fe4b0fc=589-671 611909ed5fde=685-2259
+CodeBuilderSourcePacket sample 114d8fe4b0fc=589-671 611909ed5fde=685-2259
+CodeBuilderSourcePacket zero 4f9107d4fa84=589-2259
+CommandBlockUpdatePacket rich f5a0827bff31=589-766 75d814fb8d75=776-924 22d42641e48b=944-2225 d613ab57d91c=2259
+CommandBlockUpdatePacket sample f5a0827bff31=589-766 75d814fb8d75=776-924 22d42641e48b=944-2225 d613ab57d91c=2259
+CommandBlockUpdatePacket zero 74647f7fa5d7=589-766 6ad474b0d02b=776-2225 ef8f51d7f6da=2259
+CommandOutputPacket rich a8e818ed21cd=589-860 e9cab9d206ec=898-2225 122b0c8054bf=2259
+CommandOutputPacket sample 6e791ffc4e64=589-860 4852ea06f54d=898-2259
+CommandOutputPacket zero 0ae90d093589=589-860 ab13d82ec269=898-2259
+CommandRequestPacket rich 3a2ba7d1c1f1=589-860 7a22cdbb8a9c=898-2259
+CommandRequestPacket sample 3a2ba7d1c1f1=589-860 7a22cdbb8a9c=898-2259
+CommandRequestPacket zero 661f3869c929=589-860 273e526a2415=898-2259
+CompletedUsingItemPacket rich 682b329ec939=589-2259
+CompletedUsingItemPacket sample 682b329ec939=589-2259
+CompletedUsingItemPacket zero dd46839b853f=589-2259
+CompressedBiomeDefinitionListPacket rich 9a4561822da7=589-2259
+CompressedBiomeDefinitionListPacket sample 9a4561822da7=589-2259
+CompressedBiomeDefinitionListPacket zero 7e0cb6a52474=589-2259
+ContainerClosePacket rich 57f9c7fbca95=589-671 c79c1068c8b4=685-2259
+ContainerClosePacket sample 57f9c7fbca95=589-671 c79c1068c8b4=685-2259
+ContainerClosePacket zero 06324978685c=589-671 bce941d196c2=685-2259
+ContainerOpenPacket rich 345d9a5a2a25=589-924 c10efb640542=944-2259
+ContainerOpenPacket sample 345d9a5a2a25=589-924 c10efb640542=944-2259
+ContainerOpenPacket zero fd2d3a0419cd=589-2259
+ContainerRegistryCleanupPacket rich 058c147c7fb6=589-686 0d3a2854c594=712 1362832c0ae0=729-2259
+ContainerRegistryCleanupPacket sample bab25c9f5210=589-2259
+ContainerRegistryCleanupPacket zero bab25c9f5210=589-2259
+ContainerSetDataPacket rich 40f0ebbe075b=589-2259
+ContainerSetDataPacket sample 40f0ebbe075b=589-2259
+ContainerSetDataPacket zero 40d95a7c7f16=589-2259
+CorrectPlayerMovePredictionPacket rich bd035c37a9fe=589-630 b1ea8c1fe9de=649-662 b22f48fb2a5b=671-686 4e4fb1e9b951=712-2259
+CorrectPlayerMovePredictionPacket sample bd035c37a9fe=589-630 b1ea8c1fe9de=649-662 b22f48fb2a5b=671-686 4e4fb1e9b951=712-2259
+CorrectPlayerMovePredictionPacket zero 89f569583c45=589-630 7691bbfd9529=649-819 f4268f74ff5d=827-2259
+CraftingDataPacket rich+types\recipe\ComplexAliasItemDescriptor 1e38e0b2e320=589-662 e271b759c8b0=671 2e09fab86045=685-944 8a309aa7b876=975-1001 error=2167-2259
+CraftingDataPacket rich+types\recipe\IntIdMetaItemDescriptor fb72530a4963=589-662 c27fd841b39f=671 a5d911e4662f=685-944 5d4f3921fd4b=975-1001 error=2167-2259
+CraftingDataPacket rich+types\recipe\MolangItemDescriptor 13b37ffa16eb=589-662 49a1bda12fc1=671 f8e560282a71=685-944 8c4058f61b76=975-1001 a0bcc1e81bee=2167-2259
+CraftingDataPacket rich+types\recipe\StringIdMetaItemDescriptor 7116b09e7fe0=589-662 9ce1a4612f86=671 4ea747f97505=685-944 784316475333=975-1001 af3eb1f562cb=2167-2259
+CraftingDataPacket rich+types\recipe\TagItemDescriptor 8096cb9855a5=589-662 899f0d9bd8b7=671 2066502fb31b=685-944 6ca703e58597=975-1001 6f759b9033ce=2167-2259
+CraftingDataPacket sample 6b8177bf3291=589-1001 33710c8824b5=2167-2259
+CraftingDataPacket zero 38e62137671f=589-1001 946ac7530547=2167-2259
+CraftingEventPacket rich 7835ac8f52e7=589-1001 b59cad0b3a94=2167-2259
+CraftingEventPacket sample 2b7db8f641b2=589-2259
+CraftingEventPacket zero 81906f928508=589-2259
+CreatePhotoPacket rich 464bcf8d757d=589-2259
+CreatePhotoPacket sample 464bcf8d757d=589-2259
+CreatePhotoPacket zero 13c9f6335caa=589-2259
+CreativeContentPacket rich 7c5cc6603e5c=589-766 2f48c3c747dc=776-1001 8966abd4cbfb=2167-2259
+CreativeContentPacket sample 99e91053ca77=589-766 e1299afaae72=776-2259
+CreativeContentPacket zero 99e91053ca77=589-766 e1299afaae72=776-2259
+CurrentStructureFeaturePacket rich 59d8ed1853a0=589-2259
+CurrentStructureFeaturePacket sample 59d8ed1853a0=589-2259
+CurrentStructureFeaturePacket zero 2228455822f4=589-2259
+DeathInfoPacket rich 3c014f460b02=589-2259
+DeathInfoPacket sample 76c3f27a7a5a=589-2259
+DeathInfoPacket zero e2ebaacc4527=589-2259
+DebugInfoPacket rich fea1afa5eaa1=589-2259
+DebugInfoPacket sample fea1afa5eaa1=589-2259
+DebugInfoPacket zero d7d39ddb8335=589-2259
+DimensionDataPacket rich 99c10abb8f78=589-944 f647bf400a9e=975-1001 600332f17783=2167-2169 5e4a0c0337ab=2193 af408f7c96a9=2225-2259
+DimensionDataPacket sample c54f871ec882=589-2259
+DimensionDataPacket zero c54f871ec882=589-2259
+DisconnectPacket rich 078b40a688fd=589-618 10360d1db1ea=622-686 05a590d88af8=712-2259
+DisconnectPacket sample 078b40a688fd=589-618 10360d1db1ea=622-686 05a590d88af8=712-2259
+DisconnectPacket zero 8aabab9ba988=589-618 8e664eaa3027=622-2259
+EditorNetworkPacket rich 9d99bd14f963=589-686 a3a1b2506703=712-2259
+EditorNetworkPacket sample 9d99bd14f963=589-686 a3a1b2506703=712-2259
+EditorNetworkPacket zero 448224253849=589-686 190db7f29c96=712-2259
+EduUriResourcePacket rich d5f1de606fe3=589-2259
+EduUriResourcePacket sample d5f1de606fe3=589-2259
+EduUriResourcePacket zero b41a693a8b45=589-2259
+EducationSettingsPacket rich 5596c2a139cc=589-2259
+EducationSettingsPacket sample 5596c2a139cc=589-2259
+EducationSettingsPacket zero 235a97f11c59=589-2259
+EmoteListPacket rich 9c55232dbf15=589-2259
+EmoteListPacket sample 0accac352f85=589-2259
+EmoteListPacket zero 785faf1e2ee5=589-2259
+EmotePacket rich 64d3b98abd9b=589-712 83dd1cbdd987=729-2259
+EmotePacket sample 64d3b98abd9b=589-712 83dd1cbdd987=729-2259
+EmotePacket zero 518766a8513c=589-712 8ff334e852fc=729-2259
+FeatureRegistryPacket rich 8253b6cddc70=589-2259
+FeatureRegistryPacket sample a8194116d8ed=589-2259
+FeatureRegistryPacket zero a8194116d8ed=589-2259
+GameRulesChangedPacket rich+types\BoolGameRule b6dab18caf4e=589-2259
+GameRulesChangedPacket rich+types\FloatGameRule 27d65e3dfc96=589-2259
+GameRulesChangedPacket rich+types\IntGameRule 893d628e872d=589-827 0be53b1e6a43=844-2259
+GameRulesChangedPacket rich+types\NullGameRule 70e57a516ef9=589-1001 74991519cd5a=2167-2259
+GameRulesChangedPacket sample 70e57a516ef9=589-2259
+GameRulesChangedPacket zero 70e57a516ef9=589-2259
+GameTestRequestPacket rich f000fcc2d8c2=589-2259
+GameTestRequestPacket sample f000fcc2d8c2=589-2259
+GameTestRequestPacket zero 949f16c50be7=589-2259
+GameTestResultsPacket rich 95575ca9a892=589-2259
+GameTestResultsPacket sample 95575ca9a892=589-2259
+GameTestResultsPacket zero 1fbfee983450=589-2259
+GraphicsOverrideParameterPacket rich 370b941f2e88=589-898 cecdd7680be7=924-975 8d72bfe304f0=1001-2259
+GraphicsOverrideParameterPacket sample 7a340a436de8=589-898 0a33435521a5=924-975 9c298b438d02=1001-2259
+GraphicsOverrideParameterPacket zero d465fad63efa=589-898 4085bf248ce7=924-975 d23b19fa5f52=1001-2259
+GuiDataPickItemPacket rich 77051f789751=589-2259
+GuiDataPickItemPacket sample 77051f789751=589-2259
+GuiDataPickItemPacket zero fcec8daedba4=589-2259
+HurtArmorPacket rich ac9895b25cae=589-2259
+HurtArmorPacket sample ac9895b25cae=589-2259
+HurtArmorPacket zero 01ae8bca3fed=589-2259
+InteractPacket rich f1e2dbd2964b=589-860 1b0fd73b0ff7=898-2259
+InteractPacket sample f1e2dbd2964b=589-860 1b0fd73b0ff7=898-2259
+InteractPacket zero c8e7910bee3a=589-860 9a090610d0aa=898-2259
+InventoryContentPacket rich 4bfc2898cf24=589-686 1a5a79dd0c36=712 12a5b00d59f6=729 21523b294c05=748-975 5cb2c4100934=1001 39e0b3e24c90=2167-2259
+InventoryContentPacket sample 71592b6b9909=589-686 a3aced3e8b78=712 424215072cba=729 56f9a47d78ce=748-975 3c7f1282b58d=1001 06287efb9ee4=2167-2259
+InventoryContentPacket zero 5e9da77a672c=589-686 60864aae2645=712 9f19b88733fd=729-975 b45686e2011a=1001-2259
+InventorySlotPacket rich 548399d130c0=589-686 82367dcb13d8=712 dfddd3be4d28=729 84b6e944c38e=748-944 9df333278df3=975-1001 94b3141dd220=2167-2259
+InventorySlotPacket sample 548399d130c0=589-686 82367dcb13d8=712 dfddd3be4d28=729 84b6e944c38e=748-944 9df333278df3=975-1001 94b3141dd220=2167-2259
+InventorySlotPacket zero 85dd751867e3=589-686 8c95cd9ac282=712 b6c3260edf56=729-944 8834161f0a96=975-2259
+InventoryTransactionPacket rich+types\inventory\MismatchTransactionData 5b8a0753c74c=589-975 f8cd75573a5f=1001-2169 a369ccad8403=2193-2259
+InventoryTransactionPacket rich+types\inventory\NormalTransactionData 04ddff2462af=589-975 bb926b80a409=1001-2169 b12064de0765=2193-2259
+InventoryTransactionPacket rich+types\inventory\ReleaseItemTransactionData ae1f44756601=589-975 f12a90652b6a=1001 7dd52465c186=2167-2169 aac88a3561e6=2193 b98f302aabbc=2225-2259
+InventoryTransactionPacket rich+types\inventory\UseItemOnEntityTransactionData d6240657e632=589-975 468a100cc7f1=1001 95bb6a612f2f=2167-2169 cf3bd8a49c40=2193 c7cfe2360bde=2225-2259
+InventoryTransactionPacket rich+types\inventory\UseItemTransactionData 579e2a91ca97=589-686 344c73259b86=712-924 17fb3df0676c=944-975 6a1aaba94bd5=1001 77cbfb323740=2167-2169 7fc26f813228=2193-2259
+InventoryTransactionPacket sample+types\inventory\MismatchTransactionData 484d96408aae=589-975 7ea612cfb97b=1001-2169 e49041955bd1=2193-2259
+InventoryTransactionPacket sample+types\inventory\NormalTransactionData f147033cd72c=589-975 4366d820709b=1001-2169 a6ed69155b09=2193-2259
+InventoryTransactionPacket sample+types\inventory\ReleaseItemTransactionData 0d0d947b9bfb=589-975 8bfb6eabb466=1001 cf63fbd23c22=2167-2169 eb4c1bd75d3c=2193 c7a2f35883d0=2225-2259
+InventoryTransactionPacket sample+types\inventory\UseItemOnEntityTransactionData 7482bded5846=589-975 2c4a983b8e84=1001 77f9d8edd60c=2167-2169 2215f0252e8c=2193 b14190dfddf7=2225-2259
+InventoryTransactionPacket sample+types\inventory\UseItemTransactionData 7c3e4f235744=589-686 18fd244b4783=712-924 fe6b71b7183e=944-975 30e7ef13c312=1001 164c27b02e30=2167-2169 89fdc9961b77=2193-2259
+InventoryTransactionPacket zero+types\inventory\MismatchTransactionData 86a37f3eaccf=589-975 5f4070e1601f=1001-2169 991f44b10c34=2193-2259
+ItemRegistryPacket rich a9b9c44c2701=589-766 beef5b8f16fd=776-2259
+ItemRegistryPacket sample c71c2e2f3ac5=589-2259
+ItemRegistryPacket zero c71c2e2f3ac5=589-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\BeaconPaymentStackRequestAction 95c78c73dd9c=589-1001 bb14d12be6a5=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\CraftDiscPressStackRequestAction error=589-2193 75c4ec75c595=2225-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\CraftRecipeAutoStackRequestAction+types\recipe\MolangItemDescriptor aa7d8488c39c=589-686 cf46009c121c=712-1001 05470f7e9427=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\CraftRecipeOptionalStackRequestAction 5c2ae8f60fdd=589-1001 d0c922ea2c89=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\CraftRecipeStackRequestAction ae5caf13f5d3=589-686 2211cc53d903=712-1001 1f349f08f3b8=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\CraftingConsumeInputStackRequestAction 7ab9f192eb35=589-686 2f8101e11328=712 9515ff03454e=729-1001 163850b8b3c9=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\CraftingCreateSpecificResultStackRequestAction de43f4c81095=589-1001 1234019a082c=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\CreativeCreateStackRequestAction 4342d873a8ac=589-686 f95b1da65e08=712-1001 5cb0c78af4ea=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\DeprecatedCraftingNonImplementedStackRequestAction ee3c215e1569=589-1001 885c10a3960c=2167-2193 cd5339c30fa1=2225-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\DeprecatedCraftingResultsStackRequestAction eeba2382f8ed=589-1001 55b49b584d84=2167-2193 34320754c146=2225-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\DestroyStackRequestAction fdfd4b452b4f=589-686 cd52275b5b10=712 d37f3792708d=729-1001 957f30d55a8a=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\DropStackRequestAction 336b6b0d3b86=589-686 d050965fc8fb=712 839c8354b1fa=729-1001 efdea520a9f8=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\GrindstoneStackRequestAction 30bce1cb8a9a=589-686 3cb26cd2ea9d=712-1001 d12039aa67cc=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\LabTableCombineStackRequestAction 486268a979db=589-1001 3337309bae92=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\LoomStackRequestAction b6cde40a3e2b=589-686 2da921ed1edc=712-1001 41a34656463f=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\MineBlockStackRequestAction 7ad7fc3071fd=589-1001 23257b774cae=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\PlaceIntoBundleStackRequestAction 19bc638502ee=589-686 b315d7b4e9af=712 8594706bde14=729-1001 error=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\PlaceStackRequestAction 1139d496a137=589-686 d9a6c2da16cc=712 aaa357e99c01=729-1001 e7de77d639ff=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\SwapStackRequestAction c3044be853ed=589-686 9a183bb3cd39=712 d9909c5d7f1d=729-1001 e42cf4f80500=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\TakeFromBundleStackRequestAction dda98bcded55=589-686 a0b646e35414=712 af8ca291037c=729-1001 error=2167-2259
+ItemStackRequestPacket rich+types\inventory\stackrequest\TakeStackRequestAction ad1f38ca05a2=589-686 214029a89ff8=712 5fba704a2ffc=729-1001 aca24bb51bd7=2167-2259
+ItemStackRequestPacket sample 4d4ddccca084=589-2259
+ItemStackRequestPacket zero 4d4ddccca084=589-2259
+ItemStackResponsePacket rich 5dca67414ebb=589-2259
+ItemStackResponsePacket sample 5dca67414ebb=589-2259
+ItemStackResponsePacket zero 5dca67414ebb=589-2259
+JigsawStructureDataPacket rich 11bc71e26193=589-2259
+JigsawStructureDataPacket sample 11bc71e26193=589-2259
+JigsawStructureDataPacket zero 8c11f8ad02c3=589-2259
+LabTablePacket rich c89d549a56ba=589-2259
+LabTablePacket sample c89d549a56ba=589-2259
+LabTablePacket zero b4a06773be0a=589-2259
+LecternUpdatePacket rich b4cca60743c1=589-649 f68e3f5be419=662-924 68701b50b993=944-2259
+LecternUpdatePacket sample b4cca60743c1=589-649 f68e3f5be419=662-924 68701b50b993=944-2259
+LecternUpdatePacket zero a52b99a68990=589-649 17ddcbc50d56=662-2259
+LegacyTelemetryEventPacket rich 5a2f68bca079=589-2259
+LegacyTelemetryEventPacket sample 5a2f68bca079=589-2259
+LegacyTelemetryEventPacket zero daaf62de76f0=589-2259
+LessonProgressPacket rich f0808fa3338a=589-2259
+LessonProgressPacket sample f0808fa3338a=589-2259
+LessonProgressPacket zero 678ff2bc29ef=589-2259
+LevelChunkPacket rich 6ffdd2c2bf5d=589-630 4505a8cf8641=649-1001 36f50786666a=2167-2193 d38615030342=2225-2259
+LevelChunkPacket sample 65b8f1a58f33=589-630 292a6e33d25f=649-1001 a3213a9f81e9=2167-2193 abd6933b8cf1=2225-2259
+LevelChunkPacket zero e35a405d4bde=589-630 73f03c3a2437=649-1001 9736938dfb97=2167-2193 7fe42c084151=2225-2259
+LevelEventGenericPacket rich 6b864732b4ff=589-2259
+LevelEventGenericPacket sample 6b864732b4ff=589-2259
+LevelEventGenericPacket zero 0fbcc705a722=589-2259
+LevelEventPacket rich 9de4f4161b76=589-2259
+LevelEventPacket sample 9de4f4161b76=589-2259
+LevelEventPacket zero 29a43c405df0=589-2259
+LevelSoundEventPacket rich 85ddf0693972=589-776 7d568f29764f=786-944 8a97c5d3a77b=975 140a3776f91c=1001-2259
+LevelSoundEventPacket sample 85ddf0693972=589-776 7d568f29764f=786-944 8a97c5d3a77b=975 140a3776f91c=1001-2259
+LevelSoundEventPacket zero bcf28b952f3a=589-776 fb8a009cb695=786-944 3264fc73719d=975 0307f25c901a=1001-2259
+LevelSoundEventPacketV1 rich 72c1f3747de3=589-2259
+LevelSoundEventPacketV1 sample 72c1f3747de3=589-2259
+LevelSoundEventPacketV1 zero 2b3265bef824=589-2259
+LevelSoundEventPacketV2 rich 4e831dad0a01=589-2259
+LevelSoundEventPacketV2 sample 4e831dad0a01=589-2259
+LevelSoundEventPacketV2 zero 732eab4b8c7b=589-2259
+LocatorBarPacket rich 1a6a065c0621=589-944 375c13671dab=975-2259
+LocatorBarPacket sample ba219f788753=589-2259
+LocatorBarPacket zero ba219f788753=589-2259
+LoginPacket rich 7c72b04a6cf6=589-2259
+LoginPacket sample 7c72b04a6cf6=589-2259
+LoginPacket zero de8bf7fcf82e=589-2259
+MapCreateLockedCopyPacket rich 839632e828bb=589-2259
+MapCreateLockedCopyPacket sample 839632e828bb=589-2259
+MapCreateLockedCopyPacket zero 154978af80da=589-2259
+MapInfoRequestPacket rich 4f3e09d42e68=589-2259
+MapInfoRequestPacket sample 52fcdc82aa40=589-2259
+MapInfoRequestPacket zero 00f0c93770f6=589-2259
+MobArmorEquipmentPacket rich 2645d2dbc14c=589-686 e085e5750a4f=712-975 6a69cf3da33f=1001 8e41c246569f=2167-2259
+MobArmorEquipmentPacket sample 2645d2dbc14c=589-686 e085e5750a4f=712-975 6a69cf3da33f=1001 8e41c246569f=2167-2259
+MobArmorEquipmentPacket zero 504e04037e15=589-686 b2de8f5237d7=712-975 f82d61fc7bb4=1001-2259
+MobEffectPacket rich e6b7a7b09588=589-649 4d9d8e3e6602=662-729 83b86a1e38b9=748-860 3ff2955e6695=898-2259
+MobEffectPacket sample e6b7a7b09588=589-649 4d9d8e3e6602=662-729 83b86a1e38b9=748-860 3ff2955e6695=898-2259
+MobEffectPacket zero 447cd5c88736=589-649 744184b9f938=662-729 d364f22ecd5b=748-860 cbf0e9ed4f37=898-2259
+MobEquipmentPacket rich d953fda79ea4=589-944 5ae51c3f6e0a=975-1001 d62dd06dfc25=2167-2259
+MobEquipmentPacket sample d953fda79ea4=589-944 5ae51c3f6e0a=975-1001 d62dd06dfc25=2167-2259
+MobEquipmentPacket zero 2d0ea9b9e1b8=589-944 6451911aef84=975-2259
+ModalFormRequestPacket rich 5546d275f190=589-2259
+ModalFormRequestPacket sample 5546d275f190=589-2259
+ModalFormRequestPacket zero 5f8a33489539=589-2259
+ModalFormResponsePacket rich a35728d2aaab=589-2259
+ModalFormResponsePacket sample a35728d2aaab=589-2259
+ModalFormResponsePacket zero 8fc6cb4a9816=589-2259
+MotionPredictionHintsPacket rich 17794a52b5e2=589-2259
+MotionPredictionHintsPacket sample 17794a52b5e2=589-2259
+MotionPredictionHintsPacket zero 3fc035052627=589-2259
+MoveActorAbsolutePacket rich da62ddf54c37=589-2259
+MoveActorAbsolutePacket sample da62ddf54c37=589-2259
+MoveActorAbsolutePacket zero f270af57152d=589-2259
+MoveActorDeltaPacket rich 332d7ef2b856=589-1001 2e641659e4c0=2167-2169 a7992a39b281=2193-2259
+MoveActorDeltaPacket sample 332d7ef2b856=589-1001 2e641659e4c0=2167-2169 a7992a39b281=2193-2259
+MoveActorDeltaPacket zero cb4b9dbbeb77=589-1001 844e65dbecc9=2167-2169 c35f64f9d8a5=2193-2259
+MovePlayerPacket rich ef64ef39130b=589-1001 dcf7111ff6b2=2167-2259
+MovePlayerPacket sample ef64ef39130b=589-1001 dcf7111ff6b2=2167-2259
+MovePlayerPacket zero 33722dbf9c56=589-1001 14a29d80948c=2167-2259
+MovementEffectPacket rich a6669dd5ff6e=589-2259
+MovementEffectPacket sample a6669dd5ff6e=589-2259
+MovementEffectPacket zero 99796fbaf056=589-2259
+MultiplayerSettingsPacket rich 357903e48895=589-2259
+MultiplayerSettingsPacket sample 357903e48895=589-2259
+MultiplayerSettingsPacket zero aa512d972902=589-2259
+NetworkChunkPublisherUpdatePacket rich e029da0ebff7=589-2259
+NetworkChunkPublisherUpdatePacket sample 2fc49a0459a4=589-2259
+NetworkChunkPublisherUpdatePacket zero 377bce5421c1=589-2259
+NetworkSettingsPacket rich 06c4c6b645e9=589-2225 f70ab90d3692=2259
+NetworkSettingsPacket sample 06c4c6b645e9=589-2225 f70ab90d3692=2259
+NetworkSettingsPacket zero 434e1f482c7b=589-2225 3ccd6ee7ac93=2259
+NetworkStackLatencyPacket rich 9f887b5eb3d7=589-2259
+NetworkStackLatencyPacket sample 9f887b5eb3d7=589-2259
+NetworkStackLatencyPacket zero 779501f25da1=589-2259
+NpcDialoguePacket rich ec6cf207da7c=589-2259
+NpcDialoguePacket sample ec6cf207da7c=589-2259
+NpcDialoguePacket zero db94fbd4f88d=589-2259
+NpcRequestPacket rich 606e1ab3ba37=589-2259
+NpcRequestPacket sample 606e1ab3ba37=589-2259
+NpcRequestPacket zero c73e2406d709=589-2259
+OnScreenTextureAnimationPacket rich 00586aeb9810=589-2259
+OnScreenTextureAnimationPacket sample 00586aeb9810=589-2259
+OnScreenTextureAnimationPacket zero 2305b93c942b=589-2259
+OpenSignPacket rich b8581b483440=589-924 eb4f99a4fcb9=944-2259
+OpenSignPacket sample b8581b483440=589-924 eb4f99a4fcb9=944-2259
+OpenSignPacket zero 3b7e322bafe3=589-2259
+PacketViolationWarningPacket rich 5d51dcfa926e=589-2259
+PacketViolationWarningPacket sample 5d51dcfa926e=589-2259
+PacketViolationWarningPacket zero 10f97e875127=589-2259
+PartyChangedPacket rich d7d953983a09=589-944 9d64297255f7=975-2193 a01e961eafa5=2225-2259
+PartyChangedPacket sample d7d953983a09=589-944 9d64297255f7=975-2193 a01e961eafa5=2225-2259
+PartyChangedPacket zero 6231b480c683=589-944,2225-2259 a9996abe233a=975-2193
+PartyDestinationCookieResponsePacket rich fc8faf0c58ca=589-2259
+PartyDestinationCookieResponsePacket sample fc8faf0c58ca=589-2259
+PartyDestinationCookieResponsePacket zero ab25b13ef7dd=589-2259
+PassengerJumpPacket rich 57a811f1ed18=589-2259
+PassengerJumpPacket sample 57a811f1ed18=589-2259
+PassengerJumpPacket zero 5aeca385d8b7=589-2259
+PhotoTransferPacket rich dcabcb2e861c=589-2259
+PhotoTransferPacket sample dcabcb2e861c=589-2259
+PhotoTransferPacket zero b0967c45e730=589-2259
+PlaySoundPacket rich 0431dadbf1a0=589-924 68ec031e4458=944 e6b073b4391f=975-1001 d66e33ca1715=2167-2169 8ace49730759=2193-2225 7a347580de1a=2259
+PlaySoundPacket sample 0431dadbf1a0=589-924 68ec031e4458=944 e6b073b4391f=975-1001 d66e33ca1715=2167-2169 8ace49730759=2193-2225 7a347580de1a=2259
+PlaySoundPacket zero 2e476bbcedba=589-944 692264845a37=975-1001 e14ffe2551e6=2167-2169 9c8d4da35fc1=2193-2225 d5a0ed100b0c=2259
+PlayStatusPacket rich 67c60c661292=589-2259
+PlayStatusPacket sample 67c60c661292=589-2259
+PlayStatusPacket zero 395c2f5598a1=589-2259
+PlayerActionPacket rich 5cfbfb681665=589-924 09d4de5d06ec=944-2259
+PlayerActionPacket sample 5cfbfb681665=589-924 09d4de5d06ec=944-2259
+PlayerActionPacket zero ca841792f414=589-2259
+PlayerArmorDamagePacket rich 17c76438b00b=589-827 210186777d85=844-2259
+PlayerArmorDamagePacket sample 1b2fe02242e2=589-2259
+PlayerArmorDamagePacket zero 1b2fe02242e2=589-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\BeaconPaymentStackRequestAction 93138e86af01=589-630 d21358aa5a17=649 35677d04be33=662-686 5b79b485c9c1=712-729 81258b4e1f1d=748 a9b8ac95ec34=766-924 3399dc9e62b3=944-975 c514b43b56c7=1001 f1d62c6e36b1=2167-2169 9075e94d40a3=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\CraftDiscPressStackRequestAction error=589-2193 935b609aa703=2225-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\CraftRecipeAutoStackRequestAction+types\recipe\MolangItemDescriptor 63b89f2ce103=589-630 928dda02484b=649 22c5d20f410d=662-686 cffc475f4207=712-729 a5cb4f961641=748 948b6fceea38=766-924 c045d4e3e9ed=944-975 804b1180ebeb=1001 5153288c5c05=2167-2169 abadf70d0253=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\CraftRecipeOptionalStackRequestAction 075a9016f9cc=589-630 e3b4081b828b=649 64d2eabb7936=662-686 ef8a3cde3e99=712-729 7bc489ddda02=748 d2db1fade413=766-924 cb7139f134df=944-975 418b7e6e1b70=1001 63922b31f14e=2167-2169 90db1fc15919=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\CraftRecipeStackRequestAction edabc8f4e0e8=589-630 5da53aee3a68=649 6b93200e3a6b=662-686 0cb70dd6f3d8=712-729 9802cecf8ed2=748 a948e30324ae=766-924 157d182081b5=944-975 4e94345f0d1f=1001 3ee1f750b312=2167-2169 64e85b181db7=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\CraftingConsumeInputStackRequestAction 647336742669=589-630 274e7fae55bf=649 645eb1ba7390=662-686 602ab512f855=712 74a8553983a9=729 7f4b51f1db97=748 8ed93d74b4dc=766-924 a0c7ab53fdea=944-975 0f790a8acb7e=1001 c26ef56be815=2167-2169 5b52061853a1=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\CraftingCreateSpecificResultStackRequestAction c313dbdde40c=589-630 c0a99957a51b=649 dc1b07818434=662-686 43d240e2a67b=712-729 ef26ee99986c=748 da48f2309c9c=766-924 71df3daa2261=944-975 53c1d996260f=1001 9276a011f027=2167-2169 cf20feedef28=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\CreativeCreateStackRequestAction 93344e44a781=589-630 25f095daeb23=649 e3f2b82c316f=662-686 2f74e9754bd5=712-729 f8ac155eb2c5=748 919e44949490=766-924 46e06c6e54db=944-975 2ccf3924811d=1001 c25348021473=2167-2169 75d3517a3bf8=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\DeprecatedCraftingNonImplementedStackRequestAction 0bd2d6e12657=589-630 66f3c0a4138d=649 4f00a84babb5=662-686 fde296b63576=712-729 253b9e073ff6=748 3cdfaaf08d61=766-924 9f3e17b4a9fb=944-975 509473cbc6a1=1001 a8331a1e1bd5=2167-2169 cb8e89da183e=2193 675eb6c239ad=2225-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\DeprecatedCraftingResultsStackRequestAction ba1d6513f4fa=589-630 6b25cc6f1d95=649 cf7d63a2d861=662-686 9c889c226ff1=712-729 def6c64f91f0=748 d329780291f6=766-924 4340f9f5f229=944-975 b468de6ba7f4=1001 27145c8efc78=2167-2169 7ae854cce93b=2193 5f261496cee8=2225-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\DestroyStackRequestAction ff3fb30ade24=589-630 8ecd64408669=649 91aa55c2464b=662-686 8d5b0f05e2ad=712 fabf3ede0b7d=729 e22a6fb5a388=748 fa4ecd87a7d1=766-924 5ecdfb882f8e=944-975 1e98399a1f28=1001 96abe1a2aabd=2167-2169 baa1f8e2125a=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\DropStackRequestAction a4dc3c18002d=589-630 6b0586b294ac=649 187c71a19468=662-686 12ef95e6601d=712 44c7003efc2b=729 0fc6c96e6bfe=748 6251bc2742ec=766-924 ac7c5ab10dd1=944-975 e157a4aa97ad=1001 08294240a75e=2167-2169 773257e8ac77=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\GrindstoneStackRequestAction 95db5743c580=589-630 fe67fb09cfe7=649 9b31cdf04de4=662-686 477c9d3b0017=712-729 72b0a20893e5=748 bdcc78d0e125=766-924 047b257efbf2=944-975 e987d8df790d=1001 d72050bbeb5d=2167-2169 1d629d164a27=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\LabTableCombineStackRequestAction cf9811866784=589-630 48c8b709453c=649 f111a7bb8761=662-686 a547a0cae88c=712-729 748b1ba6b530=748 32eb4590ab97=766-924 4f874e59fcf6=944-975 de463b618c08=1001 3ebef2ec4ae4=2167-2169 ea0dcdb37980=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\LoomStackRequestAction 4eb38e7908c7=589-630 12c460d79af3=649 698df9500f08=662-686 e542c11192de=712-729 d623a170c9c4=748 ba04ca2f893f=766-924 4d45fecd59d9=944-975 ce2b2bd798a7=1001 941085cf1191=2167-2169 9937bf4abfa4=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\MineBlockStackRequestAction f80e79846ead=589-630 831e9394c9ae=649 c00578aba581=662-686 e245b961f045=712-729 b56dbe8b0fba=748 c84826bb590f=766-924 15c1fb2fcddc=944-975 606594a744a3=1001 c55c8a1c28a2=2167-2169 4578f849bf3e=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\PlaceIntoBundleStackRequestAction a3f6ac2f1d4f=589-630 7f9ed7d07e78=649 703122445834=662-686 3ae0f5ddee52=712 d5fe391b9ba7=729 66e643615bdf=748 f3ebe2688d93=766-924 48b8bc6d0892=944-975 e498aad48ee7=1001 error=2167-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\PlaceStackRequestAction a767245e68d9=589-630 1effba5dfe8b=649 ad8afed0394c=662-686 2f93f2c3ae83=712 00082b032b82=729 307583eed9df=748 42580a481e1d=766-924 a81ed546eb97=944-975 e21574e22378=1001 2f3620f03c5e=2167-2169 81134f4bea9b=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\SwapStackRequestAction 546b50bd659b=589-630 5ca8ed5ddb48=649 ba4508553e13=662-686 f89aa593e43b=712 bec3455dd0b1=729 40b62753db7f=748 6b121d1eae3c=766-924 2de2e98eef7b=944-975 6b54bc1236c0=1001 c746d841693e=2167-2169 706f6a8754e7=2193-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\TakeFromBundleStackRequestAction 8e3c85aed12f=589-630 8b610452eb6d=649 4f54e93dadca=662-686 609a4bbda052=712 426f905d5aea=729 71264bca5d42=748 943e9b6a6c65=766-924 f6e47d75357d=944-975 56afa09993f1=1001 error=2167-2259
+PlayerAuthInputPacket rich+types\inventory\stackrequest\TakeStackRequestAction 55f51da5a31f=589-630 900fa48d500f=649 d199519c55fd=662-686 c58addc91cce=712 82f95765765c=729 0ebbd00b9316=748 24ae4fb74cd8=766-924 1187ef66a099=944-975 3ed5fe536f21=1001 5a08fae2b815=2167-2169 dafa10d6f658=2193-2259
+PlayerAuthInputPacket sample d778f400b390=589-630 29ffb8df11ed=649 11cf7b12267f=662-686 8b28b4c7ebde=712-729 ec2336e83cba=748 a7d104cfc4fa=766-924 11efaf1b1f6a=944-975 34ffba4cd1b6=1001 b0642d96ea42=2167-2169 8ad141ffc6da=2193-2259
+PlayerAuthInputPacket zero 79302ebc03b2=589-729 619df37dfd5a=748 5f6adcf433b0=766-1001 4291797419cc=2167-2169 170f0b608366=2193-2259
+PlayerEnchantOptionsPacket rich 9d9d8d8a589d=589-2259
+PlayerEnchantOptionsPacket sample 3b2546890c2e=589-2259
+PlayerEnchantOptionsPacket zero 3b2546890c2e=589-2259
+PlayerFogPacket rich 9d870eb262bd=589-2259
+PlayerFogPacket sample 00069f13f38d=589-2259
+PlayerFogPacket zero 00069f13f38d=589-2259
+PlayerHotbarPacket rich 79eb4ac0b490=589-2259
+PlayerHotbarPacket sample 79eb4ac0b490=589-2259
+PlayerHotbarPacket zero fda74072cf8d=589-2259
+PlayerInputPacket rich 49bdefc613c8=589-2259
+PlayerInputPacket sample 49bdefc613c8=589-2259
+PlayerInputPacket zero a2870bc6aacb=589-2259
+PlayerListPacket rich eaf732c8758b=589-630 4fd649db1d14=649-786 81215f9c7421=800-1001 015dc4e6e158=2167-2193 f319e4f080ee=2225-2259
+PlayerListPacket sample 570827f91ead=589-1001 b813d21bdb2a=2167-2259
+PlayerListPacket zero 570827f91ead=589-1001 b813d21bdb2a=2167-2259
+PlayerLocationPacket rich ee80914f75f1=589-1001 5db7e9cf33d1=2167-2259
+PlayerLocationPacket sample ee80914f75f1=589-1001 5db7e9cf33d1=2167-2259
+PlayerLocationPacket zero 84f3ddb66eda=589-1001 f247c271220f=2167-2259
+PlayerSkinPacket rich 8953923438f0=589-1001 4a66935283f0=2167-2193 bb2c16bbf012=2225-2259
+PlayerSkinPacket sample 7164b535080f=589-1001 b76c996315a1=2167-2193 110b9585a12f=2225-2259
+PlayerSkinPacket zero 3c1a078c2ca5=589-1001 f6276bef316d=2167-2193 b24ccf0d8e06=2225-2259
+PlayerStartItemCooldownPacket rich c032c3a4ca39=589-2259
+PlayerStartItemCooldownPacket sample c032c3a4ca39=589-2259
+PlayerStartItemCooldownPacket zero 369d86489864=589-2259
+PlayerToggleArmorVisibilityRequestPacket rich 0cfaf2981b79=589-2259
+PlayerToggleArmorVisibilityRequestPacket sample 0cfaf2981b79=589-2259
+PlayerToggleArmorVisibilityRequestPacket zero 83965d43bf71=589-2259
+PlayerToggleCrafterSlotRequestPacket rich ade8ed4c5aff=589-2259
+PlayerToggleCrafterSlotRequestPacket sample ade8ed4c5aff=589-2259
+PlayerToggleCrafterSlotRequestPacket zero 3eb89faf0650=589-2259
+PlayerUpdateEntityOverridesPacket rich be3c82491da6=589-1001 9f718e7a4c3e=2167-2259
+PlayerUpdateEntityOverridesPacket sample be3c82491da6=589-1001 9f718e7a4c3e=2167-2259
+PlayerUpdateEntityOverridesPacket zero bc61ec5d4c3c=589-1001 92703c2e0d85=2167-2259
+PlayerVideoCapturePacket rich 3300e6dcb447=589-2259
+PlayerVideoCapturePacket sample 3300e6dcb447=589-2259
+PlayerVideoCapturePacket zero 72dd51bc303c=589-2259
+PositionTrackingDBClientRequestPacket rich 35592c8bab98=589-2259
+PositionTrackingDBClientRequestPacket sample 35592c8bab98=589-2259
+PositionTrackingDBClientRequestPacket zero bcb7209c3988=589-2259
+PositionTrackingDBServerBroadcastPacket rich 6174e53858c7=589-2259
+PositionTrackingDBServerBroadcastPacket sample 6174e53858c7=589-2259
+PositionTrackingDBServerBroadcastPacket zero 4e80b21431e2=589-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeArrowPayload 6d66f8054b41=589-844 3255a1b5e62b=859-898 dd8dbf63a6fc=924-944 185a3b1df0e7=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeBoxPayload de524b6d7301=589-844 44af557ba910=859-898 d8acdf1419be=924-944 36098d8fa5d2=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeCircleOrSpherePayload 0b0a37cfaa49=589-844 91c63f89d48d=859-898 e6c9bd5a587e=924-944 f4e62f9051f9=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeConePayload 6d66f8054b41=589-844 8f1c22b7a5c8=859-898 862f7f752c2e=924-944 0fa1422cc852=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeCylinderPayload 6d66f8054b41=589-844 9ff86065702b=859-898 6b6a37465ec9=924-944 55d1b8a98950=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeEllipsoidPayload 6d66f8054b41=589-844 e1449c681da9=859-898 089b4028e36b=924-944 8a7115a0828d=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeLinePayload afad20aacaf3=589-844 b6e3c59c66d8=859-898 de4b7984cf05=924-944 cdd65f950301=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapePyramidPayload 6d66f8054b41=589-844 0bcbe1ce3660=859-898 9f92d262cbce=924-944 9d1f13712195=975-2259
+PrimitiveShapesPacket rich+types\shape\PrimitiveShapeTextPayload 6d66f8054b41=589-844 ed8bd34e7df5=859-898 9038c3be0117=924-944 8b449d0673ee=975-2169 561bb841cc52=2193-2259
+PrimitiveShapesPacket sample 177229c47733=589-2259
+PrimitiveShapesPacket zero 177229c47733=589-2259
+PurchaseReceiptPacket rich 9c861b77b29c=589-2259
+PurchaseReceiptPacket sample 1472d0645f55=589-2259
+PurchaseReceiptPacket zero 1472d0645f55=589-2259
+RecordStartedPacket rich 108f3afa3892=589-2259
+RecordStartedPacket sample 108f3afa3892=589-2259
+RecordStartedPacket zero 254b56e8900f=589-2259
+RefreshEntitlementsPacket rich 3a69cffc43f5=589-2259
+RefreshEntitlementsPacket sample 3a69cffc43f5=589-2259
+RefreshEntitlementsPacket zero 3a69cffc43f5=589-2259
+RemoveActorPacket rich 76041893ded8=589-2259
+RemoveActorPacket sample 76041893ded8=589-2259
+RemoveActorPacket zero 7a2a7c0a81d1=589-2259
+RemoveObjectivePacket rich 30d1943dc3e0=589-2259
+RemoveObjectivePacket sample 30d1943dc3e0=589-2259
+RemoveObjectivePacket zero 91046df2aa00=589-2259
+RemoveVolumeEntityPacket rich 6c4529ca80a9=589-2259
+RemoveVolumeEntityPacket sample 6c4529ca80a9=589-2259
+RemoveVolumeEntityPacket zero 7689e88099e4=589-2259
+RequestAbilityPacket rich dd51c13b362f=589-2259
+RequestAbilityPacket sample dd51c13b362f=589-2259
+RequestAbilityPacket zero 429ee77d8543=589-2259
+RequestChunkRadiusPacket rich 2254188edfc4=589-2259
+RequestChunkRadiusPacket sample 2254188edfc4=589-2259
+RequestChunkRadiusPacket zero 3d87203e3aeb=589-2259
+RequestNetworkSettingsPacket rich 2ba65ce49f9e=589-2259
+RequestNetworkSettingsPacket sample 2ba65ce49f9e=589-2259
+RequestNetworkSettingsPacket zero c3b56e460515=589-2259
+RequestPermissionsPacket rich e352c1dcf512=589-2259
+RequestPermissionsPacket sample e352c1dcf512=589-2259
+RequestPermissionsPacket zero 35cbbf05f4a5=589-2259
+ResourcePackChunkDataPacket rich c2a552826ae5=589-2259
+ResourcePackChunkDataPacket sample c2a552826ae5=589-2259
+ResourcePackChunkDataPacket zero a3d8c195ba94=589-2259
+ResourcePackChunkRequestPacket rich 29fb65560279=589-2259
+ResourcePackChunkRequestPacket sample 29fb65560279=589-2259
+ResourcePackChunkRequestPacket zero d2cab7d2e61a=589-2259
+ResourcePackClientResponsePacket rich 430cdfc39374=589-1001 71270e261b60=2167-2259
+ResourcePackClientResponsePacket sample 61b6e8e9fe61=589-1001 bfb3c20c3dcc=2167-2259
+ResourcePackClientResponsePacket zero 6ac1c8ea5b46=589-1001 4b9dc1f44416=2167-2259
+ResourcePackDataInfoPacket rich 274a674e66fd=589-2259
+ResourcePackDataInfoPacket sample 274a674e66fd=589-2259
+ResourcePackDataInfoPacket zero 1e21c774aea2=589-2259
+ResourcePackStackPacket rich aaa9e977b041=589-662 e1bbfcae1370=671-860 2f7344830c1e=898-2259
+ResourcePackStackPacket sample 51dea33adaeb=589-662 c67159c14603=671-860 7e3164a22f7e=898-2259
+ResourcePackStackPacket zero dab41836aaf6=589-662 e0ee19dae0b1=671-860 cb62bf9fc825=898-2259
+ResourcePacksInfoPacket rich ed1752cf73fd=589-594 334389e3e063=618-649 cf5d0a5d6873=662-686 343d8b1eacb6=712 1b22f7299e58=729 24f605341b0e=748 bd50b4b30f93=766-800 8875de6735bd=818-1001 3e1dffffd3ae=2167-2259
+ResourcePacksInfoPacket sample 4d84ab1a6602=589-594 c36b5f1f9226=618-649 bba9d88fa9f4=662-712 22aa85e82eb2=729 f5dad8b8b5fb=748 66cae4562c70=766-800 bd31589b93a5=818-1001 0117717bcaab=2167-2259
+ResourcePacksInfoPacket zero 23d7f42b1cdc=589-594 69c29c051218=618-649 cc6e13fdbc51=662-712 1d2bda444b6f=729 860fbd6aae9e=748 02af97c7c839=766-800,2167-2259 34fde268525c=818-1001
+ResourcePacksReadyForValidationPacket rich 7a60598ad39a=589-2259
+ResourcePacksReadyForValidationPacket sample 7a60598ad39a=589-2259
+ResourcePacksReadyForValidationPacket zero 7a60598ad39a=589-2259
+RespawnPacket rich 946da28cc3c9=589-2259
+RespawnPacket sample 946da28cc3c9=589-2259
+RespawnPacket zero 3432cd9b622a=589-2259
+ScriptMessagePacket rich 13c7190aca07=589-2259
+ScriptMessagePacket sample 13c7190aca07=589-2259
+ScriptMessagePacket zero f3f4d3f93554=589-2259
+SendPartyDestinationCookiePacket rich a1d931924b66=589-2259
+SendPartyDestinationCookiePacket sample a1d931924b66=589-2259
+SendPartyDestinationCookiePacket zero f951b77c7c42=589-2259
+ServerPlayerPostMovePositionPacket rich 1239c46e2333=589-2259
+ServerPlayerPostMovePositionPacket sample 1239c46e2333=589-2259
+ServerPlayerPostMovePositionPacket zero 56b1c14fbfe5=589-2259
+ServerPresenceInfoPacket rich d0cbac5abc27=589-975 7e94cddb2ed9=1001 64490516f68c=2167-2259
+ServerPresenceInfoPacket sample d0cbac5abc27=589-975 7e94cddb2ed9=1001 64490516f68c=2167-2259
+ServerPresenceInfoPacket zero 462362b0e94d=589-2259
+ServerSettingsRequestPacket rich 252f10c83610=589-2259
+ServerSettingsRequestPacket sample 252f10c83610=589-2259
+ServerSettingsRequestPacket zero 252f10c83610=589-2259
+ServerSettingsResponsePacket rich 590f7c9819a2=589-2259
+ServerSettingsResponsePacket sample 590f7c9819a2=589-2259
+ServerSettingsResponsePacket zero c39990946aa5=589-2259
+ServerStatsPacket rich 7217392e7fc4=589-2259
+ServerStatsPacket sample 7217392e7fc4=589-2259
+ServerStatsPacket zero 36f8a89402f5=589-2259
+ServerStoreInfoPacket rich 80b14e745f83=589-2259
+ServerStoreInfoPacket sample 80b14e745f83=589-2259
+ServerStoreInfoPacket zero 354ca1bc31d8=589-2259
+ServerToClientHandshakePacket rich e9b414cc01d0=589-2259
+ServerToClientHandshakePacket sample e9b414cc01d0=589-2259
+ServerToClientHandshakePacket zero 9b4fb24edd6d=589-2259
+ServerboundCursorItemDragPacket rich 0ddc3fb6fd39=589-2259
+ServerboundCursorItemDragPacket sample 0ddc3fb6fd39=589-2259
+ServerboundCursorItemDragPacket zero ce549e161ea3=589-2259
+ServerboundDataDrivenScreenClosedPacket rich f2c2c4ff1fac=589-2259
+ServerboundDataDrivenScreenClosedPacket sample f2c2c4ff1fac=589-2259
+ServerboundDataDrivenScreenClosedPacket zero 593f4c7531e6=589-2259
+ServerboundDataStorePacket rich+types\ddui\update\BoolDataStoreUpdateValue cf2ccfb30476=589-898 65863c1270b8=924-2225 5c9b834c461c=2259
+ServerboundDataStorePacket rich+types\ddui\update\DoubleDataStoreUpdateValue 6babb25163e2=589-898 1d0e841e3b1d=924-2225 3113270a504b=2259
+ServerboundDataStorePacket rich+types\ddui\update\StringDataStoreUpdateValue 38dbcfab8957=589-898 b9ce02d9f528=924-2225 b8fbfc1d494a=2259
+ServerboundDataStorePacket sample+types\ddui\update\BoolDataStoreUpdateValue cf2ccfb30476=589-898 65863c1270b8=924-2225 5c9b834c461c=2259
+ServerboundDataStorePacket sample+types\ddui\update\DoubleDataStoreUpdateValue 6babb25163e2=589-898 1d0e841e3b1d=924-2225 3113270a504b=2259
+ServerboundDataStorePacket sample+types\ddui\update\StringDataStoreUpdateValue 38dbcfab8957=589-898 b9ce02d9f528=924-2225 b8fbfc1d494a=2259
+ServerboundDataStorePacket zero+types\ddui\update\BoolDataStoreUpdateValue 1ad488e25fc1=589-898 6650c2435913=924-2225 0dfc0f3b1957=2259
+ServerboundDiagnosticsPacket rich fcc9b682a857=589-898 f614604cbb88=924-944 86f8a74974f4=975 5dcc52cd8d09=1001 f1ff37a694ba=2167-2169 3988d4ca405e=2193 ba59d738b3e2=2225-2259
+ServerboundDiagnosticsPacket sample fcc9b682a857=589-898 397ac3c34093=924-944 0a08237f717e=975 770a75cdb3d1=1001 2e97df18ce4f=2167-2193 f8f5ecf43ebb=2225-2259
+ServerboundDiagnosticsPacket zero 93e47aeec9cb=589-898 33b57f7a6971=924-944 04fc106678a5=975 ecf4b6232d0e=1001 950eb4df3388=2167-2259
+ServerboundLoadingScreenPacket rich 2487377053c9=589-2259
+ServerboundLoadingScreenPacket sample 2487377053c9=589-2259
+ServerboundLoadingScreenPacket zero 266efadddcd7=589-2259
+ServerboundMatchmakingCancelPacket rich cfe3130a9581=589-2259
+ServerboundMatchmakingCancelPacket sample cfe3130a9581=589-2259
+ServerboundMatchmakingCancelPacket zero cfe3130a9581=589-2259
+ServerboundPackSettingChangePacket rich+types\BoolPackSetting 0f31f724fc01=589-2259
+ServerboundPackSettingChangePacket rich+types\FloatPackSetting 211eddee8582=589-2259
+ServerboundPackSettingChangePacket rich+types\StringArrayPackSetting e15b77638c99=589-2259
+ServerboundPackSettingChangePacket rich+types\StringPackSetting c678784ac5cb=589-2259
+ServerboundPackSettingChangePacket sample+types\BoolPackSetting 0f31f724fc01=589-2259
+ServerboundPackSettingChangePacket sample+types\FloatPackSetting 211eddee8582=589-2259
+ServerboundPackSettingChangePacket sample+types\StringArrayPackSetting 2f850f5cde72=589-2259
+ServerboundPackSettingChangePacket sample+types\StringPackSetting c678784ac5cb=589-2259
+ServerboundPackSettingChangePacket zero+types\BoolPackSetting fa012fbdc71e=589-2259
+ServerboundRegisterAudioContentPacket rich 629e6f0bee26=589-2259
+ServerboundRegisterAudioContentPacket sample 46fd91ed2f6e=589-2259
+ServerboundRegisterAudioContentPacket zero 46fd91ed2f6e=589-2259
+ServerboundRequestOnlineMusicPlaybackPacket rich 89f0f0449c79=589-2259
+ServerboundRequestOnlineMusicPlaybackPacket sample 89f0f0449c79=589-2259
+ServerboundRequestOnlineMusicPlaybackPacket zero 4e030230a1ef=589-2259
+ServerboundStonecutterSetRecipePacket rich dd4b1a966fc9=589-2259
+ServerboundStonecutterSetRecipePacket sample dd4b1a966fc9=589-2259
+ServerboundStonecutterSetRecipePacket zero f88bff9d1c75=589-2259
+SetActorDataPacket rich+types\entity\BlockPosMetadataProperty 85f9c4353b48=589-1001 739f3c9ff592=2167-2259
+SetActorDataPacket rich+types\entity\ByteMetadataProperty bf6e4c70e2c7=589-1001 6334b459316c=2167-2259
+SetActorDataPacket rich+types\entity\CompoundTagMetadataProperty 7da853924d7b=589-1001 f7733e54f415=2167-2259
+SetActorDataPacket rich+types\entity\FloatMetadataProperty fd5e8529869b=589-1001 2c7f8fc5894f=2167-2259
+SetActorDataPacket rich+types\entity\IntMetadataProperty 6d9b7755a4b0=589-1001 c4721cc3c28b=2167-2259
+SetActorDataPacket rich+types\entity\LongMetadataProperty e81865c8d3f2=589-1001 3d3b962ee787=2167-2259
+SetActorDataPacket rich+types\entity\ShortMetadataProperty 8aab69df48a7=589-1001 d95ee83f2ac5=2167-2259
+SetActorDataPacket rich+types\entity\StringMetadataProperty 4b882c5faadc=589-1001 e032437020fc=2167-2259
+SetActorDataPacket rich+types\entity\Vec3MetadataProperty 8b076189c3b5=589-1001 bf56ff8d637f=2167-2259
+SetActorDataPacket sample d2e9ee6b5b94=589-2259
+SetActorDataPacket zero 4a14527b98c6=589-2259
+SetActorLinkPacket rich 2172217374d1=589-686 14918da7d4cc=712-2259
+SetActorLinkPacket sample 2172217374d1=589-686 14918da7d4cc=712-2259
+SetActorLinkPacket zero 1733e4d648a1=589-686 76ff81db7ee0=712-2259
+SetActorMotionPacket rich 2e1b3e37a7e2=589-649 cb3418bc8648=662-2259
+SetActorMotionPacket sample 2e1b3e37a7e2=589-649 cb3418bc8648=662-2259
+SetActorMotionPacket zero 5f8936d5ee7f=589-649 a477828f387a=662-2259
+SetCommandsEnabledPacket rich 08011a56c9ab=589-2259
+SetCommandsEnabledPacket sample 08011a56c9ab=589-2259
+SetCommandsEnabledPacket zero f19928677b2f=589-2259
+SetDefaultGameTypePacket rich 9fa591aa7319=589-2259
+SetDefaultGameTypePacket sample 9fa591aa7319=589-2259
+SetDefaultGameTypePacket zero e8902c733152=589-2259
+SetDifficultyPacket rich 2f46946da6a9=589-2259
+SetDifficultyPacket sample 2f46946da6a9=589-2259
+SetDifficultyPacket zero 4a2a7b898f79=589-2259
+SetDisplayObjectivePacket rich 0bcb6b935d5a=589-2259
+SetDisplayObjectivePacket sample 0bcb6b935d5a=589-2259
+SetDisplayObjectivePacket zero 00c807862c0f=589-2259
+SetHealthPacket rich bef9944b5bb3=589-2259
+SetHealthPacket sample bef9944b5bb3=589-2259
+SetHealthPacket zero 17d5f5a33ab5=589-2259
+SetHudPacket rich bebb9a79355a=589-776 e902f43796ef=786-2259
+SetHudPacket sample 1fe39ef4992a=589-776 8708049e4131=786-2259
+SetHudPacket zero 85c37f06feb8=589-2259
+SetLastHurtByPacket rich 1a33f434c3fc=589-2259
+SetLastHurtByPacket sample 1a33f434c3fc=589-2259
+SetLastHurtByPacket zero f3df0a62b10f=589-2259
+SetLocalPlayerAsInitializedPacket rich ea8e010605f0=589-2259
+SetLocalPlayerAsInitializedPacket sample ea8e010605f0=589-2259
+SetLocalPlayerAsInitializedPacket zero d98ef49a7788=589-2259
+SetMovementAuthorityPacket rich 5063d8430962=589-2259
+SetMovementAuthorityPacket sample 5063d8430962=589-2259
+SetMovementAuthorityPacket zero 1b1749546719=589-2259
+SetPassengerOfBlockPacket rich d28b39766917=589-2225 f27f7945a0b3=2259
+SetPassengerOfBlockPacket sample d28b39766917=589-2225 f27f7945a0b3=2259
+SetPassengerOfBlockPacket zero fc5548ea9806=589-2259
+SetPlayerFurnaceOptionsPacket rich 68adf9f71ee3=589-2259
+SetPlayerFurnaceOptionsPacket sample 68adf9f71ee3=589-2259
+SetPlayerFurnaceOptionsPacket zero 92bbf1fad707=589-2259
+SetPlayerGameTypePacket rich 918efabff032=589-2259
+SetPlayerGameTypePacket sample 918efabff032=589-2259
+SetPlayerGameTypePacket zero 0d549a9e1389=589-2259
+SetPlayerInventoryOptionsPacket rich 7115e0df435e=589-2259
+SetPlayerInventoryOptionsPacket sample 7115e0df435e=589-2259
+SetPlayerInventoryOptionsPacket zero dd0922c61a04=589-2259
+SetScorePacket rich 0b36f34a3c71=589-1001 1b3195b2a1d0=2167-2259
+SetScorePacket sample a8649967f8ca=589-1001 fcaeb82b28d0=2167-2259
+SetScorePacket zero a8649967f8ca=589-1001 fcaeb82b28d0=2167-2259
+SetScoreboardIdentityPacket rich 6500743cc0e4=589-1001 f039d4402821=2167-2259
+SetScoreboardIdentityPacket sample 7ca0c90edcd9=589-2259
+SetScoreboardIdentityPacket zero 08fc2a16d94e=589-2259
+SetSpawnPositionPacket rich 0fbcbd07d514=589-924 b16b340565dd=944-2259
+SetSpawnPositionPacket sample 0fbcbd07d514=589-924 b16b340565dd=944-2259
+SetSpawnPositionPacket zero eec855297bb0=589-2259
+SetTimePacket rich ad406961a651=589-2259
+SetTimePacket sample ad406961a651=589-2259
+SetTimePacket zero 102b51b9765a=589-2259
+SetTitlePacket rich f974bfc18206=589-686 e9cfc81f6cc9=712-2259
+SetTitlePacket sample f974bfc18206=589-686 e9cfc81f6cc9=712-2259
+SetTitlePacket zero f42ba14217e1=589-686 dc2a7ef24edc=712-2259
+SettingsCommandPacket rich 115ce03694c5=589-2259
+SettingsCommandPacket sample 115ce03694c5=589-2259
+SettingsCommandPacket zero 09cbb9b17fc0=589-2259
+ShowCreditsPacket rich c6ada84554ae=589-2259
+ShowCreditsPacket sample c6ada84554ae=589-2259
+ShowCreditsPacket zero d0621a9aa360=589-2259
+ShowProfilePacket rich 5d9c969a5d4a=589-2259
+ShowProfilePacket sample 5d9c969a5d4a=589-2259
+ShowProfilePacket zero 9617c7ca1b32=589-2259
+ShowStoreOfferPacket rich f03acb28173c=589-844 fa40bc538401=859-2259
+ShowStoreOfferPacket sample f03acb28173c=589-844 fa40bc538401=859-2259
+ShowStoreOfferPacket zero 5f94464b7a33=589-844 bd856afc8e0d=859-2259
+SimpleEventPacket rich 99f9e38a0c70=589-2259
+SimpleEventPacket sample 99f9e38a0c70=589-2259
+SimpleEventPacket zero 59196b420f2e=589-2259
+SimulationTypePacket rich 4da6495803b5=589-2259
+SimulationTypePacket sample 4da6495803b5=589-2259
+SimulationTypePacket zero 985e1be10999=589-2259
+SpawnExperienceOrbPacket rich a10171fae079=589-2259
+SpawnExperienceOrbPacket sample a10171fae079=589-2259
+SpawnExperienceOrbPacket zero 6860928a4259=589-2259
+SpawnParticleEffectPacket rich 10307fd0031c=589-2259
+SpawnParticleEffectPacket sample 10307fd0031c=589-2259
+SpawnParticleEffectPacket zero ea89e6c7f1c6=589-2259
+StartGamePacket rich 06ebf0516f27=589-662 20376e0c8364=671 cd5e0fb445cd=685-766 caee3380c561=776-800 d0030a5fa6bc=818-819,898 57391d840c6c=827-860 6a2be7902f09=924 1cb5b300a51e=944-975 7f51c4ab16cc=1001 cac83b6de3cb=2167-2193 6401857fdc4b=2225 11accbb2740f=2259
+StartGamePacket sample 09a5cbc9aa1e=589-662 57826c7a9436=671 a281a878d13c=685-766 e0ac378ff354=776-800 9790f5a27978=818-819,898 c224f38e7952=827-860 2fe64bd55891=924 64858ccef6fd=944-975 46a3177f0529=1001 e9dabea16ded=2167-2193 af9147701188=2225 111f796b4a85=2259
+StartGamePacket zero e16e043d3f35=589-662 0484481863a4=671 fa37e153de7c=685-766 56372c74b918=776-800 f09535534ece=818-819,898 9b7f3b092999=827-860 ab73280b5fcf=924-975 4af29e0651e0=1001 234c25939c62=2167-2193 26da4f3d33f1=2225-2259
+StopSoundPacket rich 564848195075=589-686 e9a823075e11=712-2259
+StopSoundPacket sample 564848195075=589-686 e9a823075e11=712-2259
+StopSoundPacket zero 4bfee5c9261e=589-686 fb31b4206368=712-2259
+StructureBlockUpdatePacket rich 392c8e068872=589-766 021c6a52fc0a=776-924 11fea7e04f12=944-1001 b6339f9dc43f=2167-2225 810f54b6db6a=2259
+StructureBlockUpdatePacket sample 392c8e068872=589-766 021c6a52fc0a=776-924 11fea7e04f12=944-1001 b6339f9dc43f=2167-2225 810f54b6db6a=2259
+StructureBlockUpdatePacket zero 7a97a50c842e=589-766 176d0ed81d87=776-2225 5e8f8c709cbf=2259
+StructureTemplateDataRequestPacket rich d8f6d1ca131a=589-924 1ef679f6e3dd=944-2259
+StructureTemplateDataRequestPacket sample d8f6d1ca131a=589-924 1ef679f6e3dd=944-2259
+StructureTemplateDataRequestPacket zero 364fd1111ac8=589-2259
+StructureTemplateDataResponsePacket rich 9fa1b6b6371c=589-2259
+StructureTemplateDataResponsePacket sample 9fa1b6b6371c=589-2259
+StructureTemplateDataResponsePacket zero 5fb805ccf9c9=589-2259
+SubChunkPacket rich 74b62336f0fd=589-1001 0bf32b18643d=2167-2259
+SubChunkPacket sample 74b62336f0fd=589-1001 0bf32b18643d=2167-2259
+SubChunkPacket zero 264e050fa261=589-1001 f2605b479d58=2167-2259
+SubChunkRequestPacket rich 0a06bb6055f8=589-975 044c6dc92dbd=1001-2259
+SubChunkRequestPacket sample 158cef77f4ef=589-975 1f171a81369f=1001-2259
+SubChunkRequestPacket zero eb70ccd591ad=589-975 486554616a85=1001-2259
+SubClientLoginPacket rich cbb56a4e96f2=589-2259
+SubClientLoginPacket sample cbb56a4e96f2=589-2259
+SubClientLoginPacket zero 0e4ef663c8c8=589-2259
+SyncActorPropertyPacket rich 933aae5d9354=589-2259
+SyncActorPropertyPacket sample 933aae5d9354=589-2259
+SyncActorPropertyPacket zero a458d64eb165=589-2259
+SyncWorldClocksPacket rich+types\SyncWorldClocksAddTimeMarker 53092d2c04d9=589-2259
+SyncWorldClocksPacket rich+types\SyncWorldClocksInitializeRegistry f72f37e420b9=589-2259
+SyncWorldClocksPacket rich+types\SyncWorldClocksRemoveTimeMarker 661d25c34ac6=589-2259
+SyncWorldClocksPacket rich+types\SyncWorldClocksSyncState a90d97dd409e=589-2259
+SyncWorldClocksPacket sample+types\SyncWorldClocksAddTimeMarker 31ec277c13cd=589-2259
+SyncWorldClocksPacket sample+types\SyncWorldClocksInitializeRegistry 2f6bf0514636=589-2259
+SyncWorldClocksPacket sample+types\SyncWorldClocksRemoveTimeMarker d4d79b5cc68b=589-2259
+SyncWorldClocksPacket sample+types\SyncWorldClocksSyncState ee8080fca33a=589-2259
+SyncWorldClocksPacket zero+types\SyncWorldClocksAddTimeMarker 32efe1b1b0b7=589-2259
+TakeItemActorPacket rich 61cb19c66b31=589-2259
+TakeItemActorPacket sample 61cb19c66b31=589-2259
+TakeItemActorPacket zero 390170c245f6=589-2259
+TextPacket rich 15564de86bcf=589-671 f9d89b1bfa84=685-860 fdbbb74e8602=898 494aa17d3afe=924-2259
+TextPacket sample 15564de86bcf=589-671 f9d89b1bfa84=685-860 fdbbb74e8602=898 494aa17d3afe=924-2259
+TextPacket zero de2aeb86de0b=589-671 b9b8a812119c=685-860 3c55d2cc4d79=898 cbbd5f990c53=924-2259
+TickSyncPacket rich 6d7d0df90d82=589-2259
+TickSyncPacket sample 6d7d0df90d82=589-2259
+TickSyncPacket zero 129bcf4ea831=589-2259
+TickingAreasLoadStatusPacket rich 9d0269e3fb10=589-2259
+TickingAreasLoadStatusPacket sample 9d0269e3fb10=589-2259
+TickingAreasLoadStatusPacket zero c2ecefbf22ed=589-2259
+ToastRequestPacket rich 21cb53a59321=589-2259
+ToastRequestPacket sample 21cb53a59321=589-2259
+ToastRequestPacket zero 48f0dd2f7aee=589-2259
+TransferPacket rich 697bf7d0d288=589-712 c025b376ead0=729-1001 aa5de5795938=2167-2225 1a8d0a66bdc3=2259
+TransferPacket sample 697bf7d0d288=589-712 c025b376ead0=729-1001 aa5de5795938=2167-2225 1a8d0a66bdc3=2259
+TransferPacket zero cb57342aebb4=589-712 46be94cb7a99=729-1001 dcb0b0fbb49d=2167-2225 4e955647e0f9=2259
+TrimDataPacket rich b05ea7a8cddc=589-2259
+TrimDataPacket sample a0e4f86d750b=589-2259
+TrimDataPacket zero a0e4f86d750b=589-2259
+UnlockedRecipesPacket rich 9baa436bee42=589-2259
+UnlockedRecipesPacket sample deabffd29769=589-2259
+UnlockedRecipesPacket zero 0b50e68a1ec8=589-2259
+UpdateAbilitiesPacket rich 8f205a2b6f00=589-766 7583ce02bed3=776-2259
+UpdateAbilitiesPacket sample 505d9d2b6c7a=589-2259
+UpdateAbilitiesPacket zero 8de85b941f12=589-2259
+UpdateAdventureSettingsPacket rich f5cad3757913=589-2259
+UpdateAdventureSettingsPacket sample f5cad3757913=589-2259
+UpdateAdventureSettingsPacket zero 3910b9865c60=589-2259
+UpdateAttributesPacket rich f58c0792b66f=589-712 5a3fa0dfca6a=729-2259
+UpdateAttributesPacket sample f7d1038e55f0=589-2259
+UpdateAttributesPacket zero ad497f997ead=589-2259
+UpdateBlockPacket rich 0e0eff9a6eb1=589-924 038b7c0a01eb=944-2259
+UpdateBlockPacket sample 0e0eff9a6eb1=589-924 038b7c0a01eb=944-2259
+UpdateBlockPacket zero fe3ca82658bf=589-2259
+UpdateBlockSyncedPacket rich 7072b51af47b=589-924 4fcb3520089c=944-2259
+UpdateBlockSyncedPacket sample 7072b51af47b=589-924 4fcb3520089c=944-2259
+UpdateBlockSyncedPacket zero 214933ab2adc=589-2259
+UpdateClientInputLocksPacket rich ff59ac10cf8f=589-924 d227ea8cd47d=944-2259
+UpdateClientInputLocksPacket sample ff59ac10cf8f=589-924 d227ea8cd47d=944-2259
+UpdateClientInputLocksPacket zero 07ffc68b71a3=589-924 a95f432c54e4=944-2259
+UpdateClientOptionsPacket rich e7fd1cd9a53f=589-944 c22e40fd929a=975-2259
+UpdateClientOptionsPacket sample e7fd1cd9a53f=589-944 c22e40fd929a=975-2259
+UpdateClientOptionsPacket zero dab8329aab3c=589-944 ba4cc458e99c=975-2259
+UpdateEquipPacket rich bd601e27d4a5=589-2259
+UpdateEquipPacket sample bd601e27d4a5=589-2259
+UpdateEquipPacket zero 8968837157f4=589-2259
+UpdatePlayerGameTypePacket rich b397b9290d16=589-662 3b5992ea747f=671-2259
+UpdatePlayerGameTypePacket sample b397b9290d16=589-662 3b5992ea747f=671-2259
+UpdatePlayerGameTypePacket zero fa76838105e2=589-662 34fe01ef486e=671-2259
+UpdateSoftEnumPacket rich ada261d94dc7=589-2259
+UpdateSoftEnumPacket sample 1e66e3322628=589-2259
+UpdateSoftEnumPacket zero d877bf4e5023=589-2259
+UpdateSubChunkBlocksPacket rich 03816611e6ce=589-924 1a8daa06fd77=944-2259
+UpdateSubChunkBlocksPacket sample 12a228d7d803=589-924 0de95756e989=944-2259
+UpdateSubChunkBlocksPacket zero a872259a9fe6=589-2259
+UpdateTradePacket rich efb4e5bb6a35=589-2259
+UpdateTradePacket sample efb4e5bb6a35=589-2259
+UpdateTradePacket zero 337cd689c9ce=589-2259
+VirtualContainerClosePacket rich abb112691fe5=589-2259
+VirtualContainerClosePacket sample abb112691fe5=589-2259
+VirtualContainerClosePacket zero de6e6563f149=589-2259
+VirtualContainerOpenPacket rich e38472c54002=589-1001 66a130fd1348=2167-2259
+VirtualContainerOpenPacket sample e38472c54002=589-1001 66a130fd1348=2167-2259
+VirtualContainerOpenPacket zero e53d76bc1150=589-1001 e4bf2b050686=2167-2259
+VoxelShapesPacket rich de5a6d787fec=589-924 cc2fd2c1bd8a=944-2259
+VoxelShapesPacket sample 74efbc02656f=589-924 363a336cc95a=944-2259
+VoxelShapesPacket zero 74efbc02656f=589-924 1233eca49fe0=944-2259

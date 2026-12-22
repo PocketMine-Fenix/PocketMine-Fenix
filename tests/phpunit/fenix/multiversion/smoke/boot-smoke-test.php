@@ -42,16 +42,13 @@ namespace pocketmine\fenix\multiversion\smoke;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
-use function array_filter;
 use function array_slice;
-use function array_values;
 use function count;
 use function dirname;
 use function explode;
 use function extension_loaded;
 use function fclose;
 use function fgets;
-use function file_exists;
 use function file_get_contents;
 use function fwrite;
 use function getopt;
@@ -63,26 +60,23 @@ use function mkdir;
 use function mt_rand;
 use function phpversion;
 use function preg_match;
-use function preg_match_all;
 use function printf;
 use function proc_close;
 use function proc_get_status;
 use function proc_open;
 use function proc_terminate;
 use function realpath;
-use function str_contains;
 use function stream_set_timeout;
 use function stream_socket_client;
 use function sys_get_temp_dir;
 use function trim;
-use function usleep;
 use const PHP_BINARY;
 use const PHP_EOL;
-use const PHP_INT_MAX;
 use const PHP_VERSION;
 
 $root = dirname(__DIR__, 5);
 require_once $root . "/vendor/autoload.php";
+require_once __DIR__ . "/SmokeServer.php";
 
 $options = getopt("", ["port:", "timeout:", "keep-data", "require-nethernet", "phar:", "release-build"]);
 $port = isset($options["port"]) ? (int) $options["port"] : mt_rand(20000, 40000);
@@ -97,8 +91,6 @@ $started = microtime(true);
 $dataDir = Path::join(sys_get_temp_dir(), "fenix-boot-smoke-" . mt_rand());
 $pluginsDir = Path::join($dataDir, "plugins");
 mkdir($pluginsDir, 0777, true);
-$serverStdout = Path::join($dataDir, "stdout.log");
-$serverLog = Path::join($dataDir, "server.log");
 
 function info(string $message) : void{
 	echo "[boot-smoke] $message" . PHP_EOL;
@@ -109,28 +101,6 @@ function fail(string $message) : never{
 	info("FAIL: $message");
 	info("data directory kept for inspection: $dataDir");
 	exit(1);
-}
-
-/**
- * Polls a file until $pattern matches, the timeout expires or $alive() returns false.
- *
- * @phpstan-param \Closure() : bool $alive
- */
-function waitForPattern(string $file, string $pattern, float $timeoutSeconds, \Closure $alive) : ?string{
-	$deadline = microtime(true) + $timeoutSeconds;
-	while(microtime(true) < $deadline){
-		if(file_exists($file)){
-			$contents = (string) file_get_contents($file);
-			if(preg_match($pattern, $contents, $m) === 1){
-				return $m[1] ?? $m[0];
-			}
-		}
-		if(!$alive()){
-			return null;
-		}
-		usleep(200_000);
-	}
-	return null;
 }
 
 /**
@@ -158,52 +128,17 @@ if($phar === false){
 	fail("--phar does not name an existing file");
 }
 
-$serverCommand = [
-	PHP_BINARY,
-	$phar ?? Path::join($root, "src", "PocketMine.php"),
-	"--no-wizard",
-	"--disable-ansi",
-	"--disable-readline",
-	"--data=$dataDir",
-	"--plugins=$pluginsDir",
-	"--server-port=$port",
-	"--enable-ipv6=off",
-	"--anonymous-statistics.enabled=0",
-	"--auto-report.enabled=0",
-	"--auto-updater.enabled=0",
-	"--debug.level=1",
-];
-if(!$releaseBuild){
-	$serverCommand[] = "--settings.enable-dev-builds=1";
-}
 info("starting server from " . ($phar ?? "source") . " on port $port (data: $dataDir)");
-$server = proc_open($serverCommand, [
-	0 => ["pipe", "r"],
-	1 => ["file", $serverStdout, "w"],
-	2 => ["file", $serverStdout, "a"],
-], $serverPipes, $root);
-if($server === false){
+$server = SmokeServer::start($root, $dataDir, $pluginsDir, $port, ["--debug.level=1"], $phar, !$releaseBuild);
+if($server === null){
 	fail("could not start the server process");
 }
-//before PHP 8.3, proc_get_status() reports the real exit code only on the first call after the process ended
-$serverExitCode = null;
-$serverAlive = function() use ($server, &$serverExitCode) : bool{
-	if($serverExitCode !== null){
-		return false;
-	}
-	$status = proc_get_status($server);
-	if(!$status["running"]){
-		$serverExitCode = $status["exitcode"];
-		return false;
-	}
-	return true;
-};
 
-$ready = waitForPattern($serverStdout, '/Done \(([0-9.]+)s\)!/', $timeout, $serverAlive);
+$ready = $server->waitForOutput('/Done \(([0-9.]+)s\)!/', $timeout);
 if($ready === null){
-	$tail = implode(PHP_EOL, array_slice(explode("\n", (string) @file_get_contents($serverStdout), PHP_INT_MAX), -40));
-	proc_terminate($server);
-	fail("server did not report ready within {$timeout}s" . ($serverAlive() ? "" : " (process exited)") . PHP_EOL . $tail);
+	$tail = $server->outputTail();
+	$server->kill();
+	fail("server did not report ready within {$timeout}s" . ($server->isAlive() ? "" : " (process exited)") . PHP_EOL . $tail);
 }
 info("server ready (startup took {$ready}s)");
 
@@ -211,7 +146,7 @@ $failures = [];
 $exercised = [];
 
 //NetherNet: signaling listener (the WebRTC data channel needs a real client)
-$stdoutSoFar = (string) @file_get_contents($serverStdout);
+$stdoutSoFar = $server->output();
 $signalingStarted = preg_match('/Started HTTP signaling on [^\r\n]*/', $stdoutSoFar, $signalingLine) === 1;
 if($hasWebRtc){
 	if(!$signalingStarted){
@@ -238,7 +173,7 @@ $ping = proc_open([PHP_BINARY, Path::join("tools", "ping-server.php"), "127.0.0.
 if($ping === false){
 	fail("could not start tools/ping-server.php");
 }
-$payload = waitForPattern($pingStdout, '/Payload: (MCPE;[^\r\n]*)/', 30, fn() => proc_get_status($ping)["running"]);
+$payload = SmokeServer::waitForPattern($pingStdout, '/Payload: (MCPE;[^\r\n]*)/', 30, fn() => proc_get_status($ping)["running"]);
 proc_terminate($ping);
 foreach($pingPipes as $pipe){
 	fclose($pipe);
@@ -264,41 +199,22 @@ if($payload === null){
 }
 
 info("stopping server");
-fwrite($serverPipes[0], "stop" . PHP_EOL);
-fclose($serverPipes[0]);
-$deadline = microtime(true) + 60;
-while($serverAlive() && microtime(true) < $deadline){
-	usleep(200_000);
-}
-if($serverAlive()){
-	proc_terminate($server);
+if(!$server->stop(60)){
+	$server->kill();
 	$failures[] = "server did not stop within 60s of the stop command";
 }else{
-	proc_close($server);
-	if($serverExitCode !== 0){
-		$failures[] = "server exited with code $serverExitCode";
+	$exitCode = $server->close();
+	if($exitCode !== 0){
+		$failures[] = "server exited with code $exitCode";
 	}
 }
 
-$log = (string) @file_get_contents(file_exists($serverLog) ? $serverLog : $serverStdout);
-preg_match_all('/^.*\/(ERROR|CRITICAL|EMERGENCY|ALERT)\]:.*$/m', $log, $matches);
-$errorLines = $matches[0];
-if(!$hasWebRtc){
-	//documented, expected startup error without ext-webrtc (src/fenix/network/NetherNetCheck.php)
-	$expected = ["NetherNet transport is not running", "connect only through NetherNet", "Use a PHP binary that ships ext-webrtc"];
-	$errorLines = array_values(array_filter($errorLines, function(string $line) use ($expected) : bool{
-		foreach($expected as $needle){
-			if(str_contains($line, $needle)){
-				return false;
-			}
-		}
-		return true;
-	}));
-}
+//without ext-webrtc there is no NetherNet transport, and the server says so with expected errors
+$errorLines = $server->errorLines(withoutNetherNet: !$hasWebRtc);
 if(count($errorLines) > 0){
 	$failures[] = count($errorLines) . " error line(s) in the server log:" . PHP_EOL . implode(PHP_EOL, array_slice($errorLines, 0, 30));
 }
-if(preg_match('/Graceful shutdown|Stopping the server|Stopping other threads/i', $log) !== 1){
+if(preg_match('/Graceful shutdown|Stopping the server|Stopping other threads/i', $server->log()) !== 1){
 	$failures[] = "no shutdown message in the server log";
 }
 
