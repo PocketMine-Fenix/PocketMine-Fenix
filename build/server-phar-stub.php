@@ -26,23 +26,30 @@ namespace pocketmine\server_phar_stub;
 use function clearstatcache;
 use function copy;
 use function define;
+use function dirname;
+use function disk_free_space;
 use function fclose;
 use function fflush;
 use function flock;
 use function fopen;
 use function fwrite;
+use function getenv;
 use function getmypid;
 use function hrtime;
+use function ini_get;
 use function is_dir;
 use function is_file;
+use function is_writable;
 use function mkdir;
 use function number_format;
+use function putenv;
 use function str_replace;
 use function stream_get_contents;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
 use const DIRECTORY_SEPARATOR;
+use const INF;
 use const LOCK_EX;
 use const LOCK_NB;
 use const LOCK_UN;
@@ -159,6 +166,87 @@ function preparePharCache(string $tmpPath, string $pharPath) : string{
 	return convertPharToTar($tmpName, $pharPath);
 }
 
+//PocketMine-Fenix: the data of every client version makes unpacking take about 260 MB, and hosting panels often give a
+//100 MB temporary folder. Delete everything about FENIX_SPACE_* once the phar unpacks in less than that.
+const FENIX_SPACE_WANTED = 350 * 1024 * 1024; //with less than this, look for a roomier folder
+const FENIX_SPACE_NEEDED = 280 * 1024 * 1024; //with less than this, do not try
+
+/**
+ * PocketMine-Fenix: bytes free in a folder, -1 if nothing can be written there, INF if the system does not say.
+ */
+function freeSpace(string $dir) : float{
+	if(!is_dir($dir) || !is_writable($dir)){
+		return -1;
+	}
+	$free = @disk_free_space($dir);
+	return $free === false ? INF : $free;
+}
+
+/**
+ * PocketMine-Fenix: picks where to unpack. A folder beside the phar replaces the temporary folder when the latter is
+ * short of space or read-only and the former has more room.
+ *
+ * @param string|null $pharDir null if PHP's temporary folder cannot be changed
+ * @phpstan-param \Closure(string) : float $freeSpace
+ *
+ * @throws \RuntimeException if there is not enough room to unpack
+ */
+function chooseTmpDirectory(string $tmpDir, ?string $pharDir, \Closure $freeSpace) : string{
+	$tmpFree = $freeSpace($tmpDir);
+	if($tmpFree >= FENIX_SPACE_WANTED){
+		return $tmpDir;
+	}
+	$pharFree = $pharDir === null ? -1 : $freeSpace($pharDir);
+	$chosen = $pharDir !== null && $pharFree > $tmpFree ? $pharDir . "/phar-cache" : $tmpDir;
+	if(($chosen === $tmpDir ? $tmpFree : $pharFree) < FENIX_SPACE_NEEDED){
+		$describe = fn(float $free) : string => $free < 0 ? "not writable" : number_format($free / 1024 / 1024) . " MB free";
+		throw new \RuntimeException("PocketMine-Fenix needs about " . (FENIX_SPACE_NEEDED / 1024 / 1024) . " MB of free space to unpack itself. " .
+			"Temporary folder $tmpDir: " . $describe($tmpFree) . ". " .
+			($pharDir === null ?
+				"Free up space there, or change sys_temp_dir in php.ini." :
+				"Folder of the phar $pharDir: " . $describe($pharFree) . ". Free up space in one of them."));
+	}
+	return $chosen;
+}
+
+/**
+ * PocketMine-Fenix: points PHP's temporary folder beside the phar if needed. PHP looks that folder up once and then
+ * remembers it, so this has to run before anything creates a temporary file (converting the phar does).
+ */
+function useTmpDirectoryWithRoom(string $pharPath) : void{
+	$windows = DIRECTORY_SEPARATOR === "\\";
+	$variable = $windows ? "TMP" : "TMPDIR";
+	$ini = (string) ini_get("sys_temp_dir"); //wins over the environment and cannot be changed while running
+	$tmpDir = $ini;
+	if($tmpDir === ""){
+		$tmpDir = (string) getenv($variable);
+		if($tmpDir === ""){
+			$tmpDir = $windows ? (string) getenv("TEMP") : "/tmp";
+		}
+	}
+	$pharDir = dirname($pharPath);
+	$cleanup = function(string $parent) : void{
+		if(is_dir($cache = "$parent/PocketMine-Fenix-phar-cache.0")){
+			cleanupPharCache($cache);
+		}
+	};
+	if(freeSpace($tmpDir) < FENIX_SPACE_WANTED){
+		$cleanup($tmpDir); //our own leftovers must not count as used space
+	}
+
+	$chosen = chooseTmpDirectory($tmpDir, $ini === "" ? $pharDir : null, fn(string $dir) => freeSpace($dir));
+	if($chosen === $tmpDir){
+		$cleanup("$pharDir/phar-cache"); //left by an earlier start that needed it
+		return;
+	}
+	if(!@mkdir($chosen) && !is_dir($chosen)){
+		throw new \RuntimeException("Failed to create directory $chosen");
+	}
+	putenv("$variable=$chosen");
+	echo "The temporary folder $tmpDir is short of space or not writable, unpacking into $chosen instead\n";
+}
+
+useTmpDirectoryWithRoom(__FILE__); //PocketMine-Fenix: before the first use of the temporary folder
 $tmpDir = preparePharCacheDirectory();
 cleanupPharCache($tmpDir);
 echo "Preparing PocketMine-Fenix.phar decompressed cache...\n";
