@@ -14,12 +14,14 @@ NetherNet part of the boot smoke test. All commands run from the repository root
 
 | What | Command | Time* |
 |------|---------|-------|
-| Whole unit suite (upstream + Fenix tests) | `vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit` | ~25 s |
+| Whole unit suite (upstream + Fenix tests) | `vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit` | ~1.5 min |
 | Multiversion suite only | `vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit/fenix/multiversion` | ~20 s |
 | Show the reason of every known bug | add `--display-incomplete` to either command above | |
 | Fail when a known-bug entry no longer reproduces | prefix with `MULTIVERSION_STRICT_KNOWN_BUGS=1` (do this after every upstream sync) | |
 | Packet × protocol coverage table (Markdown) | `php tests/phpunit/fenix/multiversion/coverage-report.php` | ~1 s |
-| Boot smoke test | `php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php [--port=N] [--timeout=S] [--keep-data] [--require-nethernet]` | ~5 s |
+| Boot smoke test | `php tests/phpunit/fenix/multiversion/smoke/boot-smoke-test.php [--port=N] [--timeout=S] [--keep-data] [--require-nethernet] [--phar=FILE [--release-build]]` | ~5 s |
+| Join simulation (every protocol joins a real server) | `php tests/phpunit/fenix/multiversion/smoke/join-simulation-test.php [--port=N] [--timeout=S] [--keep-data]` | ~30-60 s |
+| Accept changed packet bytes, or record a new protocol | `php tests/phpunit/fenix/multiversion/record-packet-bytes.php` | ~10 s |
 | Static analysis | `vendor/bin/phpstan analyze --no-progress --memory-limit=2G` | minutes |
 | Integration (TesterPlugin on a built phar) | `bash tests/travis.sh -t4` | minutes |
 
@@ -27,7 +29,8 @@ NetherNet part of the boot smoke test. All commands run from the repository root
 
 CI: the upstream `CI` workflow runs all of `tests/phpunit` (so the multiversion suite too) on PHP 8.1–8.5. The
 Fenix-owned `.github/workflows/fenix-multiversion.yml` adds the boot smoke test on every PHP version (with
-`--require-nethernet`) and publishes the coverage table in the job summary.
+`--require-nethernet`) and publishes the coverage table in the job summary. `CI` also runs the boot smoke test on the phar
+it builds, and the release workflow runs it on the phar it is about to publish.
 
 ### The multiversion regression suite (`tests/phpunit/fenix/multiversion/`)
 
@@ -42,7 +45,9 @@ upstream's 2167 for 26.40–26.43 clients). New protocols are covered without te
 | `ProtocolTableCompletenessTest` | Every protocol has an entry in each per-protocol table (`BlockTranslator`, `ItemTypeDictionaryFromDataHelper`, `ItemTagToIdMap` `PATHS`, `ItemTranslator::getItemSchemaId()`), the referenced data files exist and parse, suffixes never go back in time, `WorldDataVersions` is a known protocol not newer than the newest, and no version-suffixed data file is orphaned. |
 | `TranslationSanityTest` | Per protocol: every registered block state translates to a palette entry (or the documented `info_update` fallback) without throwing; the newest protocol has no fallbacks; a block supported by one protocol stays supported by all newer ones; every registered item survives core → network → core (or becomes the fallback item). |
 | `VersionNegotiationTest` | `RequestNetworkSettings` accepts exactly the accepted protocols (and the configured `network.accepted-protocols` subset) and rejects everything else, including gaps and internal protocols; config parsing; the 26.40 / 26.44 login sniffing in `LoginPacketHandler`. |
-| `smoke/boot-smoke-test.php` | Starts the server from source with a clean data dir and the default transports. **RakNet**: pings it with `tools/ping-server.php` and checks the advertised protocol / version. **NetherNet** (only with `ext-webrtc`): checks `Started HTTP signaling on …` and that `GET /v1/join` is answered with 2xx; the WebRTC data channel itself needs a real client. Stops the server and fails on any ERROR/CRITICAL/EMERGENCY/ALERT line or non-zero exit (without `ext-webrtc`, only the three documented `NetherNetCheck` lines are tolerated). The last line states which transports were exercised. |
+| `smoke/boot-smoke-test.php` | Starts the server from source (or the phar given with `--phar=FILE`) with a clean data dir and the default transports. **RakNet**: pings it with `tools/ping-server.php` and checks the advertised protocol / version. **NetherNet** (only with `ext-webrtc`): checks `Started HTTP signaling on …` and that `GET /v1/join` is answered with 2xx; the WebRTC data channel itself needs a real client. Stops the server and fails on any ERROR/CRITICAL/EMERGENCY/ALERT line or non-zero exit (without `ext-webrtc`, only the three documented `NetherNetCheck` lines are tolerated). The last line states which transports were exercised. |
+| `PacketBytesTest` | Every protocol still gets the bytes recorded in `packet-bytes.hashes` for every packet fixture. This catches a field that was added without a version check, which the round-trip test cannot see. It also fails when something that was recorded is no longer built. Packets, cases and protocols that are not recorded yet are incomplete, not failures. |
+| `smoke/join-simulation-test.php` | One server and one simulated client per known protocol (no network; login checks and encryption off). Each client must join, receive the spawn status, read its chunks in its own block IDs, move, break and place a block, chat, run a command, answer a form, see another player and decode every packet it is sent. It also fails on any ERROR, CRITICAL or EMERGENCY line in the server log, when a protocol was not simulated, and when nothing ran. It does not replace a test with a real client. |
 
 #### How packet instances are produced
 
@@ -82,6 +87,26 @@ Arranca el servidor desde la carpeta `test-server` con `start.ps1`.
 
 ---
 
+### When a check fails
+
+**Join simulation.** It prints one line per protocol. The server log is kept after a failure, and always with `--keep-data`.
+
+- `decode <Packet>` for some protocols: the server sends that packet in a form those clients cannot read. Look at what the
+  merge changed in that packet (bedrock-protocol) or in the code under `src/` that fills it. Do not release.
+- `chunk contents`: the blocks, biomes or block entities of a chunk are wrong for those protocols.
+- Any other step (`break`, `place`, `chat`, `command`, `form`, no movement, no spawn status, disconnected): that step
+  stopped working for those protocols. The reason is in the server log.
+- The server stopped, or "nothing ran": it crashed or never started. Read the last lines it printed.
+
+**`PacketBytesTest`.** It names the packet and the protocols that now get other bytes. That is either a correction from
+upstream or a missing version check.
+
+- Older protocols changed, and the merge added a field for a newer version: most likely a missing version check. Report it or
+  fix it. Do not record.
+- Upstream corrected on purpose what those versions receive: run `record-packet-bytes.php`, read the diff of
+  `packet-bytes.hashes` and commit it with the reason.
+- A change in the test fixtures also changes hashes. Record again after checking that only the expected packets changed.
+
 ## 1. Arranque e identidad
 
 | # | Prueba | Resultado esperado |
@@ -117,7 +142,7 @@ Arranca el servidor desde la carpeta `test-server` con `start.ps1`.
 | 4.1 | Con todo al día, arrancar | Sin avisos falsos (silencioso) |
 | 4.2 | Poner `auto-updater.enabled: false` en pocketmine.yml y arrancar | No intenta ninguna comprobación |
 | 4.3 | Cuando salga una release nueva y un OP entre | Recibe un mensaje privado dorado: *"PocketMine-Fenix X.Y.Z is available! Use /updatepm..."* |
-| 4.4 | `/updatepm` cuando HAY versión nueva | Descarga, reemplaza el phar y pide reiniciar; tras reiniciar queda actualizado |
+| 4.4 | `/updatepm` cuando HAY versión nueva | Descarga, comprueba que la versión nueva arranca, reemplaza el phar y pide reiniciar; tras reiniciar queda actualizado |
 
 > 4.3/4.4 solo se pueden probar cuando publiquemos una versión más nueva que la instalada.
 

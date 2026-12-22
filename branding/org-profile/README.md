@@ -37,7 +37,7 @@
 a server where old and new Bedrock clients play together, and keeps it in step with upstream.
 
 - 🌉 **Native multiversion**, powered by NetherGames: clients from 1.20.0 to the newest release, at the same time, over NetherNet and RakNet.
-- 🔌 **PocketMine-MP 5.x plugins** work as they are.
+- 🔌 **PocketMine-MP 5 plugins**: same API, and most run unchanged.
 - 🔄 **Fenix extras**: one-command installer, self-updater (`updatepm`, `whatsnew`), friendlier console, docs in English and Spanish.
 - 🆓 **Free software** under the LGPL-3.0.
 
@@ -62,7 +62,7 @@ Want to help? Read [CONTRIBUTING.md](https://github.com/PocketMine-Fenix/PocketM
 cualquiera pueda tener un servidor donde clientes de Bedrock viejos y nuevos jueguen juntos, y lo mantiene al día.
 
 - 🌉 **Multiversión nativa**, gracias a NetherGames: clientes desde la 1.20.0 hasta la más reciente, al mismo tiempo, por NetherNet y RakNet.
-- 🔌 **Plugins de PocketMine-MP 5.x** funcionan tal cual.
+- 🔌 **Plugins de PocketMine-MP 5**: la misma API, y la mayoría funcionan sin cambios.
 - 🔄 **Extras de Fenix**: instalador de un solo comando, actualizador (`updatepm`, `whatsnew`), consola más amigable y documentación en inglés y español.
 - 🆓 **Software libre** con licencia LGPL-3.0.
 
