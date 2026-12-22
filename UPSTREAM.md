@@ -43,6 +43,36 @@ merge plus `composer install`. The one risk is that the NetherGames repositories
 the pinned commit disappears; if that ever happens, fork those two repositories into the
 PocketMine-Fenix organisation and point `composer.json` at the forks.
 
+### Adjusted packet classes
+
+The NetherGames protocol library changed or removed calls that many PocketMine-MP 5 plugins make.
+`build/codegen/fenix-protocol-copies.php` reads 12 classes from `vendor/nethergamesmc/bedrock-protocol`, applies a short
+list of exact text replacements that bring those calls back, and writes the result to
+`generated/network/mcpe/protocol/`. The `classmap` entry in `composer.json` makes Composer load these copies instead of
+the library's classes, and `build/server-phar.php` refuses to build a phar in which that is not the case. A packet that no
+plugin changed is sent with the same bytes as from the library's own class (`PacketCopyBytesTest`).
+
+- **After every update of the library** (a sync that moves it in `composer.lock`), run `composer update-codegen` and
+  commit the changed copies. Until then the server runs the old ones, and CI's code generation check and
+  `PacketCopyBytesTest` fail.
+- **If the generator stops**, the library changed a place that a replacement edits. The message names the file and the
+  text: `expected exactly 1 match but found N in FILE for: …`, or `FILE is not in the library any more`. Read the new
+  class in `vendor/`. If plugins still need the old call, adjust the replacement in the script; if the library accepts the
+  old call again, delete the replacement. Then run `composer update-codegen` again, and the tests in
+  `tests/phpunit/fenix/compat`, which replay the old calls.
+- **If a whole copy is added or removed**, change `exclude-from-classmap` in `composer.json` to match (it only silences
+  Composer's "ambiguous class" warning) and run `composer dump-autoload`. The generator does not delete the file of a
+  removed copy: do that by hand.
+- **To compare every packet**, not only the copied ones, run
+  `php tests/phpunit/fenix/compat/packet-hashes.php --every-packet` with and without `--copies` and compare the two
+  outputs. Only `PlayerSkinPacket zero` may differ (it contains a random ID).
+- Do not delete `generated/network/mcpe/protocol/` before `composer install`: Composer stops when a classmap folder is
+  missing. `git checkout -- generated` brings it back.
+
+**When they can go:** an entry in the script, as soon as the library accepts the old form again. When no entry is left,
+delete the script, the folder, `src/fenix/compat/ProtocolCopies.php` and the lines that mention them in `composer.json`,
+`build/server-phar.php`, `phpstan.neon.dist`, `.php-cs-fixer.php` and `install-local-protocol.sh`.
+
 ## Fenix-owned files
 
 Code that only exists in PocketMine-Fenix lives in `src/fenix/` (namespace `pocketmine\fenix`)
@@ -54,7 +84,13 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/network/MultiversionInfo.php` | protocol range in logs, `--version`, `/version`, `/status`; `[MV]` server list tag |
 | `src/fenix/network/NetherNetCheck.php` | startup error when NetherNet is not running |
 | `src/fenix/network/nethernet/*` | WARNING with a hint when a client could not finish a NetherNet connection (rate limited) |
-| `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task |
+| `src/fenix/network/LoginErrorBarrier.php` | an unexpected error while handling a packet during login closes that connection instead of stopping the server. Can go when upstream does the same |
+| `src/fenix/network/ChunkBlockNetworkIds.php` | encodes chunk packets in the async workers with a small map (block state ID to network ID) made on the main thread, so workers do not load the block table of every client version (5-9 MB per version and worker). It is a copy of `ChunkSerializer::serializeFullChunk()`: if `ChunkBlockNetworkIdsTest` fails after a sync, apply upstream's change to the copy. Delete it when upstream's `ChunkRequestTask::onRun()` no longer calls `TypeConverter::getInstance()` |
+| `src/fenix/compat/*` | calls of the PocketMine-MP 5 API that NetherGames changed and plugins still make: `LegacyBlock*.php` (the old `World::createBlockUpdatePackets($blocks)`, used by InvMenu; delete them and the hook in `World.php` when upstream accepts the array form again), `LegacyCommandList.php` (command lists edited by old copies of Commando), `ProtocolCopies.php` (checks that the adjusted packet classes are the ones loaded) |
+| `src/network/mcpe/protocol/types/command/CommandEnum.php` | a class that the library removed and old copies of Commando still create. Delete it together with `LegacyCommandList.php` when those copies no longer matter, or when the library has a class with this name again |
+| `build/codegen/fenix-protocol-copies.php`, `generated/network/mcpe/protocol/*` | adjusted copies of 12 classes of the protocol library, and the script that writes them (see "Adjusted packet classes") |
+| `src/fenix/crash/PluginCrashNotice.php` | after the crash dump of an error that involves a plugin: which plugin, what failed, where, and what to do, in the server's language. Nothing for out-of-memory errors, because the plugin that asked for memory last may not be the one that used it |
+| `src/fenix/updater/*` | GitHub Releases update checker, background pre-download, self-update task; `TrialStart` starts the downloaded phar once with `--version` before `/updatepm` installs it |
 | `src/fenix/command/UpdatePmCommand.php`, `WhatsNewCommand.php` | `/updatepm`, `/whatsnew` |
 | `src/fenix/FenixHooks.php` | every call `src/Server.php` makes into Fenix code |
 | `src/fenix/privacy/ExternalReports.php` | `fenix.allow-external-reports`: crash auto-report and anonymous statistics stay off without it, whether turned on in pocketmine.yml or on the command line (see "External services") |
@@ -68,13 +104,15 @@ wherever possible, so upstream files only need one-line hooks.
 | `src/fenix/player/PlayerSessionTracker.php` | client version/device and session length logs, update notice for operators |
 | `src/fenix/performance/**`, `resources/fenix/performance-profiles/*.yml` | performance profiles, `/perf check`, `/timings paste` host fallback (see `PERFORMANCE.md`) |
 | `tools/fenix-bench/*` | benchmark harness used to choose the profile values |
-| `src/fenix/world/ChunkMemoryGuard*.php` | under memory pressure, unloads chunks nothing holds after 10 s down to 1 s (shrinking with the pressure) instead of 30 s (players moving fast over new terrain otherwise exhaust `memory.main-hard-limit`); driven from `FenixHooks::onTick()`, public `World` API only; settings `memory.chunk-memory-guard.*` in `resources/pocketmine.yml` (see `PERFORMANCE.md`). Drop it if upstream fixes `World::unloadChunks()` / `MemoryManager` (draft issue for Axolotl-PM in the PR) |
+| `src/fenix/world/ChunkMemoryGuard*.php` | under memory pressure, unloads chunks nothing holds after 10 s down to 1 s (shrinking with the pressure) instead of 30 s (players moving fast over new terrain otherwise exhaust `memory.main-hard-limit`); driven from `FenixHooks::onTick()`, public `World` API only; setting `memory.chunk-memory-guard.enabled` in `resources/pocketmine.yml` (see `PERFORMANCE.md`). Drop it if upstream fixes `World::unloadChunks()` / `MemoryManager` (draft issue for Axolotl-PM in the PR) |
+| `src/fenix/world/RandomTickSections.php` | tells `World::tickChunk()` which subchunks have a block that ticks randomly, so that the others are skipped. Uses bit 30 of the chunk's dirty flags (`BLOCKS_CHANGED`): after a sync, check that upstream did not take that bit. Delete it when upstream skips such subchunks itself |
 | `src/fenix/world/*` | experimental Java Edition 1.18+ world import (opt-in: `level-settings.experimental-java-import`); `JavaWorldFormats` replaces the `anvil` entry of `WorldProviderManager` and keeps upstream's `Anvil` for pre-1.13 worlds, and wraps the `anvil`, `mcregion` and `pmanvil` entries in a check that refuses worlds whose conversion would follow links (upstream's `FormatConverter`/`Filesystem::recursiveUnlink()` follow them); Java regions are read with its own read-only reader (upstream's `RegionLoader` opens them for writing) |
 | `resources/fenix-java/*`, `build/fenix-java-mappings.php` | the Java-to-Bedrock block state and biome table and its generator; derived from GeyserMC/mappings and PrismarineJS/minecraft-data (both MIT; exact commits, file hashes and licence texts in `resources/fenix-java/`) |
 | `tests/phpunit/fenix/**` | tests of Fenix code (including the updater against a fake release) |
 | `.php-cs-fixer.fenix.php` | code style for Fenix files |
 | `UPSTREAM.md`, `UPDATING.md`, `TESTING.md`, `PERFORMANCE.md`, `README.es.md`, `changelogs/fenix/*` | documentation |
-| `.github/workflows/upstream-sync.yml` | automated upstream sync pull requests |
+| `.github/workflows/upstream-sync.yml` | automated upstream sync: a draft pull request, or an issue when that is refused (see "Automated sync") |
+| `.github/workflows/docker.yml` | builds the Docker image and starts it, with the commands of `docker/README.md`, when the Docker files change; publishes nothing |
 | `.github/dependabot.yaml`, `tools/fenix-check-action-pins.sh` | weekly, grouped Dependabot pull request against `next` that updates the commit-SHA pins of the GitHub Actions (github-actions only), and the check to run before merging it (see "Pinned GitHub Actions") |
 | `.github/workflows/fenix-multiversion.yml` | boot smoke test (NetherNet + RakNet), multiversion coverage summary and the offline test of `tools/fenix-check-action-pins.sh`; the multiversion suite itself (`tests/phpunit/fenix/multiversion`) runs in upstream's PHPUnit job |
 | `.github/workflows/fenix-release.yml`, `build/fenix-release.php`, `src/fenix/FenixVersion.php` | Fenix release numbers and release builds |
@@ -86,7 +124,7 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 
 | File | Change |
 |------|--------|
-| `src/Server.php` | six `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick); crash report and statistics code defaults off; crash report host fallback `crash.axolotl-pm.org`; fewer links in the startup splash |
+| `src/Server.php` | seven `FenixHooks::...` calls (config loaded, command map ready, world providers ready, update checker, network started, tick, crash dump written); crash report and statistics code defaults off; crash report host fallback `crash.axolotl-pm.org`; fewer links in the startup splash |
 | `src/player/Player.php` | two `PlayerSessionTracker` calls |
 | `src/ServerConfigGroup.php` | 5 one-line hooks: settings are read through `ProfileOverlay` (performance profiles; its pocketmine.yml hook also applies `ExternalReports`), and a pocketmine.yml setting given on the command line goes through `ExternalReports::commandLineProperty()` (the line that upstream has as `$this->propertyCache[$variable] = $v[$variable];`) |
 | `src/utils/Timezone.php` | 1 line before upstream's `ip-api.com` lookup: `TimezoneFallback::useUtc()` sets UTC and returns, so the lookup never runs |
@@ -96,21 +134,29 @@ Every Fenix change inside an upstream PHP file is a one-line call into `src/feni
 | `src/network/mcpe/raklib/RakLibInterface.php` | `[MV]` tag on the server's own MOTD; `LoginErrorBarrier::closeSession()` |
 | `src/network/mcpe/nethernet/NetherNetInterface.php` | `LoginErrorBarrier::closeSession()`: an unexpected error while handling a packet before login finished closes that connection instead of stopping the server. Errors in the asynchronous steps of the login (`NetworkSession::setAuthenticationStatus()` and what it calls, for example a plugin error in `PlayerIdentityVerifyEvent`) still stop the server |
 | `src/entity/Skin.php`, `src/network/mcpe/JwtUtils.php`, `NetworkSession.php`, `convert/LegacySkinAdapter.php` | input checks copied unchanged from the open pull request axolotl-pm/PocketMine-MP 97. Left out: its `InventoryManager` and `InGamePacketHandler` parts, and its `PacketRateLimiter` cap, which could disconnect players in game after a long lag spike. When upstream merges it, take upstream's version and delete this row |
-| `src/network/mcpe/NetworkSession.php` | `isLoggedIn()` and `forceClose()`, a marked block used only by `LoginErrorBarrier`; keep it when taking upstream's version of the row above |
+| `src/network/mcpe/NetworkSession.php` | `isLoggedIn()` and `forceClose()`, a marked block used only by `LoginErrorBarrier`; three lines at the end of `syncAvailableCommands()` (and two imports) that key `$commandData` by command label, as PocketMine-MP does. Keep both when taking upstream's version of the row above |
 | `src/network/mcpe/nethernet/NetherNetThread.php` | `NegotiationFailureReporter::observe()` wraps the NetherNet server configuration |
-| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links |
+| `src/network/mcpe/ChunkRequestTask.php` | the constructor calls `ChunkBlockNetworkIds::collect()` and `onRun()` calls `ChunkBlockNetworkIds::serializeFullChunk()` in place of two upstream lines; the constructor's parameters are unchanged |
+| `src/network/mcpe/StandardPacketBroadcaster.php`, `src/network/mcpe/convert/BlockStateDictionaryEntry.php`, `src/block/tile/Spawnable.php`, `src/world/particle/BlockParticle.php`, `src/world/particle/ProtocolParticle.php`, `src/world/sound/BlockSound.php`, `src/world/sound/ProtocolSound.php` | one or two lines each: what NetherGames added to these classes (protocol number, type converter, block translator, old block state) is optional again, because plugins for PocketMine-MP do not pass it. The default is the newest protocol (and no old block state). Each can go when upstream makes it optional itself |
+| `src/world/World.php` | `createBlockUpdatePackets()` also takes PocketMine-MP's `(array $blocks)` and hands it to `LegacyBlockUpdates::create()`; `tickChunk()` loops over `RandomTickSections::get()` instead of all subchunks |
+| `src/world/format/SubChunk.php` | `setBlockSkyLightArray()` and `setBlockLightArray()` store null instead of a completely dark array (null already means dark; an array costs 2.5 KB). Can go when upstream does the same |
+| `src/world/format/Chunk.php` | `setBlockStateId()` and `setSubChunk()` also set the flag `RandomTickSections::BLOCKS_CHANGED` |
+| `src/world/generator/PopulationTask.php` | two `collectGarbage()` lines in `onRun()`: the generated chunk and its changed neighbours are compacted in the worker. Can go when upstream does the same |
+| `src/PocketMine.php`, `src/command/defaults/VersionCommand.php`, `StatusCommand.php` | Fenix release and multi-version lines (`VersionCommand` calls `MultiversionInfo::describeFor()`); `PocketMine.php` also prints `StartupBanner::logBanner()` and runs `FenixSetupWizard` instead of `SetupWizard`; `PocketMine.php` also points to live php-leveldb/install links, and its message about a missing requirement gives the installer command instead of asking to recompile PHP |
 | `src/VersionInfo.php` | `NAME`, `GITHUB_URL` (the version number stays upstream's) |
 | `resources/pocketmine.yml`, `generated/YmlServerProperties.php` | Fenix settings and defaults (marked `PocketMine-Fenix:`), including the `memory.chunk-memory-guard` block |
 | `resources/translations/eng.ini` | crash message no longer refers to the Crash Archive |
-| `composer.json`, `composer.lock` | package name, HTTPS repository URLs |
-| `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()` |
-| `build/server-phar-stub.php`, `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name |
-| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning; `start.sh` stops with a clear message when run by `sh` (dash) instead of bash; `start.cmd` quotes its folder in `cd` |
-| `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant |
-| `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `main.yml` runs with a read-only token |
-| `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks; the PHP matrix stays at 8.1–8.5 (see below) |
+| `composer.json`, `composer.lock` | package name, HTTPS repository URLs; for the adjusted packet classes: `classmap`, `exclude-from-classmap` and the first step of `update-codegen` |
+| `build/server-phar.php` | phar file name; embeds `FenixVersion::pharMetadata()`; calls `ProtocolCopies::checkAutoloader()` |
+| `build/server-phar-stub.php` | `PocketMine-Fenix.phar` file name; `useTmpDirectoryWithRoom()` runs before the first temporary file: if the temporary folder has less than 350 MB free or is not writable, the phar unpacks into `phar-cache/` beside itself when there is more room there. With less than 280 MB in the chosen place it prints a warning and tries anyway. `TrialStart` reads the line `Cache ready at`. Delete the part marked PocketMine-Fenix, and the CI step that starts the phar with a 100 MB temporary folder, once the phar unpacks in well under 100 MB (it takes about 270 MB for a moment today, and leaves 90 MB) |
+| `build/generate-build-info-json.php`, `docker/*`, `tests/travis.sh` | `PocketMine-Fenix.phar` file name; `docker/start.sh` keeps a downloaded plugin only if it is a phar |
+| `install-local-protocol.sh` | makes the adjusted packet classes again from the local library |
+| `start.cmd`, `start.ps1`, `start.sh` | `PocketMine-Fenix.phar`, falling back to `PocketMine-MP.phar` for migrated installs; clear messages for missing/broken/old PHP, missing extensions and a missing phar; webrtc warning; `start.sh` stops with a clear message when run by `sh` (dash) instead of bash, no longer swaps the exit codes 137 (killed) and 143 (normal stop request), and does not pass its own `-p`/`-f`/`-l` on to the server (both can go when upstream's `start.sh` does the same); `start.cmd` quotes its folder in `cd` |
+| `phpstan.neon.dist` | `FenixVersion::IS_DEVELOPMENT_BUILD` is a dynamic constant; `generated/network/mcpe/protocol` is not analysed (adjusted library code) |
+| `.php-cs-fixer.php`, `.github/workflows/main.yml` | Fenix files are checked with `.php-cs-fixer.fenix.php` (their own licence header); `.php-cs-fixer.php` also skips `network/mcpe/protocol` (the copies and `CommandEnum`) |
+| `.github/workflows/main.yml`, `main-php-matrix.yml` | actions pinned by commit; read-only `permissions:` blocks; no `secrets: inherit`, because CI also runs unreviewed sync branches; the PHP matrix stays at 8.1–8.5 (see below); the integration job also starts the built phar with a 100 MB temporary folder and boots it as a server |
 | `.github/ISSUE_TEMPLATE/*` | Fenix links |
-| `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
+| `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docker/README.md`, `doxygen/*`, `resources/translations/README.md`, `.gitignore` | documentation |
 
 Fenix-authored files carry a "This file is part of PocketMine-Fenix" header; files that come from
 upstream keep theirs.
@@ -160,7 +206,7 @@ Resolve conflicts (see below), then:
 
 ```
 composer install                      # installs the protocol/data commits upstream pinned
-composer update-codegen               # must leave no diff
+composer update-codegen               # commit what it changes (the packet class copies change with the library)
 vendor/bin/phpstan analyze --no-progress --memory-limit=2G
 vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-warning tests/phpunit
 MULTIVERSION_STRICT_KNOWN_BUGS=1 vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit/fenix/multiversion   # lists known upstream bugs that the sync fixed
@@ -172,6 +218,9 @@ Boot a test server (`php src/PocketMine.php --no-wizard --settings.enable-dev-bu
 development build) **with a PHP binary that includes `ext-webrtc`** (see "NetherNet" below), check
 that the log shows `Started HTTP signaling on …`, run `php tools/ping-server.php 127.0.0.1 19132`,
 and join with a client of the newest version. Push the branch and open a pull request against `next`.
+
+**Merge a sync pull request with "Create a merge commit", never with squash or rebase.** Those leave upstream's commits
+out of the history of `next`, and the next sync conflicts.
 
 ### Resolving conflicts
 
@@ -185,13 +234,17 @@ and join with a client of the newest version. Push the branch and open a pull re
 - **`composer.lock`**: take upstream's (`git checkout --theirs composer.lock`), then
   `composer update --lock` to refresh the content hash for Fenix's `composer.json`.
 - **`composer.json`**: take upstream's dependency changes; keep Fenix's `name`, `description`,
-  `homepage` and the HTTPS repository URLs.
+  `homepage`, the HTTPS repository URLs, `classmap`, `exclude-from-classmap` and the first line of
+  `update-codegen`.
 - **`resources/pocketmine.yml`**: take upstream's new settings; keep the lines marked
   `PocketMine-Fenix:`. Then run `composer update-codegen`.
 - **Hook lines** in upstream PHP files: take upstream's version of the file and re-add the Fenix
   call (the table above says which). If upstream moved the code, put the hook where the same thing
   now happens.
 - **`src/VersionInfo.php`**: take upstream's version numbers; keep Fenix's `NAME` and `GITHUB_URL`.
+
+The sync workflow resolves two of these by itself: `composer.lock`, when `composer.json` has no conflict, and
+`src/VersionInfo.php`, while those two constants are all that Fenix changes in that file.
 
 ## A new Minecraft version
 
@@ -367,8 +420,10 @@ can be released and the updater offers it. Tags are plain `X.Y.Z`.
 3. The *Fenix release* workflow checks the tag against `FenixVersion::RELEASE`, the changelog and the
    branch, builds the phar as a **release** build (`build/fenix-release.php prepare` sets
    `IS_DEVELOPMENT_BUILD` to false in `FenixVersion` and `VersionInfo` for that build only, so the
-   server starts without `settings.enable-dev-builds`), checks the phar metadata and creates a
-   **draft** release with `PocketMine-Fenix.phar`.
+   server starts without `settings.enable-dev-builds`) and checks the phar metadata. A separate job then
+   starts that exact file as a server and waits until it is ready (`boot-smoke-test.php --phar
+   --release-build`). Only when that works does it create a **draft** release with
+   `PocketMine-Fenix.phar`. CI also boots the phar it builds, on every pull request.
 4. Review and publish the draft. The updater installs it only because GitHub publishes the asset's
    SHA-256 digest; do not re-upload or replace assets of a published release. Authenticity rests
    entirely on GitHub (TLS plus the release digest): anyone who can publish a release here can ship
@@ -376,36 +431,62 @@ can be released and the updater offers it. Tags are plain `X.Y.Z`.
 
 ## Automated sync
 
-`.github/workflows/upstream-sync.yml` runs daily (and on demand). NetherGamesMC has no releases,
-so it watches commits: when NetherGamesMC's `stable` head is not merged into `next`, it creates
-`upstream-sync/<sha>`, merges upstream and applies the automatic resolutions above. Upstream's
-changes to `.github/` are never taken: the sync branch keeps `next`'s `.github/` (the job fails if it
-would not), so it only ever runs Fenix's workflows, and the pull request lists the upstream changes
-there for a maintainer to read and port. If conflicts
-remain, the branch keeps the conflict markers, and the pull request title starts with `[conflicts]`
-and lists the files. It never pushes to `stable` or `next`, never merges, and never creates tags or
-releases.
+`.github/workflows/upstream-sync.yml` runs every six hours, and on demand (Actions → Upstream sync → Run workflow).
+NetherGamesMC has no releases, so it watches commits: it looks at the newest one on NetherGamesMC's `stable`. It never
+pushes to `stable` or `next`, never merges a pull request, and never creates tags or releases.
 
-It runs as two jobs. `merge` handles the untrusted upstream content with a read-only token (and is
-the only job that runs a third-party action, pinned by commit). `publish` gets the merge result as a
-git bundle, holds the write token, runs no third-party action, passes the token to `git push` in an
-HTTP header (never in a URL or the checkout), pushes the branch and opens a
-**draft** pull request against `next`. CI is not started automatically: a pull request opened with
-`GITHUB_TOKEN` does not trigger workflows, so after looking at what upstream changed, start it from
-Actions → CI → Run workflow on the sync branch. CI always runs with a read-only token
-(`permissions: contents: read` in `main.yml`).
+**When a commit counts as handled.** Nothing happens if the commit is already merged into `next`, or if a maintainer was
+already told about it. That means one of these is open:
 
-Requirements, set by a repository owner:
+- a pull request of this repository whose branch is `upstream-sync/<sha>` or whose title contains the first nine
+  characters of the commit;
+- an issue with those characters in its title that the workflow itself opened.
 
-- Scheduled workflows only run from the **default branch**. Until `next` is the default branch,
-  either copy this workflow file to `stable` or start it manually (Actions → Upstream sync → Run).
-- "Allow GitHub Actions to create and approve pull requests" must be enabled (Settings → Actions),
-  or an `UPSTREAM_SYNC_TOKEN` secret (fine-grained token with contents and pull-requests write on
-  this repository only) must be provided; with that token the pull request also starts CI by itself.
-- When upstream commits change workflow files, GitHub refuses to push them with `GITHUB_TOKEN` (even
-  though the branch tip keeps Fenix's `.github/`); the job then says so. Either give
-  `UPSTREAM_SYNC_TOKEN` the "Workflows: read and write" permission as well, or push that sync
-  branch by hand.
+A sync branch alone does not count, and neither do pull requests from forks or issues opened by other people. If the
+sync pull request was merged with squash or rebase by mistake, the commit counts as handled too, and the run warns that
+upstream's history is missing.
+
+**What it does with a new commit:**
+
+1. It creates `upstream-sync/<sha>` from `next`, merges upstream and resolves the two conflicts it knows
+   (`composer.lock` and `src/VersionInfo.php`, see "Resolving conflicts"). Upstream's changes to `.github/` are never
+   taken: the branch keeps `next`'s `.github/` (the run fails if it would not), so it only ever runs Fenix's workflows.
+   They are listed for a maintainer to read and port. Other conflicts stay in the branch, with their markers.
+2. If no conflict is left, it starts `CI` and `Fenix multiversion checks` on the branch. Upstream's code runs there
+   before anybody has read it, so both have a read-only token and no secrets. With conflicts it starts nothing: fix them
+   on the branch first (your push starts CI).
+3. It opens a **draft** pull request against `next`. With conflicts, the title starts with `[conflicts]` and the text
+   lists the files. Read what upstream changed before merging, and merge it with a merge commit.
+4. If GitHub refuses the push or the pull request, it opens an **issue** instead ("Upstream sync waiting: …") with the
+   reason and the same text. If such an issue is already open, it updates that one and adds a comment.
+
+A branch that is already on GitHub is never rebuilt or overwritten, because somebody may have worked on it. If nobody was
+told about it, the next run does only steps 2 to 4.
+
+**Afterwards.** While the pull request or issue is open, the same commit is not tried again. Closing it without merging
+makes the next run try again, for example after adding `UPSTREAM_SYNC_TOKEN`. The waiting issue is closed by itself when a
+later run opens a pull request; after merging by hand, close it yourself. Every run that finds a newer upstream commit
+opens another pull request, up to four a day: close the older ones.
+
+A run is green when somebody was told. When a run fails, it opens the issue "Upstream sync failed", and closes it after
+the next run that works. `UpstreamSyncWorkflowTest` runs the workflow's shell steps against local repositories and a
+stand-in for `gh`; on Windows it is skipped unless `FENIX_TEST_WORKFLOWS=1` is set, because it takes minutes there.
+
+The work is split into three jobs. `merge` handles the untrusted upstream content with a read-only token, and is the only
+one that runs a third-party action (pinned by commit). `publish` gets the merge result as a git bundle and holds the
+write token (contents, pull requests, issues, actions). It runs no third-party action, never checks out the merged code,
+and passes the token to `git push` in an HTTP header, never in a URL or the checkout. `report` can only write issues.
+
+Settings a repository owner can or should change:
+
+- Optional: let the workflow open pull requests, with "Allow GitHub Actions to create and approve pull requests"
+  (Settings → Actions) or with an `UPSTREAM_SYNC_TOKEN` secret (fine-grained token with contents and pull-requests write
+  on this repository only). Without either, you get the issue. With the token, the push and the pull request start CI too,
+  so it runs more than once. If GitHub refuses a push with that token, the run tries again with its own.
+- When upstream commits change workflow files, GitHub refuses to push them with the workflow's own token, even though the
+  branch tip keeps Fenix's `.github/`. The issue then says so. Either give `UPSTREAM_SYNC_TOKEN` the "Workflows: read and
+  write" permission as well, or merge and push that sync by hand.
+- Scheduled workflows only run from the **default branch** (`next`).
 - Make the CI checks **required status checks** on `next` (and `stable`): Settings → Rules →
   branch ruleset → "Require status checks to pass", with the jobs of `CI` (codestyle, shellcheck,
   translations and the PHPStan/PHPUnit/integration/codegen jobs of every PHP version) and of
@@ -415,7 +496,7 @@ Requirements, set by a repository owner:
 Every action in every workflow, GitHub's own `actions/*` included, is pinned by full commit SHA
 (the version is in a comment next to it). Every workflow has a top-level read-only `permissions:`
 block; jobs that need more ask for it themselves (`fenix-release` draft, `pages` deploy,
-`upstream-sync` publish). Jobs that hold a write token do not keep it in the checkout
+`upstream-sync` publish and report). Jobs that hold a write token do not keep it in the checkout
 (`persist-credentials: false`). To update an action, resolve the new tag to its commit
 (`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`, and the tag object's commit for annotated tags).
 

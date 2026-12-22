@@ -225,10 +225,10 @@ adapters, advertised addresses and debug logging.
 Most of them. PocketMine-Fenix keeps the PocketMine-MP 5 plugin API: put the `.phar` (or the plugin folder) in
 `plugins/` and restart.
 
-In December 2026 we checked the code of the 675 API 5 plugins archived from Poggit: 502 of them (74 %) use nothing
+In December 2026 we checked the code of the 675 API 5 plugins archived from Poggit: 612 of them (about 90 %) use nothing
 that is missing here. That check reads the code and does not run it, so try your plugins on a copy of your server first.
-The ones that fail usually build network packets themselves or work directly on chunk data, which changed after
-PocketMine-MP 5.0. Plugins for API 4 or older have to be ported.
+The remaining ones mostly use packet or chunk internals that were removed, old tile code or older libraries. Plugins for
+API 4 or older have to be ported.
 
 If an error in a plugin stops the server, the console names the plugin: update it, or move it out of `plugins/`.
 Poggit no longer publishes plugins. Its approved releases are kept in

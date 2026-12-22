@@ -226,10 +226,10 @@ cubre VPN y adaptadores de red virtuales, direcciones anunciadas y registros de 
 La mayoría. PocketMine-Fenix mantiene la API de plugins de PocketMine-MP 5: pon el `.phar` (o la carpeta del plugin) en
 `plugins/` y reinicia.
 
-En diciembre de 2026 revisamos el código de los 675 plugins de API 5 archivados de Poggit: 502 (el 74 %) no usan nada
-que falte aquí. Esa revisión lee el código, no lo ejecuta, así que prueba primero tus plugins en una copia de tu servidor.
-Los que fallan suelen construir paquetes de red por su cuenta o trabajar directamente con los datos de los chunks, que
-cambiaron después de PocketMine-MP 5.0. Los plugins de API 4 o anterior hay que adaptarlos.
+En diciembre de 2026 revisamos el código de los 675 plugins de API 5 archivados de Poggit: 612 (cerca del 90 %) no usan
+nada que falte aquí. Esa revisión lee el código, no lo ejecuta, así que prueba primero tus plugins en una copia de tu
+servidor. El resto usa sobre todo partes internas de paquetes o chunks que ya no existen, código antiguo de tiles o
+bibliotecas más viejas. Los plugins de API 4 o anterior hay que adaptarlos.
 
 Si un error de un plugin detiene el servidor, la consola dice cuál fue: actualízalo o sácalo de `plugins/`.
 Poggit ya no publica plugins. Sus versiones aprobadas se conservan en

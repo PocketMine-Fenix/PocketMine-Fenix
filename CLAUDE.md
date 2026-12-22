@@ -56,7 +56,7 @@ releases are cut.
 ```
 # dependencies and the whole test suite (needs the pinned PHP with all extensions; install.ps1 / install.sh fetch it)
 composer install
-vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit        # ~9,350 tests, about a minute
+vendor/bin/phpunit --bootstrap vendor/autoload.php tests/phpunit        # ~9,500 tests, about a minute and a half
 vendor/bin/phpstan analyze
 # boot from source
 php src/PocketMine.php --no-wizard --settings.enable-dev-builds=1 --debug.level=2
@@ -69,7 +69,7 @@ php tools/ping-server.php 127.0.0.1 19132
 - Real-client testing is described in `TESTING.md`. Driving the game's menus by remote control is unreliable for
   repeated trials; use the assisted runner in section 7 and let a person press Play.
 
-## State when work paused (2026-12-20)
+## State when work paused (2026-12-21)
 
 Published: **5.49.0** (32 client protocols, Minecraft 1.20.0 to 26.66), verified at the time with a real 26.65
 Windows client and with the public one-line installer on Windows.
@@ -79,6 +79,13 @@ Windows client and with the public one-line installer on Windows.
 check the draft's phar SHA-256 against the build summary, write the release notes (same layout as 5.49.0, English
 and Spanish; a draft is in the body of the release pull request), publish.
 
+**Decision of 2026-12-21: no rewrite.** Writing a new server from scratch was evaluated with evidence and rejected.
+33 client versions work in simulation. The plugin API is the main asset, and a new engine would start with zero
+compatible plugins. PocketMine ended for lack of people to port new versions, not because of its design. Comparable
+rewrites stalled or died. Do not reopen this without new facts. The direction is to keep the upstream engine and own
+few things: plugin compatibility, memory per chunk, the updater and the installers, and the safety of upstream syncs.
+Each of them needs a test and a condition for its removal (`UPSTREAM.md` lists the conditions).
+
 What 5.50.0 contains, all merged through pull requests with green CI. Each had an independent review before it
 was merged, except #18–#20, which were reviewed afterwards (their fixes are #26):
 upstream sync to 5.53.1 with Minecraft 26.70, protocol 2259, 33 client protocols (PR #24); crash reports and
@@ -86,24 +93,31 @@ statistics only with `fenix.allow-external-reports`, no external time-zone or pu
 performance profiles and `/perf` (#14), the wizard's profile step (#18), a container's CPU limit counted for the
 "small machine" decision (#28); the chunk memory guard (#23); Java world import phases 1–2 and the conversion
 checks (#17); install, start-script and updater fixes (#27); fixes for the review findings of #18–#20 (#26);
-minor review follow-ups and Minecraft 26.71 in the tables (#29).
+minor review follow-ups and Minecraft 26.71 in the tables (#29). Added on 2026-12-21: an error while handling a
+packet during login closes that connection, not the server (#32); older engine and packet calls of API 5 plugins,
+with adjusted copies of 12 protocol library classes (#34); less memory per chunk and in the workers (#35); the trial
+start of updates and the notice that names the plugin behind a crash (#36); starting with a small temporary folder,
+the sync workflow that opens an issue when it cannot open its pull request, and the release phar started before the
+draft (#37); the documentation of all this and checked Docker instructions (#33).
 
-How it was verified: the full suite, PHPStan, code generation, a boot from source with a status ping and the
-NetherNet handshake probe on Windows, and CI, which runs on Linux only (PHP 8.1 to 8.5). **Not verified:** a real
-Minecraft client on 26.70 or 26.71 (the last real-client test was 26.65 on 5.49.0), macOS at all, Windows beyond
-one machine, a real Linux arm64 machine, a real container or hosting panel, GitHub's real rate limit, the real
-update from 5.49.0 with `/updatepm`, breaking and placing blocks in game.
+How it was verified: the full suite, PHPStan and code generation on Windows with all branches together, a boot from
+source with a status ping and the NetherNet handshake probe, a simulated join with every supported protocol, and CI,
+which runs on Linux only (PHP 8.1 to 8.5). **Not verified:** a real Minecraft client on 26.70 or 26.71 (the last
+real-client test was 26.65 on 5.49.0), any third-party plugin actually run on this version (the compatibility figure is
+a static check), a hosting panel, macOS at all, Windows beyond one machine, a real Linux arm64 machine, GitHub's real
+rate limit, the real update from 5.49.0 with `/updatepm`, breaking and placing blocks in game.
 
 Open work:
 
 1. **Publish 5.50.0** when the owner says yes. A real-client join on 26.70 or 26.71 before publishing would close
    the largest gap (`TESTING.md`, section 7). Until it is published, README and the website (generated from `next`)
    already list 26.70 and 26.71, while the one-line installer still installs 5.49.0, which stops at 26.66.
-2. **Server crash when players explore fast: mitigated, not solved.** The cause is upstream's 30-second wait before
-   an unused chunk is unloaded (`World::unloadChunks()`), not the population queue. The chunk memory guard lowers
-   peak memory, but 10 simulated players at 40 blocks/s still exhaust memory (after 97 s instead of 21 s). A drafted
-   upstream issue exists and was not posted. Known gap in the guard: it does not rescan for new unused chunks while
-   its backlog queue drains.
+2. **Server crash when players explore fast: mitigated, not solved.** The largest part of the memory was light data,
+   much of it completely dark arrays, which are no longer stored. Upstream's 30-second wait before an unused chunk is
+   unloaded (`World::unloadChunks()`) multiplies whatever a chunk costs; the chunk memory guard shortens it. 10
+   simulated players at 40 blocks/s still exhaust the memory (results in `PERFORMANCE.md`). A drafted upstream issue
+   exists and was not posted. Known gap in the guard: it does not rescan for new unused chunks while its backlog queue
+   drains.
 3. **First join can fail on machines with VPN adapters** (client error "Door"; server log: negotiation failed after
    5 s). A retry works. Evidence points at the 5 s NetherNet data-channel limit being short for the first join after
    a server start, but it is not proven. Next step: the owner runs
@@ -115,10 +129,11 @@ Open work:
    the PRs. Resolved upstream, markers removed: axolotl-pm/BedrockProtocol issue #14 and
    NetherGamesMC/PocketMine-MP issue #635. PR #129 is still open but redundant since Axolotl-PM 83edb33bd; closing
    it is the owner's call.
-5. **Upstream sync automation does not open its pull request**: the repository setting "Allow GitHub Actions to
-   create and approve pull requests" is off, so the *Upstream sync* workflow fails when upstream moves. Either the
-   owner turns it on, or syncs are done by hand as `UPSTREAM.md` describes (the last one was). On 2026-12-20
-   NetherGames `stable` was still at 5ad72fa21; Axolotl-PM had three newer commits not yet in NetherGames.
+5. **Safer upstream syncs.** A join simulation and a frozen-bytes test for syncs are on branch `fenix/sync-safety`,
+   still in review. The new *Upstream sync* workflow (#37) has not handled a real upstream commit yet: on 2026-12-21
+   NetherGames `stable` was still at 5ad72fa21. Look at its first real run. It opens an issue while the repository
+   setting "Allow GitHub Actions to create and approve pull requests" is off; turning it on is optional and the owner's
+   call. Its tests are skipped on Windows unless `FENIX_TEST_WORKFLOWS=1` is set.
 6. **Known minor defects, not fixed:** if `<world>_converted` is a real, separate world, upstream's converter
    deletes it; `NetworkSession::disconnectIncompatibleProtocol()` tells a too-new client to update when
    `network.accepted-protocols` is restricted (upstream file); a UTF-8 BOM on piped wizard answers; `start.ps1 -php`
