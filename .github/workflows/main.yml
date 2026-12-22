@@ -20,7 +20,7 @@ jobs:
     uses: ./.github/workflows/main-php-matrix.yml
     with:
       php: ${{ matrix.php }}
-    secrets: inherit
+    #PocketMine-Fenix: no "secrets: inherit". It needs none, and CI also runs unreviewed upstream-sync branches
 
   codestyle:
     name: Code Style checks

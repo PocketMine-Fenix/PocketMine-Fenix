@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace pocketmine\fenix\updater;
 
 use pocketmine\command\CommandSender;
+use pocketmine\data\bedrock\WorldDataVersions;
 use pocketmine\fenix\command\UpdatePmCommand;
 use pocketmine\scheduler\AsyncTask;
 use pocketmine\utils\TextFormat;
@@ -40,6 +41,9 @@ final class SelfUpdateTask extends AsyncTask{
 	private string $outcome = self::OUTCOME_FAILED;
 	private string $newVersion = "";
 	private string $backupRelease = "";
+	private string $trialWarning = "";
+	/** World storage version of the installed release; 0 when it does not say. */
+	private int $worldVersion = 0;
 
 	public function __construct(
 		CommandSender $sender,
@@ -65,8 +69,11 @@ final class SelfUpdateTask extends AsyncTask{
 			}
 			$this->newVersion = $release->tag;
 			$pending = $this->runningRelease !== "" ? new PendingUpdate($this->installedPhar, $this->runningRelease) : new PendingUpdate($this->installedPhar);
-			$this->outcome = $pending->install($source->createDownloader($http), $release);
+			$trial = new TrialStart();
+			$this->outcome = $pending->install($source->createDownloader($http), $release, $trial);
+			$this->trialWarning = $trial->getWarning() ?? "";
 			$this->backupRelease = $pending->previousRelease() ?? "";
+			$this->worldVersion = $pending->installedWorldVersion() ?? 0;
 		}catch(UpdateException $e){
 			$this->outcome = self::OUTCOME_FAILED;
 			$this->error = $e->getMessage();
@@ -96,6 +103,7 @@ final class SelfUpdateTask extends AsyncTask{
 				return;
 			case PendingUpdate::ALREADY_INSTALLED:
 				$sender->sendMessage(TextFormat::YELLOW . VersionInfo::NAME . " " . $this->newVersion . " is already installed. Restart the server to apply it.");
+				$this->warnAboutWorldFormat($sender);
 				return;
 			case PendingUpdate::INSTALLED:
 				$sender->sendMessage(TextFormat::GREEN . "Installed " . VersionInfo::NAME . " " . $this->newVersion . " (downloaded from GitHub and verified).");
@@ -104,12 +112,22 @@ final class SelfUpdateTask extends AsyncTask{
 				}else{
 					$sender->sendMessage(TextFormat::YELLOW . "Restart the server to apply it. No backup could be kept: the file that was installed was not a release phar.");
 				}
+				if($this->trialWarning !== ""){
+					$sender->sendMessage(TextFormat::YELLOW . "Warning: the new version could not be tried before installing it: " . $this->trialWarning . ".");
+				}
+				$this->warnAboutWorldFormat($sender);
 				return;
 			default:
 				$sender->sendMessage(TextFormat::RED . "Update failed: " . $this->error);
 				if($this->newVersion !== "" && $pending->hasPendingFile()){
 					$sender->sendMessage(TextFormat::YELLOW . "A verified download is waiting as " . TextFormat::AQUA . basename($pending->pendingPath()) . TextFormat::YELLOW . ": stop the server and put it in place of " . basename($pending->installedPath()) . ".");
 				}
+		}
+	}
+
+	private function warnAboutWorldFormat(CommandSender $sender) : void{
+		if($this->worldVersion > WorldDataVersions::NETWORK){
+			$sender->sendMessage(TextFormat::RED . "Do not just restart: stop the server (if it restarts by itself, press CTRL+C during the 5-second wait), copy the worlds folder, then start it again. The new version saves worlds in a newer format, and the older version cannot open them afterwards.");
 		}
 	}
 }

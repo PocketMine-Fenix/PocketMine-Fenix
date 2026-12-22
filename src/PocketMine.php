@@ -252,7 +252,7 @@ JIT_WARNING
 			critical_error("Loaded php.ini: " . (($file = php_ini_loaded_file()) !== false ? $file : "none"));
 			$phprc = getenv("PHPRC");
 			critical_error("Value of PHPRC environment variable: " . ($phprc === false ? "" : $phprc));
-			critical_error("Please recompile PHP with the needed configuration, or use a PHP binary with the required extensions (see https://github.com/PocketMine-Fenix/PocketMine-Fenix/blob/next/BUILDING.md).");
+			critical_error("To install the PHP that PocketMine-Fenix needs, " . (PHP_OS_FAMILY === "Windows" ? "open PowerShell in the server folder and run: irm https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/HEAD/install.ps1 | iex" : "run this in a terminal inside the server folder: curl -fsSL https://raw.githubusercontent.com/PocketMine-Fenix/PocketMine-Fenix/HEAD/install.sh | bash")); //PocketMine-Fenix: the installers bring a ready PHP, nobody has to compile one
 			echo PHP_EOL;
 			exit(1);
 		}

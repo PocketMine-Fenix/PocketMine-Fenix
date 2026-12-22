@@ -62,6 +62,7 @@ use pocketmine\network\mcpe\handler\ResourcePacksPacketHandler;
 use pocketmine\network\mcpe\handler\SessionStartPacketHandler;
 use pocketmine\network\mcpe\handler\SpawnResponsePacketHandler;
 use pocketmine\network\mcpe\protocol\AvailableCommandsPacket;
+use pocketmine\network\mcpe\protocol\BlockActorDataPacket;
 use pocketmine\network\mcpe\protocol\ChunkRadiusUpdatedPacket;
 use pocketmine\network\mcpe\protocol\ClientboundCloseFormPacket;
 use pocketmine\network\mcpe\protocol\ClientboundPacket;
@@ -127,6 +128,8 @@ use pocketmine\world\format\io\GlobalItemDataHandlers;
 use pocketmine\world\Position;
 use pocketmine\world\World;
 use pocketmine\YmlServerProperties;
+use function array_combine; //PocketMine-Fenix
+use function array_keys; //PocketMine-Fenix
 use function array_map;
 use function array_slice;
 use function array_values;
@@ -157,6 +160,8 @@ class NetworkSession{
 	private const INCOMING_GAME_PACKETS_BUFFER_TICKS = 100;
 
 	private const INCOMING_PACKET_BATCH_HARD_LIMIT = 300;
+
+	private const MAX_BLOCK_ACTOR_DATA_PACKET_SIZE = 64 * 1024;
 
 	private PacketRateLimiter $packetBatchLimiter;
 	private PacketRateLimiter $gamePacketLimiter;
@@ -572,13 +577,20 @@ class NetworkSession{
 				return;
 			}
 
+			if($packet instanceof BlockActorDataPacket && strlen($buffer) > self::MAX_BLOCK_ACTOR_DATA_PACKET_SIZE){
+				//NBT is very expensive to decode in terms of memory, and the client only uses this to edit signs
+				throw new PacketHandlingException("BlockActorDataPacket too large (" . strlen($buffer) . " bytes, max " . self::MAX_BLOCK_ACTOR_DATA_PACKET_SIZE . " bytes)");
+			}
+
 			$decodeTimings = Timings::getDecodeDataPacketTimings($packet);
 			$decodeTimings->startTiming();
 			try{
 				$stream = new ByteBufferReader($buffer);
 				try{
 					$packet->decode($stream, $this->getProtocolId());
-				}catch(PacketDecodeException $e){
+				}catch(PacketDecodeException | \InvalidArgumentException $e){
+					//some protocol types validate their inputs with InvalidArgumentException, which the decoder
+					//doesn't always convert - this must not be allowed to crash the server
 					throw PacketHandlingException::wrap($e);
 				}
 				if($stream->getUnreadLength() > 0){
@@ -905,6 +917,27 @@ class NetworkSession{
 			disconnectScreenMessage: KnownTranslationFactory::pocketmine_disconnect_error($disconnectScreenMessage ?? $reason, $errorId),
 		);
 	}
+
+	//PocketMine-Fenix: these two methods are only for LoginErrorBarrier
+	/**
+	 * @internal
+	 */
+	public function isLoggedIn() : bool{ return $this->loggedIn; }
+
+	/**
+	 * Finishes closing a session whose disconnect() was interrupted by an exception. No event is called and nothing is
+	 * sent, because that is what failed. Does nothing if the session is already closed.
+	 *
+	 * @internal
+	 */
+	public function forceClose() : void{
+		if($this->connected){
+			$this->setHandler(null);
+			$this->connected = false;
+			$this->sender->close("");
+		}
+	}
+	//PocketMine-Fenix: end
 
 	public function disconnectIncompatibleProtocol(int $protocolVersion) : void{
 		$this->tryDisconnect(
@@ -1290,7 +1323,9 @@ class NetworkSession{
 			$commandData[$command->getLabel()] = $data;
 		}
 
-		$this->sendDataPacket(AvailableCommandsPacketAssembler::assemble(array_values($commandData), [], []));
+		$packet = AvailableCommandsPacketAssembler::assemble(array_values($commandData), [], []); //PocketMine-Fenix: was passed directly to sendDataPacket()
+		$packet->commandData = array_combine(array_keys($commandData), $packet->commandData); //PocketMine-Fenix: keys as in PocketMine-MP, plugins give them to CommandMap::getCommand()
+		$this->sendDataPacket($packet); //PocketMine-Fenix
 	}
 
 	/**

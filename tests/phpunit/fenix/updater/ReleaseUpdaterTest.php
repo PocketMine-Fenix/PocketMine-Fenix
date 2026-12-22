@@ -20,6 +20,7 @@ declare(strict_types=1);
 namespace pocketmine\fenix\updater;
 
 use PHPUnit\Framework\TestCase;
+use pocketmine\data\bedrock\WorldDataVersions;
 use pocketmine\fenix\FenixVersion;
 use function bin2hex;
 use function count;
@@ -266,6 +267,36 @@ final class ReleaseUpdaterTest extends TestCase{
 	private function installNewer(PendingUpdate $pending, string $phar = "", string $tag = "5.49.1") : string{
 		$release = $this->newerRelease($phar, $tag);
 		return $pending->install(new ReleaseDownloader($this->http, minPharSize: 1), $release);
+	}
+
+	public function testAReleaseThatDoesNotStartIsNotInstalled() : void{
+		$pending = new PendingUpdate($this->installed, self::RUNNING_RELEASE);
+		try{
+			$this->installNewer($pending, self::fixture("broken-5.49.1.phar"));
+			self::fail("a release that exits with an error must not be installed");
+		}catch(UpdateException $e){
+			self::assertStringContainsString("exit code 1", $e->getMessage());
+		}
+		$this->assertNothingInstalled();
+	}
+
+	public function testTheFolderOfAnInterruptedTrialIsRemovedAtTheNextStart() : void{
+		$pending = new PendingUpdate($this->installed, self::RUNNING_RELEASE);
+		mkdir($pending->trialFolderPath() . "/cache", 0777, true);
+		file_put_contents($pending->trialFolderPath() . "/cache/server.tar", "partial");
+
+		self::assertSame(0, $pending->removeLeftovers(), "not a copy of a previous version");
+		self::assertDirectoryDoesNotExist($pending->trialFolderPath());
+		self::assertSame($this->installedPhar, file_get_contents($this->installed));
+	}
+
+	public function testTheWorldFormatOfTheInstalledReleaseIsRead() : void{
+		$pending = new PendingUpdate($this->installed, self::RUNNING_RELEASE);
+		self::assertNull($pending->installedWorldVersion(), "releases up to 5.49.0 do not say");
+		file_put_contents($this->installed, self::fixture("newworld-5.49.1.phar"));
+		self::assertSame(1_000_000, $pending->installedWorldVersion());
+		//and this is what the build writes for the releases to come
+		self::assertSame(WorldDataVersions::NETWORK, FenixVersion::pharMetadata()["fenix_world_version"]);
 	}
 
 	public function testInstallKeepsACopyOfThePreviousVersion() : void{

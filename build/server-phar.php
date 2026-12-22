@@ -138,6 +138,8 @@ function main() : void{
 		exit(1);
 	}
 
+	\pocketmine\fenix\compat\ProtocolCopies::checkAutoloader(dirname(__DIR__)); //PocketMine-Fenix: no phar in which the library's packet classes would win over our copies
+
 	$opts = getopt("", ["out:", "git:", "build:"]);
 	if(isset($opts["git"])){
 		$gitHash = $opts["git"];

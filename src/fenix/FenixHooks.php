@@ -19,7 +19,9 @@ declare(strict_types=1);
 
 namespace pocketmine\fenix;
 
+use pocketmine\crash\CrashDumpData;
 use pocketmine\fenix\console\StartupBanner;
+use pocketmine\fenix\crash\PluginCrashNotice;
 use pocketmine\fenix\lang\FenixLanguage;
 use pocketmine\fenix\network\AcceptedProtocols;
 use pocketmine\fenix\network\MultiversionInfo;
@@ -100,6 +102,13 @@ final class FenixHooks{
 	public static function onNetworkStarted(Server $server) : void{
 		NetherNetCheck::warnIfUnavailable($server);
 		StartupBanner::logReadySummary($server, microtime(true) - $server->getStartTime());
+	}
+
+	/**
+	 * After the crash dump of a server that is going down has been written to disk.
+	 */
+	public static function onCrashDumpWritten(Server $server, CrashDumpData $data) : void{
+		PluginCrashNotice::log($server, $data);
 	}
 
 	public static function onTick(Server $server) : void{

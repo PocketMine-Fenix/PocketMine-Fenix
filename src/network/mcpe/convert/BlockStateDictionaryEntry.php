@@ -56,7 +56,7 @@ final class BlockStateDictionaryEntry{
 		private string $stateName,
 		array $stateProperties,
 		private int $meta,
-		private ?BlockStateData $oldBlockStateData
+		private ?BlockStateData $oldBlockStateData = null //PocketMine-Fenix: optional, as in PocketMine-MP
 	){
 		$rawStateProperties = self::encodeStateProperties($stateProperties);
 		$this->rawStateProperties = self::$uniqueRawStates[$rawStateProperties] ??= $rawStateProperties;

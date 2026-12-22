@@ -15,7 +15,9 @@ composer config repositories.bedrock-item-upgrade-schema path ../deps/BedrockIte
 composer require nethergamesmc/bedrock-protocol:*@dev nethergamesmc/bedrock-data:*@dev axolotl-pm/bedrock-block-upgrade-schema:*@dev axolotl-pm/bedrock-item-upgrade-schema:*@dev
 
 composer install
+php build/codegen/fenix-protocol-copies.php #PocketMine-Fenix: our copies of packet classes win over the library's, so make them again from the local one
 
 echo "--- Local dependencies have been successfully installed."
 echo "--- This script does not modify composer.json. To go back to the original dependency versions, simply run 'composer install'."
+echo "--- Then also run 'git checkout -- generated/network/mcpe/protocol', which this script made again from the local BedrockProtocol." #PocketMine-Fenix
 

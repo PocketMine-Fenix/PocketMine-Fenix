@@ -26,6 +26,7 @@ namespace pocketmine\network\mcpe\nethernet;
 use pmmp\encoding\ByteBufferReader;
 use pmmp\encoding\VarInt;
 use pmmp\thread\ThreadSafeArray;
+use pocketmine\fenix\network\LoginErrorBarrier;
 use pocketmine\lang\KnownTranslationFactory;
 use pocketmine\lang\Translatable;
 use pocketmine\nethernet\info\GameType;
@@ -356,6 +357,7 @@ final class NetherNetInterface implements AdvancedNetworkInterface{
 			);
 			$session->getLogger()->debug(implode("\n", Utils::printableExceptionInfo($e)));
 		}catch(\Throwable $e){
+			if(LoginErrorBarrier::closeSession($session, $e)){ return; } //PocketMine-Fenix: an error before login finished only closes that connection
 			$this->server->getLogger()->emergency("Crash occurred while handling a packet from session: $name");
 			throw $e;
 		}
